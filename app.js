@@ -1,0 +1,4392 @@
+/**
+ * ============================================================================
+ * FROST | Material You (M3) Task Management & Pomodoro Chrono Clock
+ * Features: 
+ *   - Butter-smooth interactive Analog Clock Dial (Rotational drag setting)
+ *   - Custom Web Audio Synthesizer (Rotary clicks, Singing Bowl chime, Pocket-watch ticks)
+ *   - Dual Clock Modes: Pomodoro Focus Timer & Ambient Continuous-Sweep Swiss Clock
+ *   - Task Binding: Link any task directly to the Pomodoro timer
+ *   - Timeline Horizon Slider & 4-Box Matrix View
+ *   - Material 3 Swiper Friction Verification
+ * ============================================================================
+ */
+
+(function () {
+  'use strict';
+
+  // --------------------------------------------------------------------------
+  // 1. Audio Synthesizer Engine (Rotary Clicks, Singing Bowl, Soft Ticks)
+  // --------------------------------------------------------------------------
+  class MinimalSound {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+      this.ambientTickEnabled = false;
+      this.masterVolume = 0.8;
+      this.clicksEnabled = true;
+      this.chimesEnabled = true;
+      this.soundscapeMode = 'gamma-40';
+    }
+
+    init() {
+      if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+      }
+    }
+
+    playTone(freq, duration = 0.08, gainVal = 0.04, type = 'sine') {
+      if (!this.enabled) return;
+      try {
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+
+        const scaledGain = gainVal * this.masterVolume;
+        gain.gain.setValueAtTime(scaledGain, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      } catch (e) {
+        // Audio error silent fallback
+      }
+    }
+
+    // Crisp mechanical ratchet click for dial rotation
+    playRotaryClick(pitchRatio = 1) {
+      if (!this.enabled || !this.clicksEnabled) return;
+      try {
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        const baseFreq = 950 * Math.max(0.7, Math.min(1.4, pitchRatio));
+        osc.frequency.setValueAtTime(baseFreq, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(280, this.ctx.currentTime + 0.022);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, this.ctx.currentTime);
+        filter.Q.setValueAtTime(4, this.ctx.currentTime);
+
+        gain.gain.setValueAtTime(0.065 * this.masterVolume, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.022);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.022);
+      } catch (e) {}
+    }
+
+    // Rapid fluttering clicks when clicking presets
+    playFlutterRatchet(count = 5) {
+      if (!this.enabled) return;
+      for (let i = 0; i < count; i++) {
+        setTimeout(() => {
+          this.playRotaryClick(1 + (i * 0.08));
+        }, i * 35);
+      }
+    }
+
+    // Singing Bowl Harmonics for Session Completion
+    playSingingBowl() {
+      if (!this.enabled || !this.chimesEnabled) return;
+      try {
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        // 3 Layered Harmonics: Fundamental 432Hz, 864Hz, 1296Hz
+        const harmonics = [
+          { f: 432, g: 0.12 * this.masterVolume, decay: 3.2 },
+          { f: 864, g: 0.06 * this.masterVolume, decay: 2.6 },
+          { f: 1296, g: 0.03 * this.masterVolume, decay: 1.8 }
+        ];
+
+        harmonics.forEach(h => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(h.f, this.ctx.currentTime);
+
+          gain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(h.g, this.ctx.currentTime + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + h.decay);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start();
+          osc.stop(this.ctx.currentTime + h.decay);
+        });
+      } catch (e) {}
+    }
+
+    // Subtle gentle pocket-watch tick
+    playPocketTick() {
+      if (!this.enabled || !this.ambientTickEnabled || !this.clicksEnabled) return;
+      this.playTone(1800, 0.015, 0.015, 'sine');
+    }
+
+    // ------------------------------------------------------------------------
+    // Focus Soundscapes Engine (Web Audio Synthesis)
+    // ------------------------------------------------------------------------
+    setSoundscape(type) {
+      this.stopSoundscape();
+      this.activeSoundscape = type;
+
+      if (!this.enabled || type === 'none' || type === 'off') {
+        this.ambientTickEnabled = false;
+        return;
+      }
+
+      this.init();
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+
+      if (type === 'rain' || type === 'pink-noise') {
+        this.ambientTickEnabled = false;
+        this.startRainSoundscape();
+      } else if (type === 'gamma' || type === 'gamma-40') {
+        this.ambientTickEnabled = false;
+        this.startGammaSoundscape();
+      } else if (type === 'theta' || type === 'theta-6') {
+        this.ambientTickEnabled = false;
+        this.startThetaSoundscape();
+      } else if (type === 'tick') {
+        this.ambientTickEnabled = true;
+        this.playPocketTick();
+      }
+    }
+
+    startThetaSoundscape() {
+      if (!this.ctx) return;
+      try {
+        const oscLeft = this.ctx.createOscillator();
+        const oscRight = this.ctx.createOscillator();
+        oscLeft.type = 'sine';
+        oscRight.type = 'sine';
+        oscLeft.frequency.setValueAtTime(196, this.ctx.currentTime);
+        oscRight.frequency.setValueAtTime(202, this.ctx.currentTime);
+
+        const tremolo = this.ctx.createOscillator();
+        tremolo.type = 'sine';
+        tremolo.frequency.setValueAtTime(6, this.ctx.currentTime);
+
+        const tremoloDepth = this.ctx.createGain();
+        tremoloDepth.gain.setValueAtTime(0.3, this.ctx.currentTime);
+
+        const ampModGain = this.ctx.createGain();
+        ampModGain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+
+        tremolo.connect(tremoloDepth);
+        tremoloDepth.connect(ampModGain.gain);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(280, this.ctx.currentTime);
+
+        const masterFadeGain = this.ctx.createGain();
+        masterFadeGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        masterFadeGain.gain.linearRampToValueAtTime(0.065 * this.masterVolume, this.ctx.currentTime + 1.2);
+
+        if (this.ctx.createStereoPanner) {
+          const panLeft = this.ctx.createStereoPanner();
+          const panRight = this.ctx.createStereoPanner();
+          panLeft.pan.setValueAtTime(-0.85, this.ctx.currentTime);
+          panRight.pan.setValueAtTime(0.85, this.ctx.currentTime);
+
+          oscLeft.connect(panLeft);
+          panLeft.connect(filter);
+          oscRight.connect(panRight);
+          panRight.connect(filter);
+        } else {
+          oscLeft.connect(filter);
+          oscRight.connect(filter);
+        }
+
+        filter.connect(ampModGain);
+        ampModGain.connect(masterFadeGain);
+        masterFadeGain.connect(this.ctx.destination);
+
+        oscLeft.start();
+        oscRight.start();
+        tremolo.start();
+
+        this.activeSoundscapeNodes = {
+          oscillators: [oscLeft, oscRight, tremolo],
+          gain: masterFadeGain
+        };
+      } catch (e) {
+        console.warn('Theta soundscape initialization error', e);
+      }
+    }
+
+    startRainSoundscape() {
+      if (!this.ctx) return;
+      try {
+        const bufferSize = this.ctx.sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0.0;
+
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = (lastOut + (0.02 * white)) / 1.02;
+          lastOut = data[i];
+          data[i] *= 2.8;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(650, this.ctx.currentTime);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.04, this.ctx.currentTime + 1.2);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        noise.start();
+        this.activeSoundscapeNodes = { source: noise, gain: gain, filter: filter };
+      } catch (e) {}
+    }
+
+    startGammaSoundscape() {
+      if (!this.ctx) return;
+      try {
+        // True 40Hz Binaural Entrainment:
+        // Left Ear = 200 Hz, Right Ear = 240 Hz -> Net Beat Frequency = 40 Hz
+        const oscLeft = this.ctx.createOscillator();
+        const oscRight = this.ctx.createOscillator();
+        oscLeft.type = 'sine';
+        oscRight.type = 'sine';
+        oscLeft.frequency.setValueAtTime(200, this.ctx.currentTime);
+        oscRight.frequency.setValueAtTime(240, this.ctx.currentTime);
+
+        // Isochronic 40Hz Tremolo Modulator for monaural/speaker entrainment
+        const tremolo = this.ctx.createOscillator();
+        tremolo.type = 'sine';
+        tremolo.frequency.setValueAtTime(40, this.ctx.currentTime);
+
+        // Tremolo Depth Gain (strictly bounded to prevent negative gain phase cancellation)
+        const tremoloDepth = this.ctx.createGain();
+        tremoloDepth.gain.setValueAtTime(0.35, this.ctx.currentTime);
+
+        // Constant DC offset gain node (0.5 + 0.35 * sin(40t) = 0.15 to 0.85 multiplier)
+        const ampModGain = this.ctx.createGain();
+        ampModGain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+
+        tremolo.connect(tremoloDepth);
+        tremoloDepth.connect(ampModGain.gain);
+
+        // Warm lowpass filter to remove harshness
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(320, this.ctx.currentTime);
+
+        // Master Volume Fade Gain (Decoupled from 40Hz audio-rate modulation to prevent WebKit clipping)
+        const masterFadeGain = this.ctx.createGain();
+        masterFadeGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        masterFadeGain.gain.linearRampToValueAtTime(0.065, this.ctx.currentTime + 1.2);
+
+        // Stereo Panning for Binaural Entrainment
+        if (this.ctx.createStereoPanner) {
+          const panLeft = this.ctx.createStereoPanner();
+          const panRight = this.ctx.createStereoPanner();
+          panLeft.pan.setValueAtTime(-0.85, this.ctx.currentTime);
+          panRight.pan.setValueAtTime(0.85, this.ctx.currentTime);
+
+          oscLeft.connect(panLeft);
+          panLeft.connect(filter);
+
+          oscRight.connect(panRight);
+          panRight.connect(filter);
+        } else {
+          oscLeft.connect(filter);
+          oscRight.connect(filter);
+        }
+
+        filter.connect(ampModGain);
+        ampModGain.connect(masterFadeGain);
+        masterFadeGain.connect(this.ctx.destination);
+
+        oscLeft.start();
+        oscRight.start();
+        tremolo.start();
+
+        this.activeSoundscapeNodes = {
+          oscillators: [oscLeft, oscRight, tremolo],
+          gain: masterFadeGain
+        };
+      } catch (e) {
+        console.warn('Gamma soundscape initialization error', e);
+      }
+    }
+
+    stopSoundscape() {
+      if (this.activeSoundscapeNodes) {
+        try {
+          const nodes = this.activeSoundscapeNodes;
+          if (nodes.gain && this.ctx && this.ctx.state === 'running') {
+            nodes.gain.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.3);
+          }
+          setTimeout(() => {
+            try {
+              if (nodes.source) nodes.source.stop();
+              if (nodes.oscillators) {
+                nodes.oscillators.forEach(osc => {
+                  try { osc.stop(); } catch (err) {}
+                });
+              }
+              this.activeSoundscapeNodes = null;
+            } catch (e) {}
+          }, 350);
+        } catch (e) {
+          this.activeSoundscapeNodes = null;
+        }
+      }
+    }
+
+    playClick() {
+      if (!this.enabled || !this.clicksEnabled) return;
+      this.playTone(850, 0.035, 0.025);
+    }
+
+    playChime() {
+      if (!this.enabled || !this.chimesEnabled) return;
+      this.playTone(523.25, 0.12, 0.05); // C5
+      setTimeout(() => this.playTone(659.25, 0.2, 0.05), 70); // E5
+    }
+
+    toggle() {
+      this.enabled = !this.enabled;
+      if (!this.enabled) {
+        this.stopSoundscape();
+      }
+      return this.enabled;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. Micro Confetti Celebration Engine
+  // --------------------------------------------------------------------------
+  class SubtleConfetti {
+    constructor(canvasId) {
+      this.canvas = document.getElementById(canvasId);
+      this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+      this.particles = [];
+      this.animating = false;
+      this.resize();
+
+      window.addEventListener('resize', () => this.resize());
+    }
+
+    resize() {
+      if (!this.canvas) return;
+      this.canvas.width = window.innerWidth;
+      this.canvas.height = window.innerHeight;
+    }
+
+    burst(x = window.innerWidth / 2, y = window.innerHeight / 2) {
+      if (!this.canvas || !this.ctx) return;
+      this.resize();
+
+      const palette = ['#a8c7fa', '#bec6dc', '#ffb77c', '#a6f0ba', '#ffffff'];
+
+      for (let i = 0; i < 45; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 8 + 3;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2,
+          size: Math.random() * 4 + 2,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 8,
+          opacity: 1,
+          decay: Math.random() * 0.02 + 0.015
+        });
+      }
+
+      if (!this.animating) {
+        this.animating = true;
+        this.render();
+      }
+    }
+
+    render() {
+      if (!this.ctx) return;
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.2;
+        p.opacity -= p.decay;
+
+        if (p.opacity <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+
+        this.ctx.save();
+        this.ctx.translate(p.x, p.y);
+        this.ctx.rotate((p.rotation * Math.PI) / 180);
+        this.ctx.globalAlpha = Math.max(0, p.opacity);
+        this.ctx.fillStyle = p.color;
+        this.ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+        this.ctx.restore();
+      }
+
+      if (this.particles.length > 0) {
+        requestAnimationFrame(() => this.render());
+      } else {
+        this.animating = false;
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. State Management & Initial Tasks
+  // --------------------------------------------------------------------------
+  const STORAGE_KEY = 'frost_m3_tasks_v4';
+
+  const INITIAL_TASKS = [
+    {
+      id: 'task-1',
+      title: 'Operating Systems: Multithreaded Memory Allocator',
+      description: 'Implement explicit free-list allocator in C with boundary coalesce logic.',
+      category: 'academic',
+      priority: 'critical',
+      createdAt: Date.now() - 36 * 3600 * 1000,
+      deadline: Date.now() + 5 * 3600 * 1000, // Imminent & Cracking
+      estimatedMinutes: 45,
+      completed: false,
+      subtasks: [
+        { id: 'sub-1', text: 'Write mm_init and header block tags', completed: true },
+        { id: 'sub-2', text: 'Pass synthetic memory trace test', completed: false }
+      ]
+    },
+    {
+      id: 'task-2',
+      title: 'Finalize Distributed Gateway API Specification',
+      description: 'Complete OpenAPI routes and token revocation edge handlers.',
+      category: 'engineering',
+      priority: 'high',
+      createdAt: Date.now() - 48 * 3600 * 1000,
+      deadline: Date.now() - 3 * 3600 * 1000, // Overdue & Shattered
+      estimatedMinutes: 30,
+      completed: false,
+      subtasks: [
+        { id: 'sub-3', text: 'Validate Swagger interactive modal', completed: false }
+      ]
+    },
+    {
+      id: 'task-3',
+      title: 'Paper Analysis: Transformer KV Cache Sparsity',
+      description: 'Draft notes on attention head pruning for weekly reading group.',
+      category: 'academic',
+      priority: 'medium',
+      createdAt: Date.now() - 12 * 3600 * 1000,
+      deadline: Date.now() + 32 * 3600 * 1000, // Healthy & Strategic
+      estimatedMinutes: 50,
+      completed: false,
+      subtasks: [
+        { id: 'sub-4', text: 'Review methodology sections', completed: true },
+        { id: 'sub-5', text: 'Replicate benchmark throughput', completed: false }
+      ]
+    },
+    {
+      id: 'task-4',
+      title: 'Material 3 Design System Architecture',
+      description: 'Align tonal palettes, Butter Needle physics, and accessibility contrast ratios.',
+      category: 'personal',
+      priority: 'low',
+      createdAt: Date.now() - 2 * 3600 * 1000,
+      deadline: Date.now() + 74 * 3600 * 1000, // Future (72h+)
+      estimatedMinutes: 25,
+      completed: false,
+      subtasks: []
+    },
+    {
+      id: 'task-5',
+      title: 'Quarterly Infrastructure Retrospective',
+      description: 'Review systemic bottlenecks and outline delivery goals.',
+      category: 'work',
+      priority: 'high',
+      createdAt: Date.now() - 60 * 3600 * 1000,
+      deadline: Date.now() - 10 * 3600 * 1000,
+      estimatedMinutes: 45,
+      completed: true,
+      subtasks: []
+    }
+  ];
+
+  const CUSTOM_CATEGORIES_KEY = 'dodado_custom_categories';
+  const DEFAULT_CATEGORIES = [
+    { id: 'academic', name: 'Academic / Study', color: '#60a5fa' },
+    { id: 'engineering', name: 'Engineering / Code', color: '#34d399' },
+    { id: 'work', name: 'Career / Work', color: '#f59e0b' },
+    { id: 'personal', name: 'Personal Growth', color: '#a855f7' }
+  ];
+
+  class FrostStore {
+    constructor() {
+      this.tasks = this.loadTasks();
+      this.customCategories = this.loadCustomCategories();
+      this.timeOffsetHours = 0;
+      this.currentView = 'grid'; // 'grid' | 'matrix'
+      this.timelineHorizonStep = 0; // 0: All, 1: Overdue, 2: <6h, 3: <24h, 4: >72h
+      this.activeFilter = 'all';
+      this.categoryFilter = 'all';
+      this.sortFilter = 'urgency';
+      this.searchQuery = '';
+      this.boundTask = null; // Currently linked task for Pomodoro Focus
+    }
+
+    loadCustomCategories() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    saveCustomCategories() {
+      try {
+        localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(this.customCategories));
+      } catch (e) {}
+    }
+
+    getAllCategories() {
+      return [...DEFAULT_CATEGORIES, ...this.customCategories];
+    }
+
+    addCustomCategory(name, color = '#38bdf8') {
+      const trimmed = (name || '').trim();
+      if (!trimmed) return null;
+      const id = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('cat-' + Date.now());
+      const existing = this.getAllCategories().find(c => c.id === id);
+      if (existing) return existing;
+      const newCat = { id, name: trimmed, color };
+      this.customCategories.push(newCat);
+      this.saveCustomCategories();
+      return newCat;
+    }
+
+    deleteCustomCategory(id) {
+      const idx = this.customCategories.findIndex(c => c.id === id);
+      if (idx !== -1) {
+        this.customCategories.splice(idx, 1);
+        this.saveCustomCategories();
+        return true;
+      }
+      return false;
+    }
+
+    loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Storage read fallback', e);
+      }
+      return INITIAL_TASKS;
+    }
+
+    saveTasks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.tasks));
+      } catch (e) {
+        console.warn('Storage write failure', e);
+      }
+    }
+
+    clearCompletedTasks() {
+      const initial = this.tasks.length;
+      this.tasks = this.tasks.filter(t => !t.completed);
+      this.saveTasks();
+      return initial - this.tasks.length;
+    }
+
+    getEffectiveTime() {
+      return Date.now() + (this.timeOffsetHours * 3600 * 1000);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. Precision Chrono Suite (Focus Pomodoro • Stopwatch • Swiss Ambient)
+  // --------------------------------------------------------------------------
+  class PomodoroChronoClock {
+    constructor(app) {
+      this.app = app;
+      this.sound = app.sound;
+
+      // Chrono Operating Modes: 'pomodoro' | 'stopwatch' | 'ambient'
+      this.mode = 'pomodoro';
+
+      // Pomodoro Session State
+      this.durationMinutes = 25;
+      this.remainingSeconds = 25 * 60;
+      this.isRunning = false;
+      this.cycleCount = 1; // 1 to 4
+      this.sessionType = 'focus'; // 'focus' | 'break'
+      this.lastSecondRecorded = -1;
+
+      // Stopwatch Mode State
+      this.isStopwatchRunning = false;
+      this.stopwatchStartTime = 0;
+      this.stopwatchAccumulated = 0;
+      this.stopwatchLaps = [];
+      this.lastLapTotalTime = 0;
+
+      // Daily Focus Goal Tracking
+      this.dailyTargetMinutes = 120;
+      this.dailyFocusMinutes = 0;
+      this.dailySessionsCount = 0;
+      this.loadDailyStats();
+
+      // Rotational Needle Physics & Drag State
+      this.isDraggingNeedle = false;
+      this.currentAngle = 150; // 25 mins * 6 deg = 150 deg
+      this.lastMinuteNotched = 25;
+
+      this.cacheDOM();
+      this.generateDialTicks();
+      this.bindEvents();
+      this.initDialRotationalDrag();
+      this.updateDialDisplay(this.durationMinutes, 0);
+      this.updateDailyStatsUI();
+    }
+
+    cacheDOM() {
+      this.dom = {
+        clockSidebar: document.getElementById('clock-sidebar'),
+        clockSidebarCard: document.querySelector('.clock-sidebar-card'),
+        clockDialContainer: document.querySelector('.clock-dial-container'),
+        toggleClockSidebarBtn: document.getElementById('toggle-clock-sidebar-btn'),
+        mobileClockFab: document.getElementById('mobile-clock-fab'),
+        mobileFabTime: document.getElementById('mobile-fab-time'),
+
+        // Mode Switcher Tabs
+        tabModePomodoro: document.getElementById('tab-mode-pomodoro'),
+        tabModeStopwatch: document.getElementById('tab-mode-stopwatch'),
+        tabModeAmbient: document.getElementById('tab-mode-ambient'),
+        
+        // Task Binding & Direct Selector
+        clockTaskBinding: document.getElementById('clock-task-binding'),
+        clockTaskSelect: document.getElementById('clock-task-select'),
+        clearBoundTaskBtn: document.getElementById('clear-bound-task-btn'),
+
+        // Analog Dial Elements
+        dialInteractiveZone: document.getElementById('dial-interactive-zone'),
+        analogClockSvg: document.getElementById('analog-clock-svg'),
+        dialTicksGroup: document.getElementById('dial-ticks-group'),
+        dialTimeArc: document.getElementById('dial-time-arc'),
+        pomodoroNeedleGroup: document.getElementById('pomodoro-needle-group'),
+        needleBlade: document.getElementById('needle-blade'),
+        needleTipDot: document.getElementById('needle-tip-dot'),
+        dialTopLabel: document.getElementById('dial-top-label'),
+        dialRightLabel: document.getElementById('dial-right-label'),
+        dialBottomLabel: document.getElementById('dial-bottom-label'),
+        dialLeftLabel: document.getElementById('dial-left-label'),
+        liveClockDate: document.getElementById('live-clock-date'),
+        liveClockDateText: document.getElementById('live-clock-date-text'),
+        liveClockHands: document.getElementById('live-clock-hands'),
+        liveHourHand: document.getElementById('live-hour-hand'),
+        liveMinuteHand: document.getElementById('live-minute-hand'),
+        liveSecondHand: document.getElementById('live-second-hand'),
+
+        // Digital & Progress
+        clockDigitalSection: document.getElementById('clock-digital-section'),
+        clockDigitalDisplay: document.getElementById('clock-digital-display'),
+        digitalTimeWrap: document.getElementById('digital-time-display-wrap'),
+        timeTypeInputWrap: document.getElementById('time-type-input-wrap'),
+        timeTypeInput: document.getElementById('time-type-input'),
+        timeTypeSubmitBtn: document.getElementById('time-type-submit-btn'),
+        timeTypeCancelBtn: document.getElementById('time-type-cancel-btn'),
+        clockSessionLabel: document.getElementById('clock-session-label'),
+        clockTimeFormatWrap: document.getElementById('clock-time-format-wrap'),
+        timeFormat12hBtn: document.getElementById('time-format-12h'),
+        timeFormat24hBtn: document.getElementById('time-format-24h'),
+        clockSkipBreakBtn: document.getElementById('clock-skip-break-btn'),
+        clockFocusMetrics: document.getElementById('clock-focus-metrics'),
+        dailyFocusStat: document.getElementById('daily-focus-stat'),
+        dailyFocusBar: document.getElementById('daily-focus-bar'),
+        cycleDots: document.querySelectorAll('.cycle-dot'),
+        cycleCountText: document.getElementById('cycle-count-text'),
+
+        // Soundscape Chips
+        soundscapeChips: document.querySelectorAll('.soundscape-chip'),
+
+        // Presets & Controls
+        clockPresetsGroup: document.getElementById('clock-presets-group'),
+        presetChips: document.querySelectorAll('.preset-chip'),
+        clockResetBtn: document.getElementById('clock-reset-btn'),
+        clockMinusBtn: document.getElementById('clock-minus-btn'),
+        clockMinusLabel: document.getElementById('clock-minus-label'),
+        clockPlayBtn: document.getElementById('clock-play-btn'),
+        clockPlayIcon: document.getElementById('clock-play-icon'),
+        clockPlayText: document.getElementById('clock-play-text'),
+        clockPlusBtn: document.getElementById('clock-plus-btn'),
+        clockPlusLabel: document.getElementById('clock-plus-label'),
+        clockLapBtn: document.getElementById('clock-lap-btn'),
+
+        // Stopwatch Laps
+        clockLapsSection: document.getElementById('clock-laps-section'),
+        clockLapsList: document.getElementById('clock-laps-list'),
+        clearLapsBtn: document.getElementById('clear-laps-btn')
+      };
+    }
+
+    // Generate 60 precise tick marks around 240px SVG circle
+    generateDialTicks() {
+      const g = this.dom.dialTicksGroup;
+      g.innerHTML = '';
+      const cx = 120;
+      const cy = 120;
+
+      for (let i = 0; i < 60; i++) {
+        const isMajor = (i % 5 === 0);
+        const angleRad = (i * 6 - 90) * (Math.PI / 180);
+        const outerR = 104;
+        const innerR = isMajor ? 92 : 98;
+
+        const x1 = cx + outerR * Math.cos(angleRad);
+        const y1 = cy + outerR * Math.sin(angleRad);
+        const x2 = cx + innerR * Math.cos(angleRad);
+        const y2 = cy + innerR * Math.sin(angleRad);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', x1);
+        line.setAttribute('y1', y1);
+        line.setAttribute('x2', x2);
+        line.setAttribute('y2', y2);
+        line.setAttribute('class', isMajor ? 'tick-major' : 'tick-minor');
+        g.appendChild(line);
+      }
+    }
+
+    bindEvents() {
+      // Chrono Mode Tabs (Focus, Stopwatch, Ambient Clock)
+      this.dom.tabModePomodoro?.addEventListener('click', () => this.setClockMode('pomodoro'));
+      this.dom.tabModeStopwatch?.addEventListener('click', () => this.setClockMode('stopwatch'));
+      this.dom.tabModeAmbient?.addEventListener('click', () => this.setClockMode('ambient'));
+
+      // Soundscapes Chips
+      this.dom.soundscapeChips.forEach(chip => {
+        chip.addEventListener('click', (e) => {
+          const btn = e.currentTarget;
+          const type = btn.getAttribute('data-soundscape');
+          this.dom.soundscapeChips.forEach(c => c.classList.remove('active'));
+          btn.classList.add('active');
+          this.sound.playClick();
+          this.sound.setSoundscape(type);
+        });
+      });
+
+      // Direct Task Selection from Pomodoro Dropdown
+      this.dom.clockTaskSelect?.addEventListener('change', (e) => {
+        const selectedId = e.target.value;
+        if (!selectedId) {
+          this.unbindTask();
+          this.app.showToast('Cleared active focus target');
+        } else {
+          const task = this.app.store.tasks.find(t => t.id === selectedId);
+          if (task) {
+            this.bindTask(task);
+            this.sound.playClick();
+            this.app.showToast(`Bound focus: "${task.title}"`);
+          }
+        }
+      });
+
+      // Skip Break Button
+      this.dom.clockSkipBreakBtn?.addEventListener('click', () => {
+        this.skipBreak();
+      });
+
+      // Clear Bound Task
+      this.dom.clearBoundTaskBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.unbindTask();
+      });
+
+      // Primary Play / Pause Button
+      this.dom.clockPlayBtn?.addEventListener('click', () => {
+        if (this.mode === 'pomodoro') {
+          this.toggleTimer();
+        } else if (this.mode === 'stopwatch') {
+          this.toggleStopwatch();
+        } else {
+          // In ambient mode, pressing play switches directly to pomodoro
+          this.setClockMode('pomodoro');
+          this.startTimer();
+        }
+      });
+
+      // Reset Button
+      this.dom.clockResetBtn?.addEventListener('click', () => {
+        this.sound.playClick();
+        if (this.mode === 'pomodoro') {
+          this.resetTimer();
+        } else if (this.mode === 'stopwatch') {
+          this.resetStopwatch();
+        }
+      });
+
+      // Minus Stepper Button (Pomodoro Mode)
+      this.dom.clockMinusBtn?.addEventListener('click', () => {
+        if (this.mode !== 'pomodoro') return;
+        if (this.isRunning) {
+          this.app.showToast('Pause timer before adjusting duration');
+          this.highlightPauseButton();
+          return;
+        }
+        this.sound.playRotaryClick(0.9);
+        const step = this.app.customizer?.prefs?.scrollStep || 5;
+        const newMins = Math.max(1, this.durationMinutes - step);
+        this.adjustDurationMinutes(newMins);
+      });
+
+      // Plus Stepper Button (Pomodoro Mode)
+      this.dom.clockPlusBtn?.addEventListener('click', () => {
+        if (this.mode !== 'pomodoro') return;
+        if (this.isRunning) {
+          this.app.showToast('Pause timer before adjusting duration');
+          this.highlightPauseButton();
+          return;
+        }
+        this.sound.playRotaryClick(1.15);
+        const step = this.app.customizer?.prefs?.scrollStep || 5;
+        const newMins = Math.min(120, this.durationMinutes + step);
+        this.adjustDurationMinutes(newMins);
+      });
+
+      // 12H / 24H Format Toggle Buttons (Ambient Mode)
+      this.dom.timeFormat12hBtn?.addEventListener('click', () => {
+        this.app.customizer?.setTimeFormat('12h', true);
+      });
+
+      this.dom.timeFormat24hBtn?.addEventListener('click', () => {
+        this.app.customizer?.setTimeFormat('24h', true);
+      });
+
+      // Mouse Wheel Scroll over Time Display (Adjust by scrollStep)
+      this.dom.digitalTimeWrap?.addEventListener('wheel', (e) => {
+        if (this.mode !== 'pomodoro') return;
+        e.preventDefault();
+        if (this.isRunning) {
+          this.app.showToast('Pause timer before adjusting duration', 'lock_clock');
+          this.highlightPauseButton();
+          return;
+        }
+        const step = this.app.customizer?.prefs?.scrollStep || 5;
+        const delta = e.deltaY < 0 ? step : -step;
+        const newMins = Math.max(1, Math.min(120, this.durationMinutes + delta));
+        this.sound.playRotaryClick(delta > 0 ? 1.05 : 0.95);
+        this.adjustDurationMinutes(newMins);
+      }, { passive: false });
+
+      // Mouse Wheel Scroll over Analog Dial
+      this.dom.dialInteractiveZone?.addEventListener('wheel', (e) => {
+        if (this.mode !== 'pomodoro') return;
+        e.preventDefault();
+        if (this.isRunning) {
+          this.app.showToast('Pause timer before adjusting duration', 'lock_clock');
+          this.highlightPauseButton();
+          return;
+        }
+        const step = this.app.customizer?.prefs?.scrollStep || 5;
+        const delta = e.deltaY < 0 ? step : -step;
+        const newMins = Math.max(1, Math.min(120, this.durationMinutes + delta));
+        this.sound.playRotaryClick(delta > 0 ? 1.05 : 0.95);
+        this.adjustDurationMinutes(newMins);
+      }, { passive: false });
+
+      // Mouse Wheel Scroll over Inline Time Type Input
+      this.dom.timeTypeInput?.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const step = this.app.customizer?.prefs?.scrollStep || 5;
+        const delta = e.deltaY < 0 ? step : -step;
+        let current = parseInt(this.dom.timeTypeInput.value, 10);
+        if (isNaN(current)) current = this.durationMinutes || 25;
+        const newMins = Math.max(1, Math.min(120, current + delta));
+        this.dom.timeTypeInput.value = newMins;
+        if (!this.isRunning) {
+          this.adjustDurationMinutes(newMins);
+        }
+        this.sound.playRotaryClick(delta > 0 ? 1.05 : 0.95);
+      }, { passive: false });
+
+      // Tap on Time Display to Type Duration Directly (With 1-120 min Limits)
+      this.dom.digitalTimeWrap?.addEventListener('click', () => {
+        if (this.mode !== 'pomodoro') {
+          this.app.showToast('Time typing is available in Focus Pomodoro mode.');
+          return;
+        }
+        if (this.isRunning) {
+          this.app.showToast('Pause timer first before editing duration.', 'lock_clock');
+          this.highlightPauseButton();
+          return;
+        }
+        this.sound.playClick();
+        this.openTimeTypeEditor();
+      });
+
+      this.dom.timeTypeSubmitBtn?.addEventListener('click', () => this.applyTypedDuration());
+      this.dom.timeTypeCancelBtn?.addEventListener('click', () => this.closeTimeTypeEditor());
+
+      this.dom.timeTypeInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.applyTypedDuration();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          this.closeTimeTypeEditor();
+        }
+      });
+
+      // Stopwatch Lap Split Button (Stopwatch Mode)
+      this.dom.clockLapBtn?.addEventListener('click', () => {
+        if (this.mode === 'stopwatch') {
+          this.recordStopwatchLap();
+        }
+      });
+
+      // Clear Laps Button
+      this.dom.clearLapsBtn?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.clearStopwatchLaps();
+      });
+
+      // Quick Duration Preset Chips
+      this.dom.presetChips.forEach(chip => {
+        chip.addEventListener('click', (e) => {
+          const mins = parseInt(e.currentTarget.getAttribute('data-mins'), 10);
+          this.setDurationPreset(mins);
+        });
+      });
+
+      // Responsive Mobile Drawer Toggle
+      this.dom.mobileClockFab?.addEventListener('click', () => {
+        this.dom.clockSidebar.classList.toggle('drawer-open');
+      });
+
+      this.dom.toggleClockSidebarBtn?.addEventListener('click', () => {
+        this.dom.clockSidebar.classList.toggle('drawer-open');
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // Mode Switching: Focus • Stopwatch • Ambient
+    // ------------------------------------------------------------------------
+    setClockMode(newMode) {
+      if (this.mode === newMode) return;
+      this.sound.playClick();
+
+      // Pause whichever timer was running
+      if (this.isRunning) this.pauseTimer();
+      if (this.isStopwatchRunning) this.pauseStopwatch();
+
+      this.mode = newMode;
+
+      // Update Tabs
+      this.dom.tabModePomodoro?.classList.toggle('active', newMode === 'pomodoro');
+      this.dom.tabModeStopwatch?.classList.toggle('active', newMode === 'stopwatch');
+      this.dom.tabModeAmbient?.classList.toggle('active', newMode === 'ambient');
+
+      // Unconditionally hide skip break button unless actively in pomodoro resting break
+      if (newMode !== 'pomodoro' || this.sessionType !== 'break') {
+        this.dom.clockSkipBreakBtn?.classList.add('hidden');
+      } else {
+        this.dom.clockSkipBreakBtn?.classList.remove('hidden');
+      }
+
+      if (newMode === 'pomodoro') {
+        this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Deep Focus Sprint' : 'Resting Break';
+        this.dom.clockSessionLabel.classList.remove('hidden');
+        this.dom.clockTimeFormatWrap?.classList.add('hidden');
+
+        // Restore 60-minute dial numerals
+        this.dom.dialTopLabel.textContent = '60';
+        if (this.dom.dialBottomLabel) this.dom.dialBottomLabel.textContent = '30';
+        if (this.dom.dialLeftLabel) this.dom.dialLeftLabel.textContent = '45';
+        this.dom.dialRightLabel?.classList.remove('hidden');
+        if (this.dom.dialRightLabel) this.dom.dialRightLabel.textContent = '15';
+
+        this.dom.clockPresetsGroup?.classList.remove('hidden');
+        this.dom.clockFocusMetrics?.classList.remove('hidden');
+        this.dom.clockLapsSection?.classList.add('hidden');
+        this.dom.liveClockDate?.classList.add('hidden');
+        this.dom.liveClockHands?.classList.add('hidden');
+        this.dom.pomodoroNeedleGroup?.classList.remove('hidden');
+
+        // Restore Needle styling
+        this.dom.needleBlade.setAttribute('fill', 'url(#needleGrad)');
+        this.dom.needleTipDot.setAttribute('fill', '#ffffff');
+
+        // Stepper buttons for Pomodoro mode
+        this.dom.clockMinusBtn?.classList.remove('hidden');
+        this.dom.clockPlusBtn?.classList.remove('hidden');
+        this.dom.clockLapBtn?.classList.add('hidden');
+
+        // Play button text
+        this.dom.clockPlayText.textContent = this.isRunning ? 'Pause Focus' : 'Start Focus';
+        this.dom.clockPlayIcon.textContent = this.isRunning ? 'pause' : 'play_arrow';
+
+        this.setDurationPreset(this.durationMinutes);
+      } else if (newMode === 'stopwatch') {
+        this.dom.clockSidebarCard?.classList.remove('is-extended-duration');
+        this.dom.dialInteractiveZone?.classList.remove('is-extended-duration');
+        this.dom.clockSkipBreakBtn?.classList.add('hidden');
+
+        this.dom.clockSessionLabel.textContent = 'Precision Chronometer';
+        this.dom.clockSessionLabel.classList.remove('hidden');
+        this.dom.clockTimeFormatWrap?.classList.add('hidden');
+
+        // Restore 60-second dial numerals
+        this.dom.dialTopLabel.textContent = '60';
+        if (this.dom.dialBottomLabel) this.dom.dialBottomLabel.textContent = '30';
+        if (this.dom.dialLeftLabel) this.dom.dialLeftLabel.textContent = '45';
+        this.dom.dialRightLabel?.classList.remove('hidden');
+        if (this.dom.dialRightLabel) this.dom.dialRightLabel.textContent = '15';
+
+        this.dom.dialTimeArc.setAttribute('d', ''); // Clear arc in stopwatch
+        this.dom.clockPresetsGroup?.classList.add('hidden');
+        this.dom.clockFocusMetrics?.classList.add('hidden');
+        this.dom.clockLapsSection?.classList.remove('hidden');
+        this.dom.liveClockDate?.classList.add('hidden');
+        this.dom.liveClockHands?.classList.add('hidden');
+        this.dom.pomodoroNeedleGroup?.classList.remove('hidden');
+
+        // Stopwatch needle color accent (vibrant chronometer orange)
+        this.dom.needleBlade.setAttribute('fill', 'url(#stopwatchNeedleGrad)');
+        this.dom.needleTipDot.setAttribute('fill', '#f97316');
+
+        // Stepper buttons hidden, Lap Split shown
+        this.dom.clockMinusBtn?.classList.add('hidden');
+        this.dom.clockPlusBtn?.classList.add('hidden');
+        this.dom.clockLapBtn?.classList.remove('hidden');
+
+        // Play button text
+        this.dom.clockPlayText.textContent = this.isStopwatchRunning ? 'Stop' : 'Start';
+        this.dom.clockPlayIcon.textContent = this.isStopwatchRunning ? 'pause' : 'play_arrow';
+
+        this.updateStopwatchDisplay();
+      } else if (newMode === 'ambient') {
+        this.dom.clockSidebarCard?.classList.remove('is-extended-duration');
+        this.dom.dialInteractiveZone?.classList.remove('is-extended-duration');
+        this.dom.clockSkipBreakBtn?.classList.add('hidden');
+
+        // Display 12H / 24H segmented toggle
+        this.dom.clockSessionLabel.textContent = '';
+        this.dom.clockSessionLabel.classList.add('hidden');
+        this.dom.clockTimeFormatWrap?.classList.remove('hidden');
+
+        // 12-hour Swiss watch dial numerals: 12 top, 6 bottom, 9 left; 3 o'clock holds date aperture
+        this.dom.dialTopLabel.textContent = '12';
+        if (this.dom.dialBottomLabel) this.dom.dialBottomLabel.textContent = '6';
+        if (this.dom.dialLeftLabel) this.dom.dialLeftLabel.textContent = '9';
+        this.dom.dialRightLabel?.classList.add('hidden'); // Date window takes 3 o'clock aperture
+
+        this.dom.dialTimeArc.setAttribute('d', '');
+        this.dom.clockPresetsGroup?.classList.add('hidden');
+        this.dom.clockFocusMetrics?.classList.remove('hidden');
+        this.dom.clockLapsSection?.classList.add('hidden');
+        this.dom.liveClockDate?.classList.remove('hidden');
+        this.dom.liveClockHands?.classList.remove('hidden');
+        this.dom.pomodoroNeedleGroup?.classList.add('hidden');
+
+        this.dom.clockMinusBtn?.classList.add('hidden');
+        this.dom.clockPlusBtn?.classList.add('hidden');
+        this.dom.clockLapBtn?.classList.add('hidden');
+
+        this.dom.clockPlayText.textContent = 'Start Focus';
+        this.dom.clockPlayIcon.textContent = 'play_arrow';
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Rotational Drag Interaction: Smooth Like Butter
+    // ------------------------------------------------------------------------
+    initDialRotationalDrag() {
+      const zone = this.dom.dialInteractiveZone;
+
+      const getAngleFromEvent = (e) => {
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const rect = zone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+
+        let angle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+        if (angle < 0) angle += 360;
+        return angle;
+      };
+
+      const handleStart = (e) => {
+        if (this.mode !== 'pomodoro') return;
+
+        // If timer is actively running, prevent accidental needle dragging and prompt user
+        if (this.isRunning) {
+          this.app.showToast('Focus session in progress. Pause timer first to adjust duration.', 'lock_clock');
+          this.highlightPauseButton();
+          return;
+        }
+
+        this.isDraggingNeedle = true;
+        zone.classList.add('is-dragging');
+        handleMove(e);
+      };
+
+      const handleMove = (e) => {
+        if (!this.isDraggingNeedle) return;
+        const angle = getAngleFromEvent(e);
+        this.currentAngle = angle;
+
+        // Map angle 0-360 to minutes 1-60
+        let mins = Math.round((angle / 360) * 60);
+        if (mins === 0) mins = 60;
+
+        // Notch click sound when crossing whole minute notches
+        if (mins !== this.lastMinuteNotched) {
+          const pitchRatio = 0.8 + (mins / 60) * 0.6;
+          this.sound.playRotaryClick(pitchRatio);
+          this.lastMinuteNotched = mins;
+        }
+
+        this.durationMinutes = mins;
+        this.remainingSeconds = mins * 60;
+
+        // 1:1 Instantaneous Rotational Tracking
+        this.dom.pomodoroNeedleGroup.style.transform = `rotate(${angle}deg)`;
+        this.updateArcWedge(angle);
+        this.updateDigitalReadout(this.remainingSeconds);
+        this.updatePresetChipsActive(mins);
+      };
+
+      const handleEnd = () => {
+        if (!this.isDraggingNeedle) return;
+        this.isDraggingNeedle = false;
+        zone.classList.remove('is-dragging');
+
+        // Snap to exact minute angle with spring transition
+        const exactAngle = (this.durationMinutes / 60) * 360;
+        this.currentAngle = exactAngle;
+        this.dom.pomodoroNeedleGroup.style.transform = `rotate(${exactAngle}deg)`;
+        this.updateArcWedge(exactAngle);
+      };
+
+      zone.addEventListener('mousedown', handleStart);
+      window.addEventListener('mousemove', handleMove);
+      window.addEventListener('mouseup', handleEnd);
+
+      zone.addEventListener('touchstart', handleStart, { passive: true });
+      window.addEventListener('touchmove', handleMove, { passive: true });
+      window.addEventListener('touchend', handleEnd);
+    }
+
+    // Smooth Butter Preset Gliding
+    setDurationPreset(minutes, force = false) {
+      if (this.isRunning && !force) {
+        this.app.showToast('Active session running. Pause or reset timer to switch duration.', 'lock_clock');
+        this.highlightPauseButton();
+        return;
+      }
+
+      if (this.isRunning) this.pauseTimer();
+      this.sound.playFlutterRatchet(5);
+
+      this.durationMinutes = minutes;
+      this.remainingSeconds = minutes * 60;
+      this.sessionType = minutes <= 15 ? 'break' : 'focus';
+      this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Deep Focus Sprint' : 'Resting Break';
+      if (this.sessionType === 'break') {
+        this.dom.clockSkipBreakBtn?.classList.remove('hidden');
+      } else {
+        this.dom.clockSkipBreakBtn?.classList.add('hidden');
+      }
+
+      const targetAngle = (minutes / 60) * 360;
+      this.currentAngle = targetAngle;
+
+      // Animate needle with smooth spring physics
+      this.dom.pomodoroNeedleGroup.style.transition = 'transform 0.45s cubic-bezier(0.16, 1, 0.3, 1)';
+      this.dom.pomodoroNeedleGroup.style.transform = `rotate(${targetAngle}deg)`;
+
+      this.updateArcWedge(targetAngle);
+      this.updateDigitalReadout(this.remainingSeconds);
+      this.updatePresetChipsActive(minutes);
+    }
+
+    skipBreak() {
+      if (this.mode !== 'pomodoro' || this.sessionType !== 'break') {
+        this.dom.clockSkipBreakBtn?.classList.add('hidden');
+        return;
+      }
+      this.sound.playClick();
+      if (this.app.store.boundTask) {
+        const targetMins = Math.max(5, Math.min(60, this.app.store.boundTask.estimatedMinutes || 25));
+        this.setDurationPreset(targetMins, true);
+      } else {
+        this.setDurationPreset(25, true);
+      }
+      this.sessionType = 'focus';
+      this.dom.clockSessionLabel.textContent = 'Deep Focus Sprint';
+      this.dom.clockSkipBreakBtn?.classList.add('hidden');
+      this.app.showToast('Break skipped. Ready to focus!', 'bolt');
+    }
+
+    adjustDurationMinutes(newMins) {
+      if (this.isRunning) {
+        this.app.showToast('Pause focus timer before modifying duration.', 'lock_clock');
+        this.highlightPauseButton();
+        return;
+      }
+      const clamped = Math.max(1, Math.min(120, newMins));
+      this.setDurationPreset(clamped, true);
+    }
+
+    openTimeTypeEditor() {
+      this.dom.digitalTimeWrap?.classList.add('hidden');
+      this.dom.timeTypeInputWrap?.classList.remove('hidden');
+      if (this.dom.timeTypeInput) {
+        this.dom.timeTypeInput.value = this.durationMinutes;
+        setTimeout(() => {
+          this.dom.timeTypeInput?.focus();
+          this.dom.timeTypeInput?.select();
+        }, 50);
+      }
+    }
+
+    closeTimeTypeEditor() {
+      this.dom.digitalTimeWrap?.classList.remove('hidden');
+      this.dom.timeTypeInputWrap?.classList.add('hidden');
+    }
+
+    applyTypedDuration() {
+      const input = this.dom.timeTypeInput;
+      if (!input) return;
+      const raw = parseInt(input.value, 10);
+      if (isNaN(raw)) {
+        this.closeTimeTypeEditor();
+        return;
+      }
+
+      // Enforce limits: 1 to 120 minutes
+      let clamped = raw;
+      if (raw < 1) {
+        clamped = 1;
+        this.app.showToast('Minimum duration is 1 minute.');
+      } else if (raw > 120) {
+        clamped = 120;
+        this.app.showToast('Maximum duration limit is 120 minutes.');
+      }
+
+      this.sound.playRotaryClick(1.2);
+      this.setDurationPreset(clamped, true);
+      this.closeTimeTypeEditor();
+      this.app.showToast(`Focus session calibrated to ${clamped} minutes`);
+    }
+
+    highlightPauseButton() {
+      if (!this.dom.clockPlayBtn) return;
+      this.sound.playTone(400, 0.08, 0.03, 'sine');
+      this.dom.clockPlayBtn.classList.remove('pulse-attention');
+      void this.dom.clockPlayBtn.offsetWidth; // Trigger reflow for re-animation
+      this.dom.clockPlayBtn.classList.add('pulse-attention');
+      setTimeout(() => {
+        this.dom.clockPlayBtn?.classList.remove('pulse-attention');
+      }, 1600);
+    }
+
+    updatePresetChipsActive(minutes) {
+      this.dom.presetChips.forEach(chip => {
+        const m = parseInt(chip.getAttribute('data-mins'), 10);
+        chip.classList.toggle('active', m === minutes);
+      });
+    }
+
+    // Calculate SVG pie sector path from 0° (12 o'clock) to angle
+    updateArcWedge(angleDeg) {
+      if (angleDeg <= 0.5) {
+        this.dom.dialTimeArc.setAttribute('d', '');
+        return;
+      }
+      const effectiveAngle = angleDeg >= 360 ? ((angleDeg % 360) || 359.99) : angleDeg;
+      const clampedAngle = Math.min(359.99, Math.max(0.1, effectiveAngle));
+      const cx = 120;
+      const cy = 120;
+      const r = 104;
+
+      const startRad = -90 * (Math.PI / 180); // 12 o'clock
+      const endRad = (clampedAngle - 90) * (Math.PI / 180);
+
+      const x1 = cx + r * Math.cos(startRad);
+      const y1 = cy + r * Math.sin(startRad);
+      const x2 = cx + r * Math.cos(endRad);
+      const y2 = cy + r * Math.sin(endRad);
+
+      const largeArcFlag = clampedAngle > 180 ? 1 : 0;
+      const d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2} ${y2} Z`;
+
+      this.dom.dialTimeArc.setAttribute('d', d);
+
+      // Color shift for breaks vs extended (>60m) overtime flow vs regular focus
+      const isExtended = this.sessionType !== 'break' && (this.durationMinutes > 60 || this.remainingSeconds > 3600);
+
+      if (this.sessionType === 'break') {
+        this.dom.dialTimeArc.setAttribute('fill', 'url(#arcGradBreak)');
+        this.dom.clockSidebarCard?.classList.remove('is-extended-duration');
+        this.dom.dialInteractiveZone?.classList.remove('is-extended-duration');
+      } else if (isExtended) {
+        this.dom.dialTimeArc.setAttribute('fill', 'url(#arcGradExtended)');
+        this.dom.clockSidebarCard?.classList.add('is-extended-duration');
+        this.dom.dialInteractiveZone?.classList.add('is-extended-duration');
+        if (this.mode === 'pomodoro') {
+          this.dom.needleBlade?.setAttribute('fill', 'url(#needleGradExtended)');
+          this.dom.needleTipDot?.setAttribute('fill', '#a5b4fc');
+        }
+      } else {
+        this.dom.dialTimeArc.setAttribute('fill', 'url(#arcGradFocus)');
+        this.dom.clockSidebarCard?.classList.remove('is-extended-duration');
+        this.dom.dialInteractiveZone?.classList.remove('is-extended-duration');
+        if (this.mode === 'pomodoro') {
+          this.dom.needleBlade?.setAttribute('fill', 'url(#needleGrad)');
+          this.dom.needleTipDot?.setAttribute('fill', '#ffffff');
+        }
+      }
+    }
+
+    updateDigitalReadout(totalSeconds) {
+      const m = Math.floor(totalSeconds / 60);
+      const s = Math.floor(totalSeconds % 60);
+      const str = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      this.dom.clockDigitalDisplay.textContent = str;
+      if (this.dom.mobileFabTime) {
+        this.dom.mobileFabTime.textContent = str;
+      }
+    }
+
+    updateDialDisplay(minutes, seconds = 0) {
+      const totalSec = minutes * 60 + seconds;
+      const angle = (totalSec / 3600) * 360;
+      this.dom.pomodoroNeedleGroup.style.transform = `rotate(${angle}deg)`;
+      this.updateArcWedge(angle);
+      this.updateDigitalReadout(totalSec);
+    }
+
+    // ------------------------------------------------------------------------
+    // Timer Execution Loop (Pomodoro Focus)
+    // ------------------------------------------------------------------------
+    toggleTimer() {
+      if (this.isRunning) {
+        this.pauseTimer();
+      } else {
+        this.startTimer();
+      }
+    }
+
+    startTimer() {
+      this.isRunning = true;
+      this.sound.playChime();
+      this.dom.clockPlayBtn.classList.add('is-running');
+      this.dom.clockPlayIcon.textContent = 'pause';
+      this.dom.clockPlayText.textContent = 'Pause Focus';
+
+      this.startTime = performance.now();
+      this.initialRemainingSeconds = this.remainingSeconds;
+
+      if (this.sessionType === 'focus') {
+        const mode = this.app.customizer?.prefs?.soundscapeMode || 'gamma-40';
+        if (mode && mode !== 'off') {
+          this.sound.setSoundscape(mode);
+        }
+      }
+    }
+
+    pauseTimer() {
+      this.isRunning = false;
+      this.sound.playClick();
+      this.sound.stopSoundscape();
+      this.dom.clockPlayBtn.classList.remove('is-running');
+      this.dom.clockPlayIcon.textContent = 'play_arrow';
+      this.dom.clockPlayText.textContent = 'Resume Focus';
+    }
+
+    resetTimer() {
+      this.pauseTimer();
+      this.remainingSeconds = this.durationMinutes * 60;
+      this.setDurationPreset(this.durationMinutes);
+    }
+
+    // ------------------------------------------------------------------------
+    // Stopwatch Engine (High-Resolution Lap Timer)
+    // ------------------------------------------------------------------------
+    toggleStopwatch() {
+      if (this.isStopwatchRunning) {
+        this.pauseStopwatch();
+      } else {
+        this.startStopwatch();
+      }
+    }
+
+    startStopwatch() {
+      this.isStopwatchRunning = true;
+      this.sound.playChime();
+      this.stopwatchStartTime = performance.now();
+      this.dom.clockPlayBtn.classList.add('is-running');
+      this.dom.clockPlayIcon.textContent = 'pause';
+      this.dom.clockPlayText.textContent = 'Stop';
+    }
+
+    pauseStopwatch() {
+      if (!this.isStopwatchRunning) return;
+      this.isStopwatchRunning = false;
+      this.sound.playClick();
+      this.stopwatchAccumulated += performance.now() - this.stopwatchStartTime;
+      this.dom.clockPlayBtn.classList.remove('is-running');
+      this.dom.clockPlayIcon.textContent = 'play_arrow';
+      this.dom.clockPlayText.textContent = 'Resume';
+    }
+
+    resetStopwatch() {
+      this.isStopwatchRunning = false;
+      this.stopwatchAccumulated = 0;
+      this.stopwatchStartTime = 0;
+      this.lastLapTotalTime = 0;
+      this.dom.clockPlayBtn.classList.remove('is-running');
+      this.dom.clockPlayIcon.textContent = 'play_arrow';
+      this.dom.clockPlayText.textContent = 'Start';
+      this.dom.pomodoroNeedleGroup.style.transform = 'rotate(0deg)';
+      this.dom.clockDigitalDisplay.textContent = '00:00.0';
+    }
+
+    recordStopwatchLap() {
+      const currentTotal = this.getStopwatchElapsedMs();
+      if (currentTotal <= 0) return;
+
+      this.sound.playRotaryClick(1.3);
+      const splitTime = currentTotal - this.lastLapTotalTime;
+      this.lastLapTotalTime = currentTotal;
+
+      const lapNumber = this.stopwatchLaps.length + 1;
+      const lapData = {
+        id: lapNumber,
+        splitFormatted: this.formatStopwatchTime(splitTime),
+        totalFormatted: this.formatStopwatchTime(currentTotal)
+      };
+
+      this.stopwatchLaps.unshift(lapData);
+      this.renderStopwatchLaps();
+    }
+
+    clearStopwatchLaps() {
+      this.stopwatchLaps = [];
+      this.lastLapTotalTime = 0;
+      this.renderStopwatchLaps();
+    }
+
+    renderStopwatchLaps() {
+      const container = this.dom.clockLapsList;
+      if (!container) return;
+
+      if (this.stopwatchLaps.length === 0) {
+        container.innerHTML = '<div class="laps-empty">No laps recorded yet. Press the flag icon while running.</div>';
+        return;
+      }
+
+      container.innerHTML = this.stopwatchLaps.map(lap => `
+        <div class="lap-row">
+          <span class="lap-num">#${lap.id}</span>
+          <span class="lap-split">+${lap.splitFormatted}</span>
+          <span class="lap-total">${lap.totalFormatted}</span>
+        </div>
+      `).join('');
+    }
+
+    getStopwatchElapsedMs() {
+      if (this.isStopwatchRunning) {
+        return this.stopwatchAccumulated + (performance.now() - this.stopwatchStartTime);
+      }
+      return this.stopwatchAccumulated;
+    }
+
+    formatStopwatchTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      const tenths = Math.floor((ms % 1000) / 100);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${tenths}`;
+    }
+
+    updateStopwatchDisplay() {
+      const elapsedMs = this.getStopwatchElapsedMs();
+      const str = this.formatStopwatchTime(elapsedMs);
+      this.dom.clockDigitalDisplay.textContent = str;
+
+      // Needle sweeps 1 full turn (360°) every 60 seconds
+      const secFraction = (elapsedMs / 1000) % 60;
+      const angle = (secFraction / 60) * 360;
+      this.dom.pomodoroNeedleGroup.style.transform = `rotate(${angle}deg)`;
+    }
+
+    // ------------------------------------------------------------------------
+    // Continuous 60fps Frame Loop
+    // ------------------------------------------------------------------------
+    tick(currentTime) {
+      // 1. Ambient Swiss Clock Mode
+      if (this.mode === 'ambient') {
+        const now = new Date(this.app.store.getEffectiveTime());
+        const ms = now.getMilliseconds();
+        const s = now.getSeconds() + ms / 1000;
+        const m = now.getMinutes() + s / 60;
+        const h = (now.getHours() % 12) + m / 60;
+
+        // Continuous Mechanical Sweep
+        this.dom.liveSecondHand.style.transform = `rotate(${s * 6}deg)`;
+        this.dom.liveMinuteHand.style.transform = `rotate(${m * 6}deg)`;
+        this.dom.liveHourHand.style.transform = `rotate(${h * 30}deg)`;
+
+        // Digital display formatted according to 12h vs 24h format
+        const is12h = this.app.customizer?.prefs?.timeFormat !== '24h';
+        let str;
+        if (is12h) {
+          let hours = now.getHours();
+          const ampm = hours >= 12 ? 'PM' : 'AM';
+          hours = hours % 12;
+          if (hours === 0) hours = 12;
+          str = `${String(hours).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} ${ampm}`;
+        } else {
+          str = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        }
+        this.dom.clockDigitalDisplay.textContent = str;
+        if (this.dom.liveClockDateText) {
+          this.dom.liveClockDateText.textContent = String(now.getDate());
+        }
+        return;
+      }
+
+      // 2. Stopwatch Mode
+      if (this.mode === 'stopwatch') {
+        if (this.isStopwatchRunning) {
+          this.updateStopwatchDisplay();
+        }
+        return;
+      }
+
+      // 3. Pomodoro Focus Timer Mode
+      if (!this.isRunning) return;
+
+      const elapsedSec = (currentTime - this.startTime) / 1000;
+      const currentRemaining = Math.max(0, this.initialRemainingSeconds - elapsedSec);
+      this.remainingSeconds = currentRemaining;
+
+      // Needle Sweep Motion: 60fps Butter Smooth Sweep vs. Discrete Quartz 1s Step
+      let currentAngle;
+      if (this.app.customizer?.prefs?.needleSweep === 'quartz') {
+        const steppedRemaining = Math.ceil(currentRemaining);
+        currentAngle = (steppedRemaining / 3600) * 360;
+      } else {
+        currentAngle = (currentRemaining / 3600) * 360;
+      }
+      this.dom.pomodoroNeedleGroup.style.transform = `rotate(${currentAngle}deg)`;
+      this.updateArcWedge(currentAngle);
+      this.updateDigitalReadout(Math.ceil(currentRemaining));
+
+      // Pocket tick sound on integer second boundary (if mechanical ticking is enabled)
+      const currentIntSec = Math.floor(currentRemaining);
+      if (currentIntSec !== this.lastSecondRecorded) {
+        if (this.app.customizer?.prefs?.mechanicalTicking !== false) {
+          this.sound.playPocketTick();
+        }
+        this.lastSecondRecorded = currentIntSec;
+      }
+
+      // Check Completion
+      if (currentRemaining <= 0) {
+        this.handleSessionCompleted();
+      }
+    }
+
+    handleSessionCompleted() {
+      this.pauseTimer();
+      this.sound.playSingingBowl();
+      this.app.confetti.burst();
+
+      // Accumulate Daily Focus Minutes & Sessions
+      if (this.sessionType === 'focus') {
+        this.dailyFocusMinutes += this.durationMinutes;
+        this.dailySessionsCount += 1;
+        this.saveDailyStats();
+        this.updateDailyStatsUI();
+      }
+
+      // Cycle completion increment
+      this.cycleCount = (this.cycleCount % 4) + 1;
+      this.updateCycleDots();
+
+      // If a task was bound, prompt to verify!
+      if (this.app.store.boundTask) {
+        const task = this.app.store.boundTask;
+        const shouldVerify = confirm(
+          `Focus Session Complete for: "${task.title}"!\n\nWould you like to open Strict Friction Verification now to certify completion?`
+        );
+        if (shouldVerify) {
+          this.app.openVerificationModal(task);
+        }
+      }
+
+      // Stop ongoing soundscape
+      this.sound.stopSoundscape();
+
+      // Check if Continuous Flow (Skip Breaks Entirely) is enabled
+      if (this.app.customizer?.prefs?.skipBreaksEntirely) {
+        this.app.showToast('Continuous Flow: Break skipped! Starting focus...', 'fast_forward');
+        this.setDurationPreset(this.durationMinutes || 25, false);
+        this.dom.clockSkipBreakBtn?.classList.add('hidden');
+        if (this.app.customizer?.prefs?.autostartBreaks) {
+          setTimeout(() => this.startTimer(), 400);
+        }
+        return;
+      }
+
+      // Switch to break duration and display skip break option
+      this.setDurationPreset(5, true);
+      this.dom.clockSkipBreakBtn?.classList.remove('hidden');
+
+      // Auto-start breaks if enabled in Customization preferences
+      if (this.app.customizer?.prefs?.autostartBreaks) {
+        setTimeout(() => this.startTimer(), 400);
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Daily Stats Local Storage Persistence
+    // ------------------------------------------------------------------------
+    getTodayStatsKey() {
+      const today = new Date().toISOString().split('T')[0];
+      return `frost_daily_stats_${today}`;
+    }
+
+    loadDailyStats() {
+      try {
+        const raw = localStorage.getItem(this.getTodayStatsKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          this.dailyFocusMinutes = parsed.minutes || 0;
+          this.dailySessionsCount = parsed.sessions || 0;
+        }
+      } catch (e) {}
+    }
+
+    saveDailyStats() {
+      try {
+        localStorage.setItem(this.getTodayStatsKey(), JSON.stringify({
+          minutes: this.dailyFocusMinutes,
+          sessions: this.dailySessionsCount
+        }));
+      } catch (e) {}
+    }
+
+    updateDailyStatsUI() {
+      if (this.dom.dailyFocusStat) {
+        this.dom.dailyFocusStat.textContent = `${this.dailyFocusMinutes} / ${this.dailyTargetMinutes}m`;
+      }
+      if (this.dom.dailyFocusBar) {
+        const pct = Math.min(100, Math.round((this.dailyFocusMinutes / this.dailyTargetMinutes) * 100));
+        this.dom.dailyFocusBar.style.width = `${pct}%`;
+      }
+    }
+
+    updateCycleDots() {
+      this.dom.cycleDots.forEach((dot, idx) => {
+        dot.classList.toggle('active', idx < this.cycleCount);
+      });
+      this.dom.cycleCountText.textContent = `Cycle ${this.cycleCount}/4`;
+    }
+
+    // ------------------------------------------------------------------------
+    // Task Binding Logic & Dropdown Synchronizer
+    // ------------------------------------------------------------------------
+    bindTask(task) {
+      this.app.store.boundTask = task;
+      if (this.dom.clockTaskSelect) {
+        this.dom.clockTaskSelect.value = task.id;
+      }
+      this.dom.clearBoundTaskBtn?.classList.remove('hidden');
+      if (this.dom.clockTaskBinding) {
+        this.dom.clockTaskBinding.style.borderColor = 'var(--md-sys-color-primary)';
+      }
+
+      // Auto-set duration to task's estimated duration (clamped 5-60)
+      const targetMins = Math.max(5, Math.min(60, task.estimatedMinutes || 25));
+      this.setClockMode('pomodoro');
+      this.setDurationPreset(targetMins);
+
+      // Smooth scroll into view on mobile or highlight
+      this.dom.clockSidebar?.classList.add('drawer-open');
+    }
+
+    unbindTask() {
+      this.app.store.boundTask = null;
+      if (this.dom.clockTaskSelect) {
+        this.dom.clockTaskSelect.value = '';
+      }
+      this.dom.clearBoundTaskBtn?.classList.add('hidden');
+      if (this.dom.clockTaskBinding) {
+        this.dom.clockTaskBinding.style.borderColor = 'var(--md-sys-color-outline-variant)';
+      }
+    }
+
+    populateTaskSelectOptions() {
+      if (!this.dom.clockTaskSelect) return;
+      const currentSelectedId = this.app.store.boundTask ? this.app.store.boundTask.id : '';
+      const activeTasks = this.app.store.tasks.filter(t => !t.completed);
+
+      // Rebuild options list
+      this.dom.clockTaskSelect.innerHTML = '<option value="">General Deep Focus</option>';
+      let foundActive = false;
+
+      activeTasks.forEach(task => {
+        const opt = document.createElement('option');
+        opt.value = task.id;
+        const est = task.estimatedMinutes || 25;
+        opt.textContent = `${task.title} (${est}m)`;
+        if (task.id === currentSelectedId) {
+          opt.selected = true;
+          foundActive = true;
+        }
+        this.dom.clockTaskSelect.appendChild(opt);
+      });
+
+      if (!foundActive && currentSelectedId) {
+        this.unbindTask();
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 4b. Workspace Customization Suite Manager
+  // --------------------------------------------------------------------------
+  class CustomizerManager {
+    constructor(app) {
+      this.app = app;
+      this.storageKey = 'frostfocus_customizer_prefs';
+      this.defaults = {
+        theme: 'frost-blue',
+        customColor: '#38bdf8',
+        pitchBlack: false,
+        timeFormat: '12h',
+        scrollStep: 5,
+        font: 'plus-jakarta',
+        masterSound: true,
+        masterVolume: 80,
+        ratchetSound: true,
+        chimeSound: true,
+        mechanicalTicking: true,
+        soundscapeMode: 'gamma-40',
+        needleStyle: 'sword',
+        needleSweep: 'smooth',
+        autostartBreaks: false,
+        skipBreaksEntirely: false
+      };
+      this.prefs = this.loadPrefs();
+      this.cacheElements();
+      this.applyAll();
+      this.bindEvents();
+    }
+
+    loadPrefs() {
+      try {
+        const raw = localStorage.getItem(this.storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Migrate legacy pitch-black theme to universal pitchBlack flag
+          if (parsed.theme === 'pitch-black') {
+            parsed.theme = 'frost-blue';
+            parsed.pitchBlack = true;
+          }
+          return { ...this.defaults, ...parsed };
+        }
+      } catch (e) {}
+      return { ...this.defaults };
+    }
+
+    savePrefs() {
+      try {
+        localStorage.setItem(this.storageKey, JSON.stringify(this.prefs));
+      } catch (e) {}
+    }
+
+    cacheElements() {
+      this.modal = document.getElementById('customizer-modal');
+      this.openBtn = document.getElementById('open-customizer-btn');
+      this.footerOpenBtn = document.getElementById('footer-customizer-btn');
+      this.closeBtn = document.getElementById('close-customizer-modal-btn');
+      this.doneBtn = document.getElementById('close-customizer-done-btn');
+      this.resetBtn = document.getElementById('reset-customizer-btn');
+
+      this.pitchBlackToggle = document.getElementById('pref-pitch-black');
+      this.pitchBlackMasterCard = document.getElementById('pitch-black-master-card');
+
+      this.themeCards = document.querySelectorAll('.theme-card');
+      this.customThemeCard = document.getElementById('custom-theme-card');
+      this.customColorPicker = document.getElementById('custom-theme-picker');
+      this.customHexInput = document.getElementById('custom-theme-hex');
+      this.customDotIndicator = document.getElementById('custom-dot-indicator');
+      this.customSwatchPreview = document.getElementById('custom-swatch-preview');
+
+      this.fontChips = document.querySelectorAll('.font-chip');
+      this.needleCards = document.querySelectorAll('.needle-style-card');
+
+      this.masterSoundToggle = document.getElementById('pref-master-sound');
+      this.masterVolumeSlider = document.getElementById('pref-master-volume');
+      this.volumeValLabel = document.getElementById('pref-volume-val');
+      this.ratchetToggle = document.getElementById('pref-ratchet-sound');
+      this.chimeToggle = document.getElementById('pref-chime-sound');
+      this.soundscapeSelect = document.getElementById('pref-soundscape-mode');
+
+      this.skipBreaksEntirelyToggle = document.getElementById('pref-skip-breaks-entirely');
+      this.autostartToggle = document.getElementById('pref-autostart-breaks');
+      this.mechanicalTickingToggle = document.getElementById('pref-mechanical-ticking');
+      this.needleSweepSelect = document.getElementById('pref-needle-sweep');
+      this.timeFormatSelect = document.getElementById('pref-time-format');
+      this.scrollStepSelect = document.getElementById('pref-scroll-step');
+
+      this.timeFormat12hBtn = document.getElementById('time-format-12h');
+      this.timeFormat24hBtn = document.getElementById('time-format-24h');
+    }
+
+    applyAll() {
+      this.applyTheme(this.prefs.theme, false);
+      this.applyPitchBlack(this.prefs.pitchBlack, false);
+      this.setTimeFormat(this.prefs.timeFormat || '12h', false);
+      this.setScrollStep(this.prefs.scrollStep || 5, false);
+      this.applyFont(this.prefs.font, false);
+      this.applySoundPrefs(false);
+      this.applyNeedleStyle(this.prefs.needleStyle, false);
+      this.applyNeedleSweep(this.prefs.needleSweep || 'smooth', false);
+      this.syncUI();
+    }
+
+    applyPitchBlack(enabled, notify = false) {
+      this.prefs.pitchBlack = Boolean(enabled);
+      const strVal = this.prefs.pitchBlack ? 'true' : 'false';
+      document.body.setAttribute('data-pitch-black', strVal);
+      document.documentElement.setAttribute('data-pitch-black', strVal);
+      if (this.pitchBlackToggle) {
+        this.pitchBlackToggle.checked = this.prefs.pitchBlack;
+      }
+      if (this.pitchBlackMasterCard) {
+        this.pitchBlackMasterCard.classList.toggle('active', this.prefs.pitchBlack);
+      }
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        const msg = this.prefs.pitchBlack
+          ? 'Pitch Black Mode: True OLED #000000 Active'
+          : 'Pitch Black Disabled: Standard Dark Surface';
+        this.app.showToast(msg, 'dark_mode');
+      }
+    }
+
+    setTimeFormat(fmt, notify = false) {
+      this.prefs.timeFormat = fmt === '24h' ? '24h' : '12h';
+      if (this.timeFormatSelect) this.timeFormatSelect.value = this.prefs.timeFormat;
+      if (this.timeFormat12hBtn) this.timeFormat12hBtn.classList.toggle('active', this.prefs.timeFormat === '12h');
+      if (this.timeFormat24hBtn) this.timeFormat24hBtn.classList.toggle('active', this.prefs.timeFormat === '24h');
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        this.app.showToast(`Time format set to ${this.prefs.timeFormat.toUpperCase()}`, 'schedule');
+      }
+    }
+
+    setScrollStep(step, notify = false) {
+      const parsed = parseInt(step, 10);
+      this.prefs.scrollStep = (!isNaN(parsed) && parsed > 0) ? parsed : 5;
+      if (this.scrollStepSelect) this.scrollStepSelect.value = String(this.prefs.scrollStep);
+
+      const minusBadge = document.getElementById('clock-minus-label');
+      const plusBadge = document.getElementById('clock-plus-label');
+      const minusBtn = document.getElementById('clock-minus-btn');
+      const plusBtn = document.getElementById('clock-plus-btn');
+
+      if (minusBadge) minusBadge.textContent = `-${this.prefs.scrollStep}m`;
+      if (plusBadge) plusBadge.textContent = `+${this.prefs.scrollStep}m`;
+      if (minusBtn) minusBtn.title = `Subtract ${this.prefs.scrollStep} Minutes (-${this.prefs.scrollStep}m)`;
+      if (plusBtn) plusBtn.title = `Add ${this.prefs.scrollStep} Minutes (+${this.prefs.scrollStep}m)`;
+
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        this.app.showToast(`Adjustment step: ${this.prefs.scrollStep} min`, 'tune');
+      }
+    }
+
+    hexToRgb(hex) {
+      if (!hex || typeof hex !== 'string') return null;
+      let clean = hex.replace('#', '').trim();
+      if (clean.length === 3) {
+        clean = clean.split('').map(c => c + c).join('');
+      }
+      if (clean.length !== 6) return null;
+      const num = parseInt(clean, 16);
+      if (isNaN(num)) return null;
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    applyCustomColor(hex, notify = false) {
+      const rgb = this.hexToRgb(hex);
+      if (!rgb) return;
+      const formattedHex = `#${((1 << 24) + (rgb.r << 16) + (rgb.g << 8) + rgb.b).toString(16).slice(1)}`;
+      this.prefs.customColor = formattedHex;
+
+      if (this.customColorPicker) this.customColorPicker.value = formattedHex;
+      if (this.customHexInput) this.customHexInput.value = formattedHex;
+      if (this.customDotIndicator) this.customDotIndicator.style.background = formattedHex;
+      if (this.customSwatchPreview) this.customSwatchPreview.style.borderColor = formattedHex;
+
+      if (this.prefs.theme === 'custom') {
+        const lum = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
+        const onPrimary = lum > 0.5 ? '#06080a' : '#ffffff';
+        const onPrimaryContainer = lum > 0.5 ? '#111827' : '#f0f4f8';
+
+        document.body.style.setProperty('--md-sys-color-primary', formattedHex);
+        document.body.style.setProperty('--md-sys-color-on-primary', onPrimary);
+        document.body.style.setProperty('--md-sys-color-primary-container', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.24)`);
+        document.body.style.setProperty('--md-sys-color-on-primary-container', onPrimaryContainer);
+        document.body.style.setProperty('--primary-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
+        document.body.style.setProperty('--theme-accent-gradient', `linear-gradient(135deg, ${formattedHex} 0%, rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.5) 100%)`);
+        document.body.style.setProperty('--theme-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
+      }
+
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        this.app.showToast(`Custom Accent: ${formattedHex.toUpperCase()}`, 'palette');
+      }
+    }
+
+    applyTheme(themeKey, notify = true) {
+      this.prefs.theme = themeKey;
+      document.body.setAttribute('data-theme', themeKey);
+
+      if (themeKey === 'custom') {
+        this.applyCustomColor(this.prefs.customColor || '#38bdf8', false);
+      } else {
+        document.body.style.removeProperty('--md-sys-color-primary');
+        document.body.style.removeProperty('--md-sys-color-on-primary');
+        document.body.style.removeProperty('--md-sys-color-primary-container');
+        document.body.style.removeProperty('--md-sys-color-on-primary-container');
+        document.body.style.removeProperty('--primary-rgb');
+        document.body.style.removeProperty('--theme-accent-gradient');
+        document.body.style.removeProperty('--theme-glow');
+      }
+
+      this.themeCards.forEach(card => {
+        card.classList.toggle('active', card.dataset.theme === themeKey);
+      });
+
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        const names = {
+          'frost-blue': 'Frost Ice Blue',
+          'emerald-mint': 'Emerald Mint',
+          'amethyst-violet': 'Amethyst Violet',
+          'amber-sunset': 'Amber Sunset',
+          'rose-quartz': 'Rose Quartz',
+          'onyx-carbon': 'Onyx Carbon',
+          'custom': 'Custom User Accent'
+        };
+        this.app.showToast(`Applied ${names[themeKey] || themeKey} theme`, 'palette');
+      }
+    }
+
+    applyFont(fontKey, notify = true) {
+      this.prefs.font = fontKey;
+      document.body.setAttribute('data-font', fontKey);
+      this.fontChips.forEach(chip => {
+        if (chip.dataset.font === fontKey) {
+          chip.classList.add('active');
+        } else {
+          chip.classList.remove('active');
+        }
+      });
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        const names = {
+          'plus-jakarta': 'Plus Jakarta Sans',
+          'inter': 'Inter',
+          'outfit': 'Outfit',
+          'jetbrains-mono': 'JetBrains Mono',
+          'cinzel': 'Cinzel Serif'
+        };
+        this.app.showToast(`Typography set to ${names[fontKey] || fontKey}`, 'text_fields');
+      }
+    }
+
+    applySoundPrefs(notify = true) {
+      const snd = this.app.sound;
+      snd.enabled = Boolean(this.prefs.masterSound);
+      snd.masterVolume = (this.prefs.masterVolume || 80) / 100;
+      snd.clicksEnabled = Boolean(this.prefs.ratchetSound);
+      snd.chimesEnabled = Boolean(this.prefs.chimeSound);
+      snd.soundscapeMode = this.prefs.soundscapeMode || 'gamma-40';
+
+      if (this.app.dom.soundOnSvg && this.app.dom.soundOffSvg) {
+        if (snd.enabled) {
+          this.app.dom.soundOnSvg.classList.remove('hidden');
+          this.app.dom.soundOffSvg.classList.add('hidden');
+        } else {
+          this.app.dom.soundOnSvg.classList.add('hidden');
+          this.app.dom.soundOffSvg.classList.remove('hidden');
+        }
+      }
+
+      this.savePrefs();
+    }
+
+    applyNeedleStyle(needleKey, notify = true) {
+      this.prefs.needleStyle = needleKey;
+      document.body.setAttribute('data-needle', needleKey);
+      this.needleCards.forEach(card => {
+        if (card.dataset.needle === needleKey) {
+          card.classList.add('active');
+        } else {
+          card.classList.remove('active');
+        }
+      });
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        const names = {
+          'sword': 'Sword Blade',
+          'pin': 'Minimal Pin',
+          'glow': 'Neon Glow'
+        };
+        this.app.showToast(`Chrono needle: ${names[needleKey] || needleKey}`, 'schedule');
+      }
+    }
+
+    applyNeedleSweep(sweepKey, notify = false) {
+      this.prefs.needleSweep = sweepKey;
+      document.body.setAttribute('data-sweep', sweepKey);
+      this.savePrefs();
+      if (notify) {
+        this.app.sound.playClick();
+        const msg = sweepKey === 'quartz' ? 'Quartz Step Motion (1s)' : '60fps Butter Smooth Sweep';
+        this.app.showToast(`Needle sweep: ${msg}`, 'timer');
+      }
+    }
+
+    syncUI() {
+      if (this.pitchBlackToggle) this.pitchBlackToggle.checked = Boolean(this.prefs.pitchBlack);
+      if (this.pitchBlackMasterCard) this.pitchBlackMasterCard.classList.toggle('active', Boolean(this.prefs.pitchBlack));
+      if (this.timeFormatSelect) this.timeFormatSelect.value = this.prefs.timeFormat || '12h';
+      if (this.scrollStepSelect) this.scrollStepSelect.value = String(this.prefs.scrollStep || 5);
+
+      if (this.timeFormat12hBtn) this.timeFormat12hBtn.classList.toggle('active', this.prefs.timeFormat !== '24h');
+      if (this.timeFormat24hBtn) this.timeFormat24hBtn.classList.toggle('active', this.prefs.timeFormat === '24h');
+
+      if (this.masterSoundToggle) this.masterSoundToggle.checked = this.prefs.masterSound;
+      if (this.masterVolumeSlider) {
+        this.masterVolumeSlider.value = this.prefs.masterVolume;
+        if (this.volumeValLabel) this.volumeValLabel.textContent = `Volume: ${this.prefs.masterVolume}%`;
+      }
+      if (this.ratchetToggle) this.ratchetToggle.checked = this.prefs.ratchetSound;
+      if (this.chimeToggle) this.chimeToggle.checked = this.prefs.chimeSound;
+      if (this.soundscapeSelect) this.soundscapeSelect.value = this.prefs.soundscapeMode;
+
+      if (this.customColorPicker) this.customColorPicker.value = this.prefs.customColor || '#38bdf8';
+      if (this.customHexInput) this.customHexInput.value = this.prefs.customColor || '#38bdf8';
+      if (this.customDotIndicator) this.customDotIndicator.style.background = this.prefs.customColor || '#38bdf8';
+      if (this.customSwatchPreview) this.customSwatchPreview.style.borderColor = this.prefs.customColor || '#38bdf8';
+
+      if (this.skipBreaksEntirelyToggle) this.skipBreaksEntirelyToggle.checked = Boolean(this.prefs.skipBreaksEntirely);
+      if (this.autostartToggle) this.autostartToggle.checked = Boolean(this.prefs.autostartBreaks);
+      if (this.mechanicalTickingToggle) this.mechanicalTickingToggle.checked = this.prefs.mechanicalTicking !== false;
+      if (this.needleSweepSelect) this.needleSweepSelect.value = this.prefs.needleSweep || 'smooth';
+
+      this.themeCards.forEach(card => {
+        card.classList.toggle('active', card.dataset.theme === this.prefs.theme);
+      });
+      this.fontChips.forEach(chip => {
+        chip.classList.toggle('active', chip.dataset.font === this.prefs.font);
+      });
+      this.needleCards.forEach(card => {
+        card.classList.toggle('active', card.dataset.needle === this.prefs.needleStyle);
+      });
+    }
+
+    bindEvents() {
+      this.openBtn?.addEventListener('click', () => this.openModal());
+      this.footerOpenBtn?.addEventListener('click', () => this.openModal());
+      this.closeBtn?.addEventListener('click', () => this.closeModal());
+      this.doneBtn?.addEventListener('click', () => this.closeModal());
+
+      this.resetBtn?.addEventListener('click', () => this.resetToDefaults());
+
+      this.pitchBlackToggle?.addEventListener('change', (e) => {
+        this.applyPitchBlack(e.target.checked, true);
+      });
+
+      this.timeFormatSelect?.addEventListener('change', (e) => {
+        this.setTimeFormat(e.target.value, true);
+      });
+
+      this.scrollStepSelect?.addEventListener('change', (e) => {
+        this.setScrollStep(e.target.value, true);
+      });
+
+      this.themeCards.forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('#custom-theme-picker') || e.target.closest('#custom-theme-hex')) return;
+          const theme = card.dataset.theme;
+          if (theme) this.applyTheme(theme, true);
+        });
+      });
+
+      this.customColorPicker?.addEventListener('input', (e) => {
+        this.applyCustomColor(e.target.value, false);
+        if (this.prefs.theme !== 'custom') this.applyTheme('custom', false);
+      });
+
+      this.customColorPicker?.addEventListener('change', (e) => {
+        this.applyCustomColor(e.target.value, true);
+        if (this.prefs.theme !== 'custom') this.applyTheme('custom', true);
+      });
+
+      this.customHexInput?.addEventListener('input', (e) => {
+        let val = e.target.value.trim();
+        if (!val.startsWith('#')) val = '#' + val;
+        if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+          this.applyCustomColor(val, false);
+          if (this.prefs.theme !== 'custom') this.applyTheme('custom', false);
+        }
+      });
+
+      this.customHexInput?.addEventListener('change', (e) => {
+        let val = e.target.value.trim();
+        if (!val.startsWith('#')) val = '#' + val;
+        if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+          this.applyCustomColor(val, true);
+          if (this.prefs.theme !== 'custom') this.applyTheme('custom', true);
+        } else {
+          this.customHexInput.value = this.prefs.customColor || '#38bdf8';
+        }
+      });
+
+      this.fontChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          const font = chip.dataset.font;
+          if (font) this.applyFont(font, true);
+        });
+      });
+
+      this.needleCards.forEach(card => {
+        card.addEventListener('click', () => {
+          const needle = card.dataset.needle;
+          if (needle) this.applyNeedleStyle(needle, true);
+        });
+      });
+
+      this.masterSoundToggle?.addEventListener('change', (e) => {
+        this.prefs.masterSound = e.target.checked;
+        this.applySoundPrefs(false);
+        if (this.prefs.masterSound) this.app.sound.playClick();
+      });
+
+      this.masterVolumeSlider?.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        this.prefs.masterVolume = val;
+        if (this.volumeValLabel) this.volumeValLabel.textContent = `Volume: ${val}%`;
+        this.applySoundPrefs(false);
+      });
+
+      this.masterVolumeSlider?.addEventListener('change', () => {
+        this.app.sound.playClick();
+      });
+
+      this.ratchetToggle?.addEventListener('change', (e) => {
+        this.prefs.ratchetSound = e.target.checked;
+        this.applySoundPrefs(false);
+        if (this.prefs.ratchetSound) this.app.sound.playRotaryClick();
+      });
+
+      this.chimeToggle?.addEventListener('change', (e) => {
+        this.prefs.chimeSound = e.target.checked;
+        this.applySoundPrefs(false);
+        if (this.prefs.chimeSound) this.app.sound.playChime();
+      });
+
+      this.soundscapeSelect?.addEventListener('change', (e) => {
+        this.prefs.soundscapeMode = e.target.value;
+        this.applySoundPrefs(false);
+        this.app.sound.playClick();
+        if (this.app.chronoClock && this.app.chronoClock.isRunning && this.app.chronoClock.sessionType === 'focus') {
+          this.app.sound.setSoundscape(this.prefs.soundscapeMode);
+        }
+      });
+
+      this.skipBreaksEntirelyToggle?.addEventListener('change', (e) => {
+        this.prefs.skipBreaksEntirely = e.target.checked;
+        this.savePrefs();
+        this.app.sound.playClick();
+        const msg = this.prefs.skipBreaksEntirely ? 'Continuous Flow: Breaks will be skipped' : 'Rest breaks enabled';
+        this.app.showToast(msg, 'fast_forward');
+      });
+
+      this.autostartToggle?.addEventListener('change', (e) => {
+        this.prefs.autostartBreaks = e.target.checked;
+        this.savePrefs();
+        this.app.sound.playClick();
+      });
+
+      this.mechanicalTickingToggle?.addEventListener('change', (e) => {
+        this.prefs.mechanicalTicking = e.target.checked;
+        this.savePrefs();
+        this.app.sound.playClick();
+        const msg = this.prefs.mechanicalTicking ? 'Continuous mechanical ticking ON' : 'Mechanical ticking muted';
+        this.app.showToast(msg, 'volume_up');
+      });
+
+      this.needleSweepSelect?.addEventListener('change', (e) => {
+        this.applyNeedleSweep(e.target.value, true);
+      });
+    }
+
+    openModal() {
+      this.app.sound.playClick();
+      this.syncUI();
+      this.modal?.classList.remove('hidden');
+    }
+
+    closeModal() {
+      this.app.sound.playClick();
+      this.modal?.classList.add('hidden');
+    }
+
+    toggleModal() {
+      if (this.modal && !this.modal.classList.contains('hidden')) {
+        this.closeModal();
+      } else {
+        this.openModal();
+      }
+    }
+
+    resetToDefaults() {
+      this.prefs = { ...this.defaults };
+      document.body.style.removeProperty('--md-sys-color-primary');
+      document.body.style.removeProperty('--md-sys-color-on-primary');
+      document.body.style.removeProperty('--md-sys-color-primary-container');
+      document.body.style.removeProperty('--md-sys-color-on-primary-container');
+      document.body.style.removeProperty('--primary-rgb');
+      document.body.style.removeProperty('--theme-accent-gradient');
+      document.body.style.removeProperty('--theme-glow');
+      this.applyAll();
+      this.savePrefs();
+      this.app.sound.playChime();
+      this.app.showToast('Workspace reset to factory defaults', 'restart_alt');
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. Main Application Controller
+  // --------------------------------------------------------------------------
+  class FrostApp {
+    constructor() {
+      this.store = new FrostStore();
+      this.sound = new MinimalSound();
+      this.confetti = new SubtleConfetti('confetti-canvas');
+
+      this.activeVerifyingTask = null;
+      this.pendingSubtasks = [];
+      this.pendingAttachments = [];
+
+      // Tactile Swiper State
+      this.sliderDragging = false;
+      this.sliderStartX = 0;
+      this.sliderMaxDist = 0;
+      this.sliderCurrentX = 0;
+
+      this.cacheDOM();
+      this.initExpressiveLoader(1800);
+      this.chronoClock = new PomodoroChronoClock(this);
+      this.customizer = new CustomizerManager(this);
+      this.populateAllCategorySelects();
+      this.bindEvents();
+      this.initVerificationSwiper();
+      this.startContinuousRenderLoop();
+      this.updateFabPosition();
+      window.addEventListener('resize', () => this.updateFabPosition());
+      this.render();
+    }
+
+    cacheDOM() {
+      this.dom = {
+        viewGridBtn: document.getElementById('view-grid-btn'),
+        viewMatrixBtn: document.getElementById('view-matrix-btn'),
+        disciplineVal: document.getElementById('discipline-val'),
+        disciplineBar: document.getElementById('discipline-bar'),
+        toggleSoundBtn: document.getElementById('toggle-sound-btn'),
+        soundOnSvg: document.getElementById('sound-on-svg'),
+        soundOffSvg: document.getElementById('sound-off-svg'),
+        bottomNewTaskFab: document.getElementById('bottom-new-task-fab'),
+
+        // Timeline Slider
+        timelineStatusBadge: document.getElementById('timeline-status-badge'),
+        timeWarpSlider: document.getElementById('time-warp-slider'),
+        warpLabel: document.getElementById('warp-label'),
+        horizonSlider: document.getElementById('horizon-slider'),
+        milestoneChips: document.querySelectorAll('.m3-chip'),
+        badgeStep0: document.getElementById('badge-step-0'),
+        badgeStep1: document.getElementById('badge-step-1'),
+        badgeStep2: document.getElementById('badge-step-2'),
+        badgeStep3: document.getElementById('badge-step-3'),
+        badgeStep4: document.getElementById('badge-step-4'),
+
+        // Toolbar
+        searchInput: document.getElementById('search-input'),
+        clearSearchBtn: document.getElementById('clear-search-btn'),
+        filterChips: document.querySelectorAll('.m3-filter-chip'),
+        categoryFilter: document.getElementById('category-filter'),
+        sortSelect: document.getElementById('sort-select'),
+
+        // Views
+        tasksGrid: document.getElementById('tasks-grid'),
+        tasksMatrix: document.getElementById('tasks-matrix'),
+        emptyState: document.getElementById('empty-state'),
+
+        // Quadrants
+        countBoxOverdue: document.getElementById('count-box-overdue'),
+        countBoxCracking: document.getElementById('count-box-cracking'),
+        countBoxPristine: document.getElementById('count-box-pristine'),
+        countBoxCompleted: document.getElementById('count-box-completed'),
+        boxTasksOverdue: document.getElementById('box-tasks-overdue'),
+        boxTasksCracking: document.getElementById('box-tasks-cracking'),
+        boxTasksPristine: document.getElementById('box-tasks-pristine'),
+        boxTasksCompleted: document.getElementById('box-tasks-completed'),
+
+        // Verification Swiper Modal
+        verificationModal: document.getElementById('verification-modal'),
+        closeVerifBtn: document.getElementById('close-verif-btn'),
+        cancelVerifActionBtn: document.getElementById('cancel-verif-action-btn'),
+        verifTaskCat: document.getElementById('verif-task-cat'),
+        verifTaskTitle: document.getElementById('verif-task-title'),
+        verifTaskMeta: document.getElementById('verif-task-meta'),
+        sliderTrack: document.getElementById('slider-track'),
+        sliderThumb: document.getElementById('slider-thumb'),
+        sliderFill: document.getElementById('slider-fill'),
+        sliderTrackText: document.getElementById('slider-track-text'),
+
+        // Task Form Modal
+        taskModal: document.getElementById('task-modal'),
+        taskModalHeading: document.getElementById('task-modal-heading'),
+        closeTaskModalBtn: document.getElementById('close-task-modal-btn'),
+        cancelTaskBtn: document.getElementById('cancel-task-btn'),
+        taskForm: document.getElementById('task-form'),
+        editTaskId: document.getElementById('edit-task-id'),
+        taskTitleInput: document.getElementById('task-title-input'),
+        taskDescInput: document.getElementById('task-desc-input'),
+        taskCategorySelect: document.getElementById('task-category-select'),
+        taskPrioritySelect: document.getElementById('task-priority-select'),
+        taskDeadlineInput: document.getElementById('task-deadline-input'),
+        
+        // Duration HMS Segments
+        taskEstHours: document.getElementById('task-est-hours'),
+        taskEstMinutes: document.getElementById('task-est-minutes'),
+        taskEstSeconds: document.getElementById('task-est-seconds'),
+
+        // Media Link & OpenStreetMap Location
+        taskLinkInput: document.getElementById('task-link-input'),
+        taskLinkPreviewBox: document.getElementById('task-link-preview-box'),
+        taskLocationInput: document.getElementById('task-location-input'),
+        locateMapBtn: document.getElementById('locate-map-btn'),
+        taskMapPreviewBox: document.getElementById('task-map-preview-box'),
+
+        // File Attachments & Drag and Drop
+        taskDropzone: document.getElementById('task-dropzone'),
+        taskFileInput: document.getElementById('task-file-input'),
+        browseFilesBtn: document.getElementById('browse-files-btn'),
+        taskAttachmentsPreview: document.getElementById('task-attachments-preview'),
+
+        newSubtaskInput: document.getElementById('new-subtask-input'),
+        addSubtaskBtn: document.getElementById('add-subtask-btn'),
+        subtasksPreview: document.getElementById('subtasks-preview'),
+
+        // Clear Completed & Confirmation Modal
+        clearCompletedBtn: document.getElementById('clear-completed-btn'),
+        clearCompletedCount: document.getElementById('clear-completed-count'),
+        quadrantClearCompletedBtn: document.getElementById('quadrant-clear-completed-btn'),
+        confirmModal: document.getElementById('confirm-modal'),
+        confirmModalTitle: document.getElementById('confirm-modal-title'),
+        confirmModalMessage: document.getElementById('confirm-modal-message'),
+        confirmModalCancel: document.getElementById('confirm-modal-cancel'),
+        confirmModalProceed: document.getElementById('confirm-modal-proceed'),
+        closeConfirmModalBtn: document.getElementById('close-confirm-modal-btn'),
+
+        // Shimmer Bottom Quick Action FAB & Floating Toast
+        bottomNewTaskFab: document.getElementById('bottom-new-task-fab'),
+        frostToast: document.getElementById('frost-toast'),
+        toastIcon: document.getElementById('toast-icon'),
+        toastMessage: document.getElementById('toast-message'),
+
+        // Zen Focus Mode Cockpit & Spotlight Elements
+        toggleZenBtn: document.getElementById('toggle-zen-btn'),
+        zenExitPill: document.getElementById('zen-exit-pill'),
+        zenTaskSpotlight: document.getElementById('zen-task-spotlight'),
+        zenSpotlightTitle: document.getElementById('zen-spotlight-title'),
+        zenSpotlightDesc: document.getElementById('zen-spotlight-desc'),
+        zenSpotlightMeta: document.getElementById('zen-spotlight-meta'),
+        zenMilestonesWrap: document.getElementById('zen-milestones-wrap'),
+        zenMilestonesList: document.getElementById('zen-milestones-list'),
+        zenMediaWrap: document.getElementById('zen-media-wrap'),
+        zenVideoFrame: document.getElementById('zen-video-frame'),
+        zenMapWrap: document.getElementById('zen-map-wrap'),
+        zenMapFrame: document.getElementById('zen-map-frame'),
+        zenAttachmentsWrap: document.getElementById('zen-attachments-wrap'),
+        zenAttachmentsList: document.getElementById('zen-attachments-list'),
+        zenSpotlightFooter: document.getElementById('zen-spotlight-footer'),
+        zenCompleteTaskBtn: document.getElementById('zen-complete-task-btn'),
+        zenSpotlightExitBtn: document.getElementById('zen-spotlight-exit-btn'),
+
+        // Data Backup, Restore & Shortcuts Reference
+        exportDataBtn: document.getElementById('export-data-btn'),
+        importDataFile: document.getElementById('import-data-file'),
+        shortcutsHelpBtn: document.getElementById('shortcuts-help-btn'),
+        shortcutsModal: document.getElementById('shortcuts-modal'),
+        closeShortcutsModalBtn: document.getElementById('close-shortcuts-modal-btn'),
+        shortcutsModalDoneBtn: document.getElementById('shortcuts-modal-done-btn'),
+
+        // Save Task Button in Protocol Modal
+        saveTaskBtn: document.getElementById('save-task-btn'),
+
+        // Category Management & Quick Add
+        btnQuickAddCategory: document.getElementById('btn-quick-add-category'),
+        quickCategoryForm: document.getElementById('quick-category-form'),
+        closeQuickCatBtn: document.getElementById('close-quick-cat-btn'),
+        newCatNameInput: document.getElementById('new-cat-name-input'),
+        quickCatColorPicker: document.getElementById('quick-cat-color-picker'),
+        saveNewCategoryBtn: document.getElementById('save-new-category-btn'),
+        customizerCategoryChips: document.getElementById('customizer-category-chips'),
+        customizerCatNameInput: document.getElementById('customizer-cat-name-input'),
+        customizerCatAddBtn: document.getElementById('customizer-cat-add-btn'),
+
+        // Workspace Customization Suite Elements
+        openCustomizerBtn: document.getElementById('open-customizer-btn'),
+        footerCustomizerBtn: document.getElementById('footer-customizer-btn'),
+        customizerModal: document.getElementById('customizer-modal'),
+        closeCustomizerModalBtn: document.getElementById('close-customizer-modal-btn'),
+        closeCustomizerDoneBtn: document.getElementById('close-customizer-done-btn'),
+        resetCustomizerBtn: document.getElementById('reset-customizer-btn')
+      };
+    }
+
+    bindEvents() {
+      // Sound Toggle
+      this.dom.toggleSoundBtn.addEventListener('click', () => {
+        const on = this.sound.toggle();
+        this.dom.soundOnSvg.classList.toggle('hidden', !on);
+        this.dom.soundOffSvg.classList.toggle('hidden', on);
+        if (on) this.sound.playClick();
+      });
+
+
+      // View Switcher (Grid vs 4-Box Matrix)
+      this.dom.viewGridBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.store.currentView = 'grid';
+        this.dom.viewGridBtn.classList.add('active');
+        this.dom.viewMatrixBtn.classList.remove('active');
+        this.dom.tasksGrid.classList.remove('hidden');
+        this.dom.tasksMatrix.classList.add('hidden');
+        this.render();
+      });
+
+      this.dom.viewMatrixBtn.addEventListener('click', () => {
+        this.sound.playClick();
+        this.store.currentView = 'matrix';
+        this.dom.viewMatrixBtn.classList.add('active');
+        this.dom.viewGridBtn.classList.remove('active');
+        this.dom.tasksGrid.classList.add('hidden');
+        this.dom.tasksMatrix.classList.remove('hidden');
+        this.render();
+      });
+
+      // Timeline Horizon Slider
+      this.dom.horizonSlider.addEventListener('input', (e) => {
+        const step = parseInt(e.target.value, 10);
+        this.setTimelineHorizonStep(step);
+      });
+
+      this.dom.milestoneChips.forEach(chip => {
+        chip.addEventListener('click', (e) => {
+          this.sound.playClick();
+          const step = parseInt(e.currentTarget.getAttribute('data-step'), 10);
+          this.dom.horizonSlider.value = step;
+          this.setTimelineHorizonStep(step);
+        });
+      });
+
+      // Time Warp Decay Simulator (Inline Scrubber)
+      this.dom.timeWarpSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        this.store.timeOffsetHours = val;
+        this.dom.warpLabel.textContent = val === 0 ? 'Now' : `+${val}h`;
+        this.render();
+      });
+
+      // Search & Filters
+      this.dom.searchInput.addEventListener('input', (e) => {
+        this.store.searchQuery = e.target.value.trim().toLowerCase();
+        this.dom.clearSearchBtn.classList.toggle('hidden', this.store.searchQuery.length === 0);
+        this.render();
+      });
+
+      this.dom.clearSearchBtn.addEventListener('click', () => {
+        this.dom.searchInput.value = '';
+        this.store.searchQuery = '';
+        this.dom.clearSearchBtn.classList.add('hidden');
+        this.render();
+      });
+
+      this.dom.filterChips.forEach(chip => {
+        chip.addEventListener('click', (e) => {
+          this.sound.playClick();
+          this.dom.filterChips.forEach(c => c.classList.remove('active'));
+          e.currentTarget.classList.add('active');
+          this.store.activeFilter = e.currentTarget.getAttribute('data-filter');
+          this.render();
+        });
+      });
+
+      this.dom.categoryFilter.addEventListener('change', (e) => {
+        this.store.categoryFilter = e.target.value;
+        this.render();
+      });
+
+      this.dom.sortSelect.addEventListener('change', (e) => {
+        this.store.sortFilter = e.target.value;
+        this.render();
+      });
+
+      // Mousewheel cycling for Select options: Category, Priority, Filter, and Sort
+      const makeSelectScrollable = (selectEl) => {
+        if (!selectEl) return;
+        selectEl.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          if (selectEl.options.length <= 1) return;
+          const delta = e.deltaY < 0 ? -1 : 1;
+          const nextIdx = Math.max(0, Math.min(selectEl.options.length - 1, selectEl.selectedIndex + delta));
+          if (nextIdx !== selectEl.selectedIndex) {
+            selectEl.selectedIndex = nextIdx;
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+            this.sound?.playRotaryClick(1.05);
+          }
+        }, { passive: false });
+      };
+
+      makeSelectScrollable(this.dom.categoryFilter);
+      makeSelectScrollable(this.dom.sortSelect);
+      makeSelectScrollable(this.dom.taskCategorySelect);
+      makeSelectScrollable(this.dom.taskPrioritySelect);
+
+      // Quick Add Custom Category Form in Task Modal
+      this.dom.btnQuickAddCategory?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.dom.quickCategoryForm?.classList.toggle('hidden');
+        if (!this.dom.quickCategoryForm?.classList.contains('hidden')) {
+          this.dom.newCatNameInput?.focus();
+        }
+      });
+
+      this.dom.closeQuickCatBtn?.addEventListener('click', () => {
+        this.dom.quickCategoryForm?.classList.add('hidden');
+      });
+
+      let selectedQuickColor = '#38bdf8';
+      this.dom.quickCatColorPicker?.querySelectorAll('.cat-color-dot').forEach(dot => {
+        dot.addEventListener('click', (e) => {
+          this.sound.playClick();
+          this.dom.quickCatColorPicker.querySelectorAll('.cat-color-dot').forEach(d => d.classList.remove('active'));
+          e.currentTarget.classList.add('active');
+          selectedQuickColor = e.currentTarget.getAttribute('data-color') || '#38bdf8';
+        });
+      });
+
+      this.dom.saveNewCategoryBtn?.addEventListener('click', () => {
+        const name = this.dom.newCatNameInput?.value.trim();
+        if (!name) {
+          this.showToast('Please enter a category name', 'error');
+          return;
+        }
+        const newCat = this.store.addCustomCategory(name, selectedQuickColor);
+        if (newCat) {
+          this.populateAllCategorySelects(newCat.id);
+          this.dom.quickCategoryForm?.classList.add('hidden');
+          if (this.dom.newCatNameInput) this.dom.newCatNameInput.value = '';
+          this.showToast(`Category "${newCat.name}" added!`, 'category');
+        }
+      });
+
+      // Customizer Add Category
+      this.dom.customizerCatAddBtn?.addEventListener('click', () => {
+        const name = this.dom.customizerCatNameInput?.value.trim();
+        if (!name) return;
+        const newCat = this.store.addCustomCategory(name, '#38bdf8');
+        if (newCat) {
+          this.populateAllCategorySelects();
+          if (this.dom.customizerCatNameInput) this.dom.customizerCatNameInput.value = '';
+          this.showToast(`Category "${newCat.name}" added!`, 'category');
+        }
+      });
+
+      // Task Creation Trigger (Floating Bottom Frosted Glass FAB)
+      this.dom.bottomNewTaskFab?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.openCreateTaskModal();
+      });
+
+      this.dom.closeTaskModalBtn.addEventListener('click', () => this.closeTaskModal());
+      this.dom.cancelTaskBtn.addEventListener('click', () => this.closeTaskModal());
+
+      this.dom.taskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.handleSaveTask();
+      });
+
+      this.dom.saveTaskBtn?.addEventListener('click', (e) => {
+        if (this.dom.taskForm.checkValidity && !this.dom.taskForm.checkValidity()) {
+          this.dom.taskForm.reportValidity();
+          return;
+        }
+        e.preventDefault();
+        this.handleSaveTask();
+      });
+
+      this.dom.addSubtaskBtn.addEventListener('click', () => this.handleAddPendingSubtask());
+      this.dom.newSubtaskInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.handleAddPendingSubtask();
+        }
+      });
+
+      // Clear Completed Tasks Triggers
+      this.dom.clearCompletedBtn?.addEventListener('click', () => {
+        this.promptClearCompleted();
+      });
+
+      this.dom.quadrantClearCompletedBtn?.addEventListener('click', () => {
+        this.promptClearCompleted();
+      });
+
+      // Confirmation Modal Actions
+      this.dom.confirmModalCancel?.addEventListener('click', () => this.closeConfirmModal());
+      this.dom.closeConfirmModalBtn?.addEventListener('click', () => this.closeConfirmModal());
+      this.dom.confirmModalProceed?.addEventListener('click', () => this.handleExecuteConfirmedAction());
+
+      // Verification Dismissal
+      this.dom.closeVerifBtn.addEventListener('click', () => this.closeVerificationModal());
+      this.dom.cancelVerifActionBtn.addEventListener('click', () => this.closeVerificationModal());
+
+      // Zen Focus Mode Cockpit Toggle
+      this.dom.toggleZenBtn?.addEventListener('click', () => this.toggleZenMode());
+      this.dom.zenExitPill?.addEventListener('click', () => this.toggleZenMode(false));
+      this.dom.zenSpotlightExitBtn?.addEventListener('click', () => this.toggleZenMode(false));
+      this.dom.zenCompleteTaskBtn?.addEventListener('click', () => {
+        if (this.store.boundTask) {
+          this.openVerificationModal(this.store.boundTask);
+        }
+      });
+
+      // HMS Duration Auto-advance
+      this.dom.taskEstHours?.addEventListener('input', (e) => {
+        if (e.target.value.length >= 2) this.dom.taskEstMinutes?.focus();
+      });
+      this.dom.taskEstMinutes?.addEventListener('input', (e) => {
+        if (e.target.value.length >= 2) this.dom.taskEstSeconds?.focus();
+      });
+
+      // Mouse Wheel Scroll on HMS Duration Fields (Adjusts by scrollStep or 1 hr)
+      this.dom.taskEstHours?.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 1 : -1;
+        let val = parseInt(this.dom.taskEstHours.value, 10) || 0;
+        val = Math.max(0, Math.min(23, val + delta));
+        this.dom.taskEstHours.value = val;
+        this.sound.playRotaryClick(delta > 0 ? 1.05 : 0.95);
+      }, { passive: false });
+
+      this.dom.taskEstMinutes?.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const step = this.customizer?.prefs?.scrollStep || 5;
+        const delta = e.deltaY < 0 ? step : -step;
+        let val = parseInt(this.dom.taskEstMinutes.value, 10) || 0;
+        val = Math.max(0, Math.min(59, val + delta));
+        this.dom.taskEstMinutes.value = val;
+        this.sound.playRotaryClick(delta > 0 ? 1.05 : 0.95);
+      }, { passive: false });
+
+      this.dom.taskEstSeconds?.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const step = this.customizer?.prefs?.scrollStep || 5;
+        const delta = e.deltaY < 0 ? step : -step;
+        let val = parseInt(this.dom.taskEstSeconds.value, 10) || 0;
+        val = Math.max(0, Math.min(59, val + delta));
+        this.dom.taskEstSeconds.value = val;
+        this.sound.playRotaryClick(delta > 0 ? 1.05 : 0.95);
+      }, { passive: false });
+
+      // Live Previews for Link & Location
+      this.dom.taskLinkInput?.addEventListener('input', () => this.updateInlineLinkPreview());
+      this.dom.locateMapBtn?.addEventListener('click', () => this.updateInlineMapPreview());
+      this.dom.taskLocationInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.updateInlineMapPreview();
+        }
+      });
+
+      // Drag and Drop File Attachments
+      this.initFileDropzone();
+
+      // Backup & Restore Actions
+      this.dom.exportDataBtn?.addEventListener('click', () => this.exportData());
+      this.dom.importDataFile?.addEventListener('change', (e) => this.importData(e));
+
+      // Keyboard Shortcuts Reference Modal
+      this.dom.shortcutsHelpBtn?.addEventListener('click', () => this.toggleShortcutsModal(true));
+      this.dom.closeShortcutsModalBtn?.addEventListener('click', () => this.toggleShortcutsModal(false));
+      this.dom.shortcutsModalDoneBtn?.addEventListener('click', () => this.toggleShortcutsModal(false));
+
+      // Global Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+
+        if (e.key === 'Escape') {
+          if (this.dom.shortcutsModal && !this.dom.shortcutsModal.classList.contains('hidden')) {
+            this.toggleShortcutsModal(false);
+          } else if (this.customizer && !this.customizer.modal?.classList.contains('hidden')) {
+            this.customizer.closeModal();
+          } else if (document.body.classList.contains('zen-mode-active')) {
+            this.toggleZenMode(false);
+          } else {
+            this.closeTaskModal();
+            this.closeVerificationModal();
+            this.closeConfirmModal();
+          }
+        } else if (!inInput) {
+          if (e.key === 'n' || e.key === 'N') {
+            e.preventDefault();
+            this.sound.playClick();
+            this.openCreateTaskModal();
+          } else if (e.key === 't' || e.key === 'T') {
+            e.preventDefault();
+            this.customizer?.toggleModal();
+          } else if (e.key === '/') {
+            e.preventDefault();
+            this.dom.searchInput.focus();
+            this.dom.searchInput.select();
+          } else if (e.key === ' ') {
+            e.preventDefault();
+            this.chronoClock.toggleTimer();
+          } else if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            this.chronoClock.resetTimer();
+          } else if (e.key === 's' || e.key === 'S') {
+            if (this.chronoClock.sessionType === 'break') {
+              e.preventDefault();
+              this.chronoClock.skipBreak();
+            }
+          } else if (e.key === 'z' || e.key === 'Z') {
+            e.preventDefault();
+            this.toggleZenMode();
+          } else if (e.key === 'm' || e.key === 'M') {
+            e.preventDefault();
+            this.dom.toggleSoundBtn?.click();
+          } else if (e.key === '?') {
+            e.preventDefault();
+            this.toggleShortcutsModal();
+          }
+        }
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // Notification Toast & Modal Routines
+    // ------------------------------------------------------------------------
+    showToast(message, icon = 'info') {
+      if (!this.dom.frostToast) return;
+      this.dom.toastMessage.textContent = message;
+      this.dom.toastIcon.textContent = icon;
+      this.dom.frostToast.classList.remove('hidden');
+
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => {
+        this.dom.frostToast?.classList.add('hidden');
+      }, 3200);
+    }
+
+    promptClearCompleted() {
+      const completedCount = this.store.tasks.filter(t => t.completed).length;
+      if (completedCount === 0) {
+        this.showToast('No completed tasks to clear.', 'check_circle');
+        return;
+      }
+
+      this.dom.confirmModalTitle.textContent = 'Clear Completed Tasks';
+      this.dom.confirmModalMessage.textContent = `Are you sure you want to permanently delete all ${completedCount} completed tasks? This action cannot be undone.`;
+      this.pendingConfirmAction = 'clear_completed';
+      this.dom.confirmModal.classList.remove('hidden');
+    }
+
+    closeConfirmModal() {
+      this.dom.confirmModal.classList.add('hidden');
+      this.pendingConfirmAction = null;
+    }
+
+    handleExecuteConfirmedAction() {
+      if (this.pendingConfirmAction === 'clear_completed') {
+        const cleared = this.store.clearCompletedTasks();
+        this.sound.playClick();
+        this.closeConfirmModal();
+        this.showToast(`Permanently deleted ${cleared} completed task${cleared === 1 ? '' : 's'}.`, 'delete_forever');
+        this.render();
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Zen Focus Cockpit & Distraction-Free Flow
+    // ------------------------------------------------------------------------
+    toggleZenMode(forcedState) {
+      const isCurrentlyZen = document.body.classList.contains('zen-mode-active');
+      const targetState = typeof forcedState === 'boolean' ? forcedState : !isCurrentlyZen;
+
+      document.body.classList.toggle('zen-mode-active', targetState);
+      this.sound.playClick();
+
+      if (targetState) {
+        this.renderZenSpotlight();
+        this.showToast('Zen Focus Mode Engaged (Press Esc or Z to exit)', 'filter_center_focus');
+      } else {
+        if (this.dom.zenTaskSpotlight) {
+          this.dom.zenTaskSpotlight.classList.add('hidden');
+        }
+        const layout = document.querySelector('.m3-main-layout');
+        layout?.classList.remove('has-spotlight');
+        this.showToast('Exited Zen Focus Mode', 'fullscreen_exit');
+        this.updateFabPosition();
+      }
+    }
+
+    renderZenSpotlight() {
+      if (!this.dom.zenTaskSpotlight) return;
+      const layout = document.querySelector('.m3-main-layout');
+      const task = this.store.boundTask;
+
+      this.dom.zenTaskSpotlight.classList.remove('hidden');
+
+      if (!task) {
+        layout?.classList.remove('has-spotlight');
+        this.dom.zenSpotlightTitle.textContent = 'General Deep Focus';
+        this.dom.zenSpotlightDesc.textContent = 'Select or bind a task in the Chrono sidebar to see its milestones, companion media, location map, and attachments in this cockpit.';
+        this.dom.zenSpotlightMeta.innerHTML = '';
+        this.dom.zenMilestonesWrap?.classList.add('hidden');
+        this.dom.zenMediaWrap?.classList.add('hidden');
+        this.dom.zenMapWrap?.classList.add('hidden');
+        this.dom.zenAttachmentsWrap?.classList.add('hidden');
+        this.dom.zenSpotlightFooter?.classList.add('hidden');
+        return;
+      }
+
+      layout?.classList.add('has-spotlight');
+      this.dom.zenSpotlightTitle.textContent = task.title;
+      this.dom.zenSpotlightDesc.textContent = task.description || 'Active focus deliverable sprint in progress.';
+
+      this.dom.zenSpotlightMeta.innerHTML = `
+        <span class="m3-assist-chip">${task.category}</span>
+        <span class="m3-priority-badge priority-${task.priority}">${task.priority.toUpperCase()}</span>
+        <span class="m3-assist-chip">${task.estimatedMinutes || 25} min target</span>
+      `;
+
+      // Milestones Checklist in Zen Mode
+      if (task.subtasks && task.subtasks.length > 0) {
+        this.dom.zenMilestonesWrap?.classList.remove('hidden');
+        if (this.dom.zenMilestonesList) {
+          this.dom.zenMilestonesList.innerHTML = '';
+          task.subtasks.forEach(s => {
+            const li = document.createElement('li');
+            li.className = s.completed ? 'done' : '';
+            li.innerHTML = `
+              <label class="m3-checkbox-container">
+                <input type="checkbox" class="m3-checkbox-input" ${s.completed ? 'checked' : ''}>
+              </label>
+              <span>${this.escapeHTML(s.text)}</span>
+            `;
+            li.querySelector('input').addEventListener('change', (e) => {
+              s.completed = e.target.checked;
+              li.classList.toggle('done', s.completed);
+              this.sound.playClick();
+              this.store.saveTasks();
+              this.render();
+            });
+            this.dom.zenMilestonesList.appendChild(li);
+          });
+        }
+      } else {
+        this.dom.zenMilestonesWrap?.classList.add('hidden');
+      }
+
+      // YouTube Media Embed in Zen Mode
+      const ytId = this.extractYouTubeId(task.link);
+      if (ytId) {
+        this.dom.zenMediaWrap?.classList.remove('hidden');
+        if (this.dom.zenVideoFrame) {
+          this.dom.zenVideoFrame.innerHTML = this.buildYouTubeEmbedHTML(ytId, task.title);
+        }
+      } else {
+        this.dom.zenMediaWrap?.classList.add('hidden');
+        if (this.dom.zenVideoFrame) this.dom.zenVideoFrame.innerHTML = '';
+      }
+
+      // OpenStreetMap Location in Zen Mode
+      if (task.location) {
+        this.dom.zenMapWrap?.classList.remove('hidden');
+        if (this.dom.zenMapFrame) {
+          this.dom.zenMapFrame.innerHTML = `
+            <div class="osm-map-embed-wrap">
+              <iframe width="100%" height="180" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(task.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed" class="osm-map-iframe" loading="lazy"></iframe>
+              <div class="osm-map-bar">
+                <span class="osm-location-text">${this.escapeHTML(task.location)}</span>
+                <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(task.location)}" target="_blank" rel="noopener" class="osm-ext-link">
+                  OpenStreetMap <span class="material-symbols-rounded">open_in_new</span>
+                </a>
+              </div>
+            </div>
+          `;
+        }
+      } else {
+        this.dom.zenMapWrap?.classList.add('hidden');
+        if (this.dom.zenMapFrame) this.dom.zenMapFrame.innerHTML = '';
+      }
+
+      // Attachments in Zen Mode
+      if (task.attachments && task.attachments.length > 0) {
+        this.dom.zenAttachmentsWrap?.classList.remove('hidden');
+        if (this.dom.zenAttachmentsList) {
+          this.dom.zenAttachmentsList.innerHTML = task.attachments.map(att => `
+            <div class="card-attachment-pill" title="${this.escapeHTML(att.name)} (${att.size})">
+              ${att.dataUrl && att.type && att.type.startsWith('image/') ? `
+                <img src="${att.dataUrl}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
+              ` : `
+                <span class="material-symbols-rounded">${this.getFileIcon(att.type)}</span>
+              `}
+              <span>${this.escapeHTML(att.name)}</span>
+            </div>
+          `).join('');
+        }
+      } else {
+        this.dom.zenAttachmentsWrap?.classList.add('hidden');
+        if (this.dom.zenAttachmentsList) this.dom.zenAttachmentsList.innerHTML = '';
+      }
+
+      this.dom.zenSpotlightFooter?.classList.remove('hidden');
+    }
+
+    // ------------------------------------------------------------------------
+    // Keyboard Shortcuts Cheat Sheet Reference Modal
+    // ------------------------------------------------------------------------
+    toggleShortcutsModal(show) {
+      if (!this.dom.shortcutsModal) return;
+      const isVisible = !this.dom.shortcutsModal.classList.contains('hidden');
+      const targetState = typeof show === 'boolean' ? show : !isVisible;
+
+      if (targetState) {
+        this.dom.shortcutsModal.classList.remove('hidden');
+        this.sound.playClick();
+      } else {
+        this.dom.shortcutsModal.classList.add('hidden');
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // JSON Data Backup & Restore
+    // ------------------------------------------------------------------------
+    exportData() {
+      try {
+        const payload = {
+          version: '1.0',
+          appName: 'FrostFocus Workspace',
+          exportTimestamp: new Date().toISOString(),
+          tasks: this.store.tasks,
+          dailyStats: {
+            date: new Date().toDateString(),
+            focusMinutes: this.chronoClock.dailyFocusMinutes,
+            sessions: this.chronoClock.dailySessionsCount
+          }
+        };
+
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const filename = `frostfocus-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        this.sound.playChime();
+        this.showToast('Workspace backup downloaded successfully', 'download_done');
+      } catch (err) {
+        console.error('Export failed:', err);
+        this.showToast('Failed to export backup.', 'error');
+      }
+    }
+
+    importData(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const parsed = JSON.parse(event.target.result);
+          if (Array.isArray(parsed.tasks)) {
+            if (confirm(`Restore ${parsed.tasks.length} tasks from backup? This will merge them with your current tasks.`)) {
+              const existingIds = new Set(this.store.tasks.map(t => t.id));
+              let addedCount = 0;
+              parsed.tasks.forEach(t => {
+                if (!existingIds.has(t.id)) {
+                  this.store.tasks.push(t);
+                  existingIds.add(t.id);
+                  addedCount++;
+                }
+              });
+              this.store.saveTasks();
+              this.render();
+              this.sound.playChime();
+              this.showToast(`Restored ${addedCount} tasks from backup.`, 'cloud_done');
+            }
+          } else {
+            this.showToast('Invalid backup file format.', 'error');
+          }
+        } catch (err) {
+          console.error('Import parse error:', err);
+          this.showToast('Error reading JSON backup file.', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    setTimelineHorizonStep(step) {
+      this.store.timelineHorizonStep = step;
+      this.dom.milestoneChips.forEach(chip => {
+        const cStep = parseInt(chip.getAttribute('data-step'), 10);
+        chip.classList.toggle('active', cStep === step);
+      });
+
+      const captions = [
+        'All Horizons',
+        'Overdue Horizon',
+        'Next 6 Hours (Urgent)',
+        'Next 24 Hours',
+        'Future (72h+)'
+      ];
+      this.dom.timelineStatusBadge.textContent = captions[step] || 'Timeline Filtered';
+      this.render();
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. Tactile Material 3 Friction Swiper ("Slide to Complete")
+    // ------------------------------------------------------------------------
+    initVerificationSwiper() {
+      const track = this.dom.sliderTrack;
+      const thumb = this.dom.sliderThumb;
+
+      const getClientX = (e) => (e.touches ? e.touches[0].clientX : e.clientX);
+
+      const startDrag = (e) => {
+        if (!this.activeVerifyingTask) return;
+        this.sliderDragging = true;
+        this.sliderStartX = getClientX(e);
+        this.sliderMaxDist = track.clientWidth - thumb.clientWidth - 8;
+        thumb.style.transition = 'none';
+        this.dom.sliderFill.style.transition = 'none';
+      };
+
+      const onDrag = (e) => {
+        if (!this.sliderDragging) return;
+        const delta = getClientX(e) - this.sliderStartX;
+        this.sliderCurrentX = Math.max(0, Math.min(this.sliderMaxDist, delta));
+
+        thumb.style.transform = `translateX(${this.sliderCurrentX}px)`;
+        this.dom.sliderFill.style.width = `${this.sliderCurrentX + 24}px`;
+
+        const ratio = this.sliderCurrentX / this.sliderMaxDist;
+        if (ratio >= 0.85) {
+          this.dom.sliderTrackText.textContent = 'Release to verify';
+          this.dom.sliderTrackText.style.color = '#a6f0ba';
+        } else {
+          this.dom.sliderTrackText.textContent = 'Slide to complete →';
+          this.dom.sliderTrackText.style.color = 'var(--md-sys-color-outline)';
+        }
+      };
+
+      const endDrag = () => {
+        if (!this.sliderDragging) return;
+        this.sliderDragging = false;
+        const ratio = this.sliderCurrentX / this.sliderMaxDist;
+
+        if (ratio >= 0.85) {
+          thumb.style.transition = 'transform 0.15s ease';
+          thumb.style.transform = `translateX(${this.sliderMaxDist}px)`;
+          this.dom.sliderFill.style.width = '100%';
+
+          this.sound.playChime();
+          this.confetti.burst();
+
+          setTimeout(() => {
+            this.completeTask(this.activeVerifyingTask);
+            this.closeVerificationModal();
+          }, 240);
+        } else {
+          thumb.style.transition = 'transform 0.25s cubic-bezier(0.2, 0, 0, 1)';
+          this.dom.sliderFill.style.transition = 'width 0.25s cubic-bezier(0.2, 0, 0, 1)';
+          thumb.style.transform = 'translateX(0)';
+          this.dom.sliderFill.style.width = '0';
+          this.dom.sliderTrackText.textContent = 'Slide to complete →';
+          this.dom.sliderTrackText.style.color = 'var(--md-sys-color-outline)';
+          this.sliderCurrentX = 0;
+        }
+      };
+
+      thumb.addEventListener('mousedown', startDrag);
+      window.addEventListener('mousemove', onDrag);
+      window.addEventListener('mouseup', endDrag);
+
+      thumb.addEventListener('touchstart', startDrag, { passive: true });
+      window.addEventListener('touchmove', onDrag, { passive: true });
+      window.addEventListener('touchend', endDrag);
+    }
+
+    openVerificationModal(task) {
+      this.activeVerifyingTask = task;
+      this.dom.verifTaskTitle.textContent = task.title;
+      this.dom.verifTaskCat.textContent = task.category;
+      this.dom.verifTaskMeta.textContent = `${task.priority.toUpperCase()} Priority • Est. ${task.estimatedMinutes}m`;
+
+      this.dom.sliderThumb.style.transform = 'translateX(0)';
+      this.dom.sliderFill.style.width = '0';
+      this.dom.sliderTrackText.textContent = 'Slide to complete →';
+      this.dom.sliderTrackText.style.color = 'var(--md-sys-color-outline)';
+      this.sliderCurrentX = 0;
+
+      this.dom.verificationModal.classList.remove('hidden');
+    }
+
+    closeVerificationModal() {
+      this.dom.verificationModal.classList.add('hidden');
+      this.activeVerifyingTask = null;
+    }
+
+    completeTask(task) {
+      task.completed = true;
+      if (task.subtasks) task.subtasks.forEach(s => s.completed = true);
+      this.store.saveTasks();
+
+      // If this was the bound task, clear binding
+      if (this.store.boundTask && this.store.boundTask.id === task.id) {
+        this.chronoClock.unbindTask();
+      }
+
+      this.render();
+    }
+
+    // ------------------------------------------------------------------------
+    // 7. Subtle Visual Decay Engine
+    // ------------------------------------------------------------------------
+    getDecay(task) {
+      if (task.completed) return { level: 0, text: 'Done', isOverdue: false, remainingMs: 0 };
+
+      const now = this.store.getEffectiveTime();
+      const deadline = new Date(task.deadline).getTime();
+      const createdAt = new Date(task.createdAt).getTime();
+
+      const remainingMs = deadline - now;
+      const totalSpan = Math.max(1, deadline - createdAt);
+      const elapsed = Math.max(0, now - createdAt);
+      const ratio = elapsed / totalSpan;
+
+      if (remainingMs <= 0) {
+        return { level: 3, text: 'Overdue', isOverdue: true, remainingMs };
+      }
+      if (ratio >= 0.8 || remainingMs < 6 * 3600 * 1000) {
+        return { level: 2, text: 'Decaying', isOverdue: false, remainingMs };
+      }
+      if (ratio >= 0.45 || remainingMs < 24 * 3600 * 1000) {
+        return { level: 1, text: 'Aging', isOverdue: false, remainingMs };
+      }
+      return { level: 0, text: 'Pristine', isOverdue: false, remainingMs };
+    }
+
+    formatTime(ms) {
+      if (ms <= 0) {
+        const over = Math.abs(ms);
+        const h = Math.floor(over / 3600000);
+        const m = Math.floor((over % 3600000) / 60000);
+        return `Overdue by ${h}h ${m}m`;
+      }
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      return `${h}h ${m}m left`;
+    }
+
+    // ------------------------------------------------------------------------
+    // 8. Filtering & Timeline Horizon
+    // ------------------------------------------------------------------------
+    getFilteredTasks() {
+      let list = [...this.store.tasks];
+      const now = this.store.getEffectiveTime();
+
+      if (this.store.timelineHorizonStep === 1) {
+        list = list.filter(t => !t.completed && (new Date(t.deadline).getTime() - now) <= 0);
+      } else if (this.store.timelineHorizonStep === 2) {
+        list = list.filter(t => {
+          const rem = new Date(t.deadline).getTime() - now;
+          return !t.completed && rem > 0 && rem <= 6 * 3600 * 1000;
+        });
+      } else if (this.store.timelineHorizonStep === 3) {
+        list = list.filter(t => {
+          const rem = new Date(t.deadline).getTime() - now;
+          return !t.completed && rem > 0 && rem <= 24 * 3600 * 1000;
+        });
+      } else if (this.store.timelineHorizonStep === 4) {
+        list = list.filter(t => {
+          const rem = new Date(t.deadline).getTime() - now;
+          return !t.completed && rem > 24 * 3600 * 1000;
+        });
+      }
+
+      if (this.store.activeFilter === 'active') {
+        list = list.filter(t => !t.completed);
+      } else if (this.store.activeFilter === 'urgent') {
+        list = list.filter(t => !t.completed && this.getDecay(t).level >= 2);
+      } else if (this.store.activeFilter === 'completed') {
+        list = list.filter(t => t.completed);
+      }
+
+      if (this.store.categoryFilter !== 'all') {
+        list = list.filter(t => t.category === this.store.categoryFilter);
+      }
+
+      if (this.store.searchQuery) {
+        list = list.filter(t =>
+          t.title.toLowerCase().includes(this.store.searchQuery) ||
+          t.description.toLowerCase().includes(this.store.searchQuery)
+        );
+      }
+
+      list.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+        if (this.store.sortFilter === 'urgency') {
+          return this.getDecay(b).level - this.getDecay(a).level;
+        }
+        if (this.store.sortFilter === 'deadline') {
+          return new Date(a.deadline) - new Date(b.deadline);
+        }
+        if (this.store.sortFilter === 'priority') {
+          const weights = { critical: 4, high: 3, medium: 2, low: 1 };
+          return weights[b.priority] - weights[a.priority];
+        }
+        return 0;
+      });
+
+      return list;
+    }
+
+    // ------------------------------------------------------------------------
+    // 9. Render Routines & Expressive Systems
+    // ------------------------------------------------------------------------
+    initExpressiveLoader(durationMs = 1800) {
+      const loader = document.getElementById('m3-expressive-loader');
+      const bar = document.getElementById('expressive-progress-bar');
+      if (!loader) return;
+
+      let isDismissed = false;
+      const dismiss = () => {
+        if (isDismissed) return;
+        isDismissed = true;
+        loader.classList.add('loader-fade-out');
+        this.sound.playTone(520, 0.12, 0.03, 'sine');
+        setTimeout(() => {
+          loader.style.display = 'none';
+        }, 460);
+      };
+
+      // Tap or press any key to enter immediately ("make it slow, keep it fast")
+      loader.addEventListener('click', dismiss, { once: true });
+      window.addEventListener('keydown', dismiss, { once: true });
+
+      const startTime = performance.now();
+      const step = () => {
+        if (isDismissed) return;
+        const elapsed = performance.now() - startTime;
+        const progress = Math.min(1, elapsed / durationMs);
+
+        if (bar) bar.style.width = `${progress * 100}%`;
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          dismiss();
+        }
+      };
+
+      requestAnimationFrame(step);
+    }
+
+    updateFabPosition() {
+      const sidebar = this.dom.clockSidebar || document.getElementById('clock-sidebar');
+      const fab = this.dom.bottomNewTaskFab;
+      if (!sidebar || !fab) return;
+      if (window.innerWidth <= 1140) {
+        fab.style.right = '';
+        return;
+      }
+      const rect = sidebar.getBoundingClientRect();
+      const targetRight = Math.max(24, Math.round(window.innerWidth - rect.left + 20));
+      fab.style.right = `${targetRight}px`;
+    }
+
+    render() {
+      this.updateFabPosition();
+      this.renderMetrics();
+      this.renderTimelineBadges();
+      this.chronoClock?.populateTaskSelectOptions();
+
+      if (this.store.currentView === 'grid') {
+        this.renderGridView();
+      } else {
+        this.renderMatrixView();
+      }
+    }
+
+    renderMetrics() {
+      const tasks = this.store.tasks;
+      let urgent = 0;
+      let done = 0;
+
+      tasks.forEach(t => {
+        if (t.completed) {
+          done++;
+        } else if (this.getDecay(t).level >= 2) {
+          urgent++;
+        }
+      });
+
+      let score = 100;
+      if (tasks.length > 0) {
+        score = Math.max(20, Math.min(100, 100 - (urgent * 15) + (done * 2)));
+      }
+
+      this.dom.disciplineVal.textContent = `${score}%`;
+      this.dom.disciplineBar.style.width = `${score}%`;
+
+      // Clear Completed Buttons Visibility & Counter
+      if (this.dom.clearCompletedBtn) {
+        if (done > 0) {
+          this.dom.clearCompletedBtn.classList.remove('hidden');
+          if (this.dom.clearCompletedCount) this.dom.clearCompletedCount.textContent = String(done);
+        } else {
+          this.dom.clearCompletedBtn.classList.add('hidden');
+        }
+      }
+
+      if (this.dom.quadrantClearCompletedBtn) {
+        if (done > 0) {
+          this.dom.quadrantClearCompletedBtn.classList.remove('hidden');
+        } else {
+          this.dom.quadrantClearCompletedBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    renderTimelineBadges() {
+      const now = this.store.getEffectiveTime();
+      const tasks = this.store.tasks;
+
+      let c0 = tasks.length;
+      let c1 = 0; // Overdue
+      let c2 = 0; // <6h
+      let c3 = 0; // <24h
+      let c4 = 0; // >24h
+
+      tasks.forEach(t => {
+        if (!t.completed) {
+          const rem = new Date(t.deadline).getTime() - now;
+          if (rem <= 0) c1++;
+          else if (rem <= 6 * 3600 * 1000) c2++;
+          else if (rem <= 24 * 3600 * 1000) c3++;
+          else c4++;
+        }
+      });
+
+      this.dom.badgeStep0.textContent = c0;
+      this.dom.badgeStep1.textContent = c1;
+      this.dom.badgeStep2.textContent = c2;
+      this.dom.badgeStep3.textContent = c3;
+      this.dom.badgeStep4.textContent = c4;
+    }
+
+    createTaskCardElement(task) {
+      const decay = this.getDecay(task);
+      const card = document.createElement('div');
+      card.className = `m3-task-card decay-${decay.level} ${task.completed ? 'task-completed' : ''} ${task.pinned ? 'is-pinned' : ''}`;
+      card.setAttribute('data-id', task.id);
+
+      const crackLayer = document.createElement('div');
+      crackLayer.className = 'card-crack-layer';
+      card.appendChild(crackLayer);
+
+      const subtasks = task.subtasks || [];
+      const completedSubs = subtasks.filter(s => s.completed).length;
+      const subtaskPercent = subtasks.length > 0 ? Math.round((completedSubs / subtasks.length) * 100) : 0;
+
+      card.innerHTML += `
+        <div class="card-top-meta">
+          <div class="meta-badges">
+            <span class="m3-assist-chip">${task.category}</span>
+            <span class="m3-priority-badge priority-${task.priority}">${task.priority.toUpperCase()}</span>
+            ${task.pinned ? `<span class="m3-assist-chip pin-badge" title="Pinned to top"><span class="material-symbols-rounded pin-chip-icon">push_pin</span> Pinned</span>` : ''}
+          </div>
+          <div class="card-actions-row">
+            <!-- Focus on this Task in Pomodoro Chrono Clock -->
+            <button class="m3-icon-button-sm focus-chrono-btn" title="Focus on this task with Chrono Clock" data-action="focus">
+              <span class="material-symbols-rounded">timer</span>
+            </button>
+            <button class="m3-icon-button-sm pin-btn ${task.pinned ? 'is-active' : ''}" title="${task.pinned ? 'Unpin task' : 'Pin to top'}" data-action="pin">
+              <span class="material-symbols-rounded">${task.pinned ? 'keep' : 'push_pin'}</span>
+            </button>
+            <button class="m3-icon-button-sm duplicate-btn" title="Duplicate task" data-action="duplicate">
+              <span class="material-symbols-rounded">content_copy</span>
+            </button>
+            <button class="m3-icon-button-sm" title="Edit task" data-action="edit">
+              <span class="material-symbols-rounded">edit</span>
+            </button>
+            <button class="m3-icon-button-sm" title="Delete task" data-action="delete">
+              <span class="material-symbols-rounded">delete</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card-content-area">
+          <h4 class="card-headline">${this.escapeHTML(task.title)}</h4>
+          ${task.description ? `<p class="card-body-text">${this.escapeHTML(task.description)}</p>` : ''}
+        </div>
+
+        <!-- Location Row with Map Preview Toggle -->
+        ${task.location ? `
+          <div class="card-location-row">
+            <span class="material-symbols-rounded">location_on</span>
+            <span class="card-location-text" title="${this.escapeHTML(task.location)}">${this.escapeHTML(task.location)}</span>
+            <button type="button" class="card-toggle-map-btn" data-action="toggle-card-map" title="View OpenStreetMap">
+              <span class="material-symbols-rounded">map</span>
+              <span>Map</span>
+            </button>
+          </div>
+          <div class="card-map-drawer hidden" data-map-drawer="${task.id}">
+            <iframe width="100%" height="160" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(task.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed" loading="lazy"></iframe>
+            <div class="osm-map-bar">
+              <span class="osm-location-text">${this.escapeHTML(task.location)}</span>
+              <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(task.location)}" target="_blank" rel="noopener" class="osm-ext-link">
+                OpenStreetMap <span class="material-symbols-rounded">open_in_new</span>
+              </a>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Media / YouTube Video Companion -->
+        ${task.link ? (() => {
+          const ytId = this.extractYouTubeId(task.link);
+          if (ytId) {
+            return `
+              <div>
+                <button type="button" class="card-yt-chip" data-action="toggle-card-yt">
+                  <span class="material-symbols-rounded">play_circle</span>
+                  <span>Play YouTube Video</span>
+                </button>
+                <div class="card-media-preview hidden" data-yt-drawer="${task.id}">
+                  ${this.buildYouTubeEmbedHTML(ytId, task.title)}
+                </div>
+              </div>
+            `;
+          } else {
+            return `
+              <div class="card-attachments-row">
+                <a href="${task.link}" target="_blank" rel="noopener" class="card-attachment-pill" title="${this.escapeHTML(task.link)}">
+                  <span class="material-symbols-rounded">link</span>
+                  <span>${this.escapeHTML(this.getDomain(task.link))}</span>
+                  <span class="material-symbols-rounded" style="font-size:12px;">open_in_new</span>
+                </a>
+              </div>
+            `;
+          }
+        })() : ''}
+
+        <!-- File Attachments Row -->
+        ${task.attachments && task.attachments.length > 0 ? `
+          <div class="card-attachments-row">
+            ${task.attachments.map((att) => `
+              <div class="card-attachment-pill" title="${this.escapeHTML(att.name)} (${att.size})">
+                ${att.dataUrl && att.type && att.type.startsWith('image/') ? `
+                  <img src="${att.dataUrl}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
+                ` : `
+                  <span class="material-symbols-rounded">${this.getFileIcon(att.type)}</span>
+                `}
+                <span class="attachment-name">${this.escapeHTML(att.name)}</span>
+                <span class="attachment-size">(${att.size})</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <div class="card-timeline-row">
+          <div class="time-pill" data-timer-id="${task.id}">
+            <span class="material-symbols-rounded">schedule</span>
+            <span>${task.completed ? 'Completed' : this.formatTime(decay.remainingMs)}</span>
+          </div>
+          ${subtasks.length > 0 ? `<span class="subtasks-indicator">${completedSubs}/${subtasks.length} done (${subtaskPercent}%)</span>` : ''}
+        </div>
+
+        ${subtasks.length > 0 ? `
+          <div class="subtask-progress-track" title="${completedSubs}/${subtasks.length} milestones complete">
+            <div class="subtask-progress-fill" style="width: ${subtaskPercent}%;"></div>
+          </div>
+          <ul class="m3-subtasks-list">
+            ${subtasks.map(s => `
+              <li class="subtask-row ${s.completed ? 'done' : ''}" data-sub-id="${s.id}">
+                <label class="m3-checkbox-container" title="${s.completed ? 'Mark milestone incomplete' : 'Mark milestone complete'}">
+                  <input type="checkbox" class="m3-checkbox-input" ${s.completed ? 'checked' : ''} ${task.completed ? 'disabled' : ''}>
+                </label>
+                <span class="subtask-text">${this.escapeHTML(s.text)}</span>
+              </li>
+            `).join('')}
+          </ul>
+        ` : ''}
+
+        <div class="card-bottom-bar">
+          ${task.completed ? `
+            <button class="m3-text-reopen-btn" data-action="reopen">Reopen Task</button>
+          ` : `
+            <button class="m3-tonal-button" data-action="verify">
+              <span class="material-symbols-rounded">check_circle</span>
+              <span>Verify &amp; Complete</span>
+            </button>
+          `}
+        </div>
+      `;
+
+      this.bindCardEvents(card, task);
+      return card;
+    }
+
+    renderGridView() {
+      const tasks = this.getFilteredTasks();
+      this.dom.tasksGrid.innerHTML = '';
+
+      if (tasks.length === 0) {
+        this.dom.emptyState.classList.remove('hidden');
+        return;
+      }
+      this.dom.emptyState.classList.add('hidden');
+
+      tasks.forEach(task => {
+        const card = this.createTaskCardElement(task);
+        this.dom.tasksGrid.appendChild(card);
+      });
+    }
+
+    renderMatrixView() {
+      const tasks = this.getFilteredTasks();
+      this.dom.emptyState.classList.add('hidden');
+
+      this.dom.boxTasksOverdue.innerHTML = '';
+      this.dom.boxTasksCracking.innerHTML = '';
+      this.dom.boxTasksPristine.innerHTML = '';
+      this.dom.boxTasksCompleted.innerHTML = '';
+
+      let cOverdue = 0;
+      let cCracking = 0;
+      let cPristine = 0;
+      let cCompleted = 0;
+
+      tasks.forEach(task => {
+        const card = this.createTaskCardElement(task);
+        const decay = this.getDecay(task);
+
+        if (task.completed) {
+          this.dom.boxTasksCompleted.appendChild(card);
+          cCompleted++;
+        } else if (decay.isOverdue) {
+          this.dom.boxTasksOverdue.appendChild(card);
+          cOverdue++;
+        } else if (decay.level === 2) {
+          this.dom.boxTasksCracking.appendChild(card);
+          cCracking++;
+        } else {
+          this.dom.boxTasksPristine.appendChild(card);
+          cPristine++;
+        }
+      });
+
+      this.dom.countBoxOverdue.textContent = cOverdue;
+      this.dom.countBoxCracking.textContent = cCracking;
+      this.dom.countBoxPristine.textContent = cPristine;
+      this.dom.countBoxCompleted.textContent = cCompleted;
+
+      if (cOverdue === 0) {
+        this.dom.boxTasksOverdue.innerHTML = '<p class="matrix-empty-msg">No overdue tasks. Clean slate.</p>';
+      }
+      if (cCracking === 0) {
+        this.dom.boxTasksCracking.innerHTML = '<p class="matrix-empty-msg">No urgent cracking tasks.</p>';
+      }
+      if (cPristine === 0) {
+        this.dom.boxTasksPristine.innerHTML = '<p class="matrix-empty-msg">No active healthy tasks.</p>';
+      }
+      if (cCompleted === 0) {
+        this.dom.boxTasksCompleted.innerHTML = '<p class="matrix-empty-msg">No tasks completed in this view.</p>';
+      }
+    }
+
+    bindCardEvents(card, task) {
+      card.querySelectorAll('.subtask-row input').forEach(input => {
+        input.addEventListener('change', (e) => {
+          this.sound.playClick();
+          const subId = e.target.closest('.subtask-row').getAttribute('data-sub-id');
+          const sub = task.subtasks.find(s => s.id === subId);
+          if (sub) {
+            sub.completed = e.target.checked;
+            this.store.saveTasks();
+            this.render();
+          }
+        });
+      });
+
+      // Map Drawer Toggle
+      card.querySelector('[data-action="toggle-card-map"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const drawer = card.querySelector(`[data-map-drawer="${task.id}"]`);
+        drawer?.classList.toggle('hidden');
+      });
+
+      // YouTube Video Drawer Toggle
+      card.querySelector('[data-action="toggle-card-yt"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const drawer = card.querySelector(`[data-yt-drawer="${task.id}"]`);
+        drawer?.classList.toggle('hidden');
+      });
+
+      // Drag & Drop Files Directly onto Task Card
+      ['dragenter', 'dragover'].forEach(name => {
+        card.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          card.classList.add('drag-active-card');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(name => {
+        card.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          card.classList.remove('drag-active-card');
+        });
+      });
+
+      card.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          this.attachFilesToTask(task, e.dataTransfer.files);
+        }
+      });
+
+      // Bind Task to Pomodoro Clock
+      card.querySelector('[data-action="focus"]')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.chronoClock.bindTask(task);
+      });
+
+      card.querySelector('[data-action="pin"]')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.togglePinTask(task);
+      });
+
+      card.querySelector('[data-action="duplicate"]')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.duplicateTask(task);
+      });
+
+      card.querySelector('[data-action="verify"]')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.openVerificationModal(task);
+      });
+
+      card.querySelector('[data-action="reopen"]')?.addEventListener('click', () => {
+        task.completed = false;
+        this.store.saveTasks();
+        this.render();
+      });
+
+      card.querySelector('[data-action="edit"]')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.openEditTaskModal(task);
+      });
+
+      card.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
+        if (confirm(`Remove "${task.title}"?`)) {
+          this.sound.playClick();
+          this.store.tasks = this.store.tasks.filter(t => t.id !== task.id);
+          this.store.saveTasks();
+          if (this.store.boundTask && this.store.boundTask.id === task.id) {
+            this.chronoClock.unbindTask();
+          }
+          this.render();
+        }
+      });
+    }
+
+    togglePinTask(task) {
+      task.pinned = !task.pinned;
+      this.store.saveTasks();
+      this.showToast(task.pinned ? `Pinned "${task.title}" to top` : `Unpinned "${task.title}"`);
+      this.render();
+    }
+
+    duplicateTask(task) {
+      const clonedTask = {
+        ...JSON.parse(JSON.stringify(task)),
+        id: 'task_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+        title: `${task.title} (Copy)`,
+        completed: false,
+        pinned: false,
+        createdAt: new Date().toISOString()
+      };
+      this.store.tasks.unshift(clonedTask);
+      this.store.saveTasks();
+      this.showToast(`Duplicated "${task.title}"`);
+      this.render();
+    }
+
+    populateAllCategorySelects(selectedId = null) {
+      const categories = this.store.getAllCategories();
+      
+      // 1. Task Modal Category Select
+      if (this.dom.taskCategorySelect) {
+        const currentVal = selectedId || this.dom.taskCategorySelect.value;
+        this.dom.taskCategorySelect.innerHTML = categories.map(cat => 
+          `<option value="${cat.id}">${cat.name}</option>`
+        ).join('');
+        if (currentVal) this.dom.taskCategorySelect.value = currentVal;
+      }
+
+      // 2. Toolbar Category Filter
+      if (this.dom.categoryFilter) {
+        const currentFilter = this.dom.categoryFilter.value;
+        this.dom.categoryFilter.innerHTML = `
+          <option value="all">All Categories</option>
+          ${categories.map(cat => `<option value="${cat.id}">${cat.name}</option>`).join('')}
+        `;
+        if (currentFilter && (currentFilter === 'all' || categories.some(c => c.id === currentFilter))) {
+          this.dom.categoryFilter.value = currentFilter;
+        }
+      }
+
+      // 3. Customizer Category Chips
+      if (this.dom.customizerCategoryChips) {
+        this.dom.customizerCategoryChips.innerHTML = categories.map(cat => {
+          const isCustom = this.store.customCategories.some(c => c.id === cat.id);
+          return `
+            <div class="custom-cat-chip">
+              <span class="cat-chip-dot" style="background:${cat.color || '#38bdf8'};"></span>
+              <span>${cat.name}</span>
+              ${isCustom ? `
+                <button type="button" class="cat-chip-delete" data-cat-id="${cat.id}" title="Delete category">
+                  <span class="material-symbols-rounded">close</span>
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        this.dom.customizerCategoryChips.querySelectorAll('.cat-chip-delete').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const catId = e.currentTarget.getAttribute('data-cat-id');
+            if (catId) {
+              this.store.deleteCustomCategory(catId);
+              this.populateAllCategorySelects();
+              this.showToast('Category deleted', 'delete');
+            }
+          });
+        });
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 10. Task Form CRUD
+    // ------------------------------------------------------------------------
+    openCreateTaskModal() {
+      this.populateAllCategorySelects();
+      this.dom.quickCategoryForm?.classList.add('hidden');
+      this.dom.taskModalHeading.textContent = 'New Task Protocol';
+      this.dom.editTaskId.value = '';
+      this.dom.taskForm.reset();
+
+      const d = new Date(Date.now() + 24 * 3600 * 1000);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      this.dom.taskDeadlineInput.value = d.toISOString().slice(0, 16);
+
+      if (this.dom.taskEstHours) this.dom.taskEstHours.value = 0;
+      if (this.dom.taskEstMinutes) this.dom.taskEstMinutes.value = 45;
+      if (this.dom.taskEstSeconds) this.dom.taskEstSeconds.value = 0;
+
+      if (this.dom.taskLinkInput) this.dom.taskLinkInput.value = '';
+      if (this.dom.taskLinkPreviewBox) {
+        this.dom.taskLinkPreviewBox.innerHTML = '';
+        this.dom.taskLinkPreviewBox.classList.add('hidden');
+      }
+
+      if (this.dom.taskLocationInput) this.dom.taskLocationInput.value = '';
+      if (this.dom.taskMapPreviewBox) {
+        this.dom.taskMapPreviewBox.innerHTML = '';
+        this.dom.taskMapPreviewBox.classList.add('hidden');
+      }
+
+      this.pendingAttachments = [];
+      this.renderPendingAttachments();
+
+      this.pendingSubtasks = [];
+      this.renderPendingSubtasks();
+
+      this.dom.taskModal.classList.remove('hidden');
+      setTimeout(() => this.dom.taskTitleInput.focus(), 100);
+    }
+
+    openEditTaskModal(task) {
+      this.populateAllCategorySelects(task.category);
+      this.dom.quickCategoryForm?.classList.add('hidden');
+      this.dom.taskModalHeading.textContent = 'Edit Task Protocol';
+      this.dom.editTaskId.value = task.id;
+
+      this.dom.taskTitleInput.value = task.title;
+      this.dom.taskDescInput.value = task.description || '';
+      this.dom.taskCategorySelect.value = task.category;
+      this.dom.taskPrioritySelect.value = task.priority;
+
+      const d = new Date(task.deadline);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      this.dom.taskDeadlineInput.value = d.toISOString().slice(0, 16);
+
+      const totalSec = task.estimatedDurationSec || ((task.estimatedMinutes || 45) * 60);
+      if (this.dom.taskEstHours) this.dom.taskEstHours.value = Math.floor(totalSec / 3600);
+      if (this.dom.taskEstMinutes) this.dom.taskEstMinutes.value = Math.floor((totalSec % 3600) / 60);
+      if (this.dom.taskEstSeconds) this.dom.taskEstSeconds.value = totalSec % 60;
+
+      if (this.dom.taskLinkInput) {
+        this.dom.taskLinkInput.value = task.link || '';
+        this.updateInlineLinkPreview();
+      }
+
+      if (this.dom.taskLocationInput) {
+        this.dom.taskLocationInput.value = task.location || '';
+        this.updateInlineMapPreview();
+      }
+
+      this.pendingAttachments = task.attachments ? JSON.parse(JSON.stringify(task.attachments)) : [];
+      this.renderPendingAttachments();
+
+      this.pendingSubtasks = task.subtasks ? JSON.parse(JSON.stringify(task.subtasks)) : [];
+      this.renderPendingSubtasks();
+
+      this.dom.taskModal.classList.remove('hidden');
+    }
+
+    closeTaskModal() {
+      this.dom.taskModal.classList.add('hidden');
+    }
+
+    handleAddPendingSubtask() {
+      const text = this.dom.newSubtaskInput.value.trim();
+      if (!text) return;
+      this.pendingSubtasks.push({
+        id: `sub-${Date.now()}`,
+        text,
+        completed: false
+      });
+      this.dom.newSubtaskInput.value = '';
+      this.renderPendingSubtasks();
+      this.sound.playClick();
+    }
+
+    renderPendingSubtasks() {
+      this.dom.subtasksPreview.innerHTML = '';
+      this.pendingSubtasks.forEach((s, idx) => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span>${this.escapeHTML(s.text)}</span>
+          <button type="button" class="m3-icon-button-sm" data-idx="${idx}">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        `;
+        li.querySelector('button').addEventListener('click', (e) => {
+          const i = parseInt(e.currentTarget.getAttribute('data-idx'), 10);
+          this.pendingSubtasks.splice(i, 1);
+          this.renderPendingSubtasks();
+        });
+        this.dom.subtasksPreview.appendChild(li);
+      });
+    }
+
+    handleSaveTask() {
+      const id = this.dom.editTaskId.value;
+      const title = this.dom.taskTitleInput.value.trim();
+      const description = this.dom.taskDescInput.value.trim();
+      const category = this.dom.taskCategorySelect.value;
+      const priority = this.dom.taskPrioritySelect.value;
+
+      const h = parseInt(this.dom.taskEstHours?.value, 10) || 0;
+      const m = parseInt(this.dom.taskEstMinutes?.value, 10) || 0;
+      const s = parseInt(this.dom.taskEstSeconds?.value, 10) || 0;
+      const totalSec = Math.max(60, (h * 3600) + (m * 60) + s);
+      const estimatedMinutes = Math.max(1, Math.round(totalSec / 60));
+
+      const link = this.dom.taskLinkInput?.value.trim() || null;
+      const location = this.dom.taskLocationInput?.value.trim() || null;
+      const attachments = this.pendingAttachments || [];
+
+      if (!title) {
+        this.showToast('Please enter a task title to proceed', 'warning');
+        this.dom.taskTitleInput.focus();
+        return;
+      }
+
+      let deadline = new Date(this.dom.taskDeadlineInput.value).getTime();
+      if (isNaN(deadline)) {
+        // Fallback to 24 hours in the future
+        deadline = this.store.getEffectiveTime() + 24 * 3600 * 1000;
+      }
+
+      if (id) {
+        const task = this.store.tasks.find(t => t.id === id);
+        if (task) {
+          task.title = title;
+          task.description = description;
+          task.category = category;
+          task.priority = priority;
+          task.deadline = deadline;
+          task.estimatedDurationSec = totalSec;
+          task.estimatedMinutes = estimatedMinutes;
+          task.link = link;
+          task.location = location;
+          task.attachments = attachments;
+          task.subtasks = this.pendingSubtasks;
+        }
+      } else {
+        const newTask = {
+          id: `task-${Date.now()}`,
+          title,
+          description,
+          category,
+          priority,
+          createdAt: this.store.getEffectiveTime(),
+          deadline,
+          estimatedDurationSec: totalSec,
+          estimatedMinutes,
+          link,
+          location,
+          attachments,
+          completed: false,
+          subtasks: this.pendingSubtasks
+        };
+        this.store.tasks.unshift(newTask);
+      }
+
+      this.sound.playChime();
+      this.store.saveTasks();
+      this.showToast(id ? 'Task protocol updated' : 'New task protocol recorded', 'check_circle');
+      this.closeTaskModal();
+      this.render();
+      if (document.body.classList.contains('zen-mode-active')) {
+        this.renderZenSpotlight();
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Media Previews, Drag & Drop Files & Map Helpers
+    // ------------------------------------------------------------------------
+    buildYouTubeEmbedHTML(ytId, title = 'Focus Companion Video') {
+      const watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+      const safeTitle = this.escapeHTML(title || 'YouTube Companion Video');
+      return `
+        <div class="yt-video-embed-wrap">
+          <div class="yt-embed-header-bar">
+            <span class="yt-embed-badge">
+              <span class="material-symbols-rounded">smart_display</span>
+              <span>YouTube Companion</span>
+            </span>
+            <a href="${watchUrl}" target="_blank" rel="noopener noreferrer" class="yt-embed-ext-btn" title="Open directly in YouTube">
+              <span>Open on YouTube</span>
+              <span class="material-symbols-rounded">open_in_new</span>
+            </a>
+          </div>
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/${ytId}?rel=0&modestbranding=1&enablejsapi=1"
+            title="${safeTitle}"
+            class="yt-embed-iframe"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+            loading="lazy"
+          ></iframe>
+          <div class="yt-embed-fallback-hint">
+            <span>Video playback restricted or author disabled embeds?</span>
+            <a href="${watchUrl}" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
+          </div>
+        </div>
+      `;
+    }
+
+    extractYouTubeId(url) {
+      if (!url || typeof url !== 'string') return null;
+      const match = url.match(/(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/|live\/))([\w-]{11})/i);
+      return match ? match[1] : null;
+    }
+
+    getDomain(url) {
+      try {
+        const u = new URL(url);
+        return u.hostname.replace(/^www\./, '');
+      } catch (e) {
+        return url;
+      }
+    }
+
+    getFileIcon(type) {
+      if (!type) return 'insert_drive_file';
+      if (type.startsWith('image/')) return 'image';
+      if (type.includes('pdf')) return 'picture_as_pdf';
+      if (type.includes('word') || type.includes('doc')) return 'article';
+      if (type.includes('zip') || type.includes('compressed')) return 'folder_zip';
+      if (type.includes('text') || type.includes('json') || type.includes('javascript') || type.includes('python')) return 'code';
+      return 'attach_file';
+    }
+
+    formatFileSize(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    updateInlineLinkPreview() {
+      const url = this.dom.taskLinkInput?.value.trim();
+      if (!url) {
+        this.dom.taskLinkPreviewBox.innerHTML = '';
+        this.dom.taskLinkPreviewBox.classList.add('hidden');
+        return;
+      }
+
+      const ytId = this.extractYouTubeId(url);
+      if (ytId) {
+        this.dom.taskLinkPreviewBox.innerHTML = this.buildYouTubeEmbedHTML(ytId, 'Link Preview Video');
+        this.dom.taskLinkPreviewBox.classList.remove('hidden');
+      } else {
+        this.dom.taskLinkPreviewBox.innerHTML = `
+          <div class="osm-map-bar">
+            <span class="material-symbols-rounded">link</span>
+            <span class="osm-location-text">${this.escapeHTML(url)}</span>
+            <a href="${url}" target="_blank" rel="noopener" class="osm-ext-link">
+              Open Link <span class="material-symbols-rounded">open_in_new</span>
+            </a>
+          </div>
+        `;
+        this.dom.taskLinkPreviewBox.classList.remove('hidden');
+      }
+    }
+
+    updateInlineMapPreview() {
+      const loc = this.dom.taskLocationInput?.value.trim();
+      if (!loc) {
+        this.dom.taskMapPreviewBox.innerHTML = '';
+        this.dom.taskMapPreviewBox.classList.add('hidden');
+        return;
+      }
+
+      this.dom.taskMapPreviewBox.innerHTML = `
+        <div class="osm-map-embed-wrap">
+          <iframe width="100%" height="180" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(loc)}&t=&z=14&ie=UTF8&iwloc=&output=embed" class="osm-map-iframe" loading="lazy"></iframe>
+          <div class="osm-map-bar">
+            <span class="material-symbols-rounded">pin_drop</span>
+            <span class="osm-location-text">${this.escapeHTML(loc)}</span>
+            <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(loc)}" target="_blank" rel="noopener" class="osm-ext-link">
+              OpenStreetMap <span class="material-symbols-rounded">open_in_new</span>
+            </a>
+          </div>
+        </div>
+      `;
+      this.dom.taskMapPreviewBox.classList.remove('hidden');
+    }
+
+    initFileDropzone() {
+      const dz = this.dom.taskDropzone;
+      const fileInput = this.dom.taskFileInput;
+      const browseBtn = this.dom.browseFilesBtn;
+      if (!dz || !fileInput) return;
+
+      browseBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fileInput.click();
+      });
+
+      dz.addEventListener('click', () => {
+        fileInput.click();
+      });
+
+      ['dragenter', 'dragover'].forEach(name => {
+        dz.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dz.classList.add('drag-active');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(name => {
+        dz.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dz.classList.remove('drag-active');
+        });
+      });
+
+      dz.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files) {
+          this.handleFilesSelected(e.dataTransfer.files);
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files) {
+          this.handleFilesSelected(e.target.files);
+        }
+      });
+    }
+
+    handleFilesSelected(files) {
+      Array.from(files).forEach(file => {
+        const id = 'att_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+        const isImage = file.type.startsWith('image/');
+        const sizeFormatted = this.formatFileSize(file.size);
+
+        if (file.size > 2 * 1024 * 1024) {
+          this.showToast(`File "${file.name}" is over 2MB. Metadata attached.`, 'warning');
+          this.pendingAttachments.push({
+            id,
+            name: file.name,
+            size: sizeFormatted,
+            type: file.type,
+            dataUrl: null
+          });
+          this.renderPendingAttachments();
+          return;
+        }
+
+        if (isImage) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            this.pendingAttachments.push({
+              id,
+              name: file.name,
+              size: sizeFormatted,
+              type: file.type,
+              dataUrl: e.target.result
+            });
+            this.renderPendingAttachments();
+          };
+          reader.readAsDataURL(file);
+        } else {
+          this.pendingAttachments.push({
+            id,
+            name: file.name,
+            size: sizeFormatted,
+            type: file.type,
+            dataUrl: null
+          });
+          this.renderPendingAttachments();
+        }
+      });
+      this.sound.playClick();
+    }
+
+    renderPendingAttachments() {
+      if (!this.dom.taskAttachmentsPreview) return;
+      this.dom.taskAttachmentsPreview.innerHTML = '';
+      this.pendingAttachments.forEach((att, idx) => {
+        const li = document.createElement('li');
+        li.className = 'attachment-chip';
+        li.innerHTML = `
+          ${att.dataUrl && att.type.startsWith('image/') ? `
+            <img src="${att.dataUrl}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
+          ` : `
+            <span class="material-symbols-rounded" style="font-size:16px;">${this.getFileIcon(att.type)}</span>
+          `}
+          <span class="attachment-name">${this.escapeHTML(att.name)}</span>
+          <span class="attachment-size">${att.size}</span>
+          <button type="button" class="attachment-remove-btn" title="Remove attachment" data-att-idx="${idx}">
+            <span class="material-symbols-rounded" style="font-size:14px;">close</span>
+          </button>
+        `;
+        li.querySelector('button').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.pendingAttachments.splice(idx, 1);
+          this.renderPendingAttachments();
+        });
+        this.dom.taskAttachmentsPreview.appendChild(li);
+      });
+    }
+
+    attachFilesToTask(task, files) {
+      if (!task.attachments) task.attachments = [];
+      Array.from(files).forEach(file => {
+        const id = 'att_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+        const isImage = file.type.startsWith('image/');
+        const sizeFormatted = this.formatFileSize(file.size);
+
+        if (isImage && file.size <= 2 * 1024 * 1024) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            task.attachments.push({
+              id,
+              name: file.name,
+              size: sizeFormatted,
+              type: file.type,
+              dataUrl: e.target.result
+            });
+            this.store.saveTasks();
+            this.render();
+          };
+          reader.readAsDataURL(file);
+        } else {
+          task.attachments.push({
+            id,
+            name: file.name,
+            size: sizeFormatted,
+            type: file.type,
+            dataUrl: null
+          });
+          this.store.saveTasks();
+          this.render();
+        }
+      });
+      this.sound.playClick();
+      this.showToast(`Attached ${files.length} file(s) to "${task.title}"`, 'attach_file');
+    }
+
+    // ------------------------------------------------------------------------
+    // 11. Continuous 60fps Butter Smooth Animation Loop
+    // ------------------------------------------------------------------------
+    startContinuousRenderLoop() {
+      let lastSecondCheck = 0;
+
+      const loop = (currentTime) => {
+        // 1. Tick the Pomodoro Chrono Clock
+        this.chronoClock.tick(currentTime);
+
+        // 2. Update task countdown pills once every 1000ms
+        if (currentTime - lastSecondCheck > 1000) {
+          document.querySelectorAll('[data-timer-id]').forEach(el => {
+            const id = el.getAttribute('data-timer-id');
+            const task = this.store.tasks.find(t => t.id === id);
+            if (task && !task.completed) {
+              const decay = this.getDecay(task);
+              const span = el.querySelector('span:last-child');
+              if (span) span.textContent = this.formatTime(decay.remainingMs);
+            }
+          });
+          lastSecondCheck = currentTime;
+        }
+
+        requestAnimationFrame(loop);
+      };
+
+      requestAnimationFrame(loop);
+    }
+
+    escapeHTML(str) {
+      if (!str) return '';
+      return str.replace(/[&<>'"]/g, t => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+      }[t] || t));
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    window.frostApp = new FrostApp();
+  });
+})();

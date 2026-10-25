@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dodado - A Elegant, simple task tracker + podomodo</title>
+  <meta name="description" content="Dodado &bull; A Elegant, simple task tracker + podomodo. Engineered with Material You design, Eisenhower matrix, Swiss precision chronometer suite, and true OLED pitch black mode.">
+  
+  <!-- Material Symbols & Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Ambient Dynamic Tonal Glow -->
+  <div class="m3-ambient-glow" aria-hidden="true"></div>
+
+  <!-- ================================================================= -->
+  <!-- SERENE HUMAN LOADER (Slow Breathing Motion • Fast Elegant Entry)  -->
+  <!-- ================================================================= -->
+  <div id="m3-expressive-loader" class="m3-expressive-loader" aria-live="polite" aria-label="Loading workspace">
+    <div class="loader-content-assembly">
+      <!-- Serene Frost Breathing Emblem -->
+      <div class="serene-emblem-wrap">
+        <div class="serene-halo"></div>
+        <div class="serene-glass-badge">
+          <span class="material-symbols-rounded serene-icon">ac_unit</span>
+        </div>
+      </div>
+
+      <div class="loader-typography">
+        <h2 class="loader-title">Dodado</h2>
+        <span class="loader-subtitle">A Elegant, simple task tracker + podomodo</span>
+      </div>
+
+      <!-- Silky Smooth Progress Line -->
+      <div class="serene-progress-line">
+        <div class="serene-progress-fill" id="expressive-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Particle Layer -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="m3-app-shell">
+    
+    <!-- Material 3 Top App Bar -->
+    <header class="m3-top-app-bar">
+      <div class="app-bar-start">
+        <div class="m3-logo-avatar">
+          <span class="material-symbols-rounded">ac_unit</span>
+        </div>
+        <div class="app-bar-titles">
+          <span class="m3-title-headline">Dodado</span>
+          <span class="m3-title-sub">A Elegant, simple task tracker + podomodo</span>
+        </div>
+      </div>
+
+      <!-- Center: View Switcher (M3 Segmented Button) -->
+      <div class="m3-segmented-button-container" role="group" aria-label="View Selection">
+        <button id="view-grid-btn" class="m3-segment-btn active" title="Responsive Grid View">
+          <span class="material-symbols-rounded">grid_view</span>
+          <span>Grid</span>
+        </button>
+        <button id="view-matrix-btn" class="m3-segment-btn" title="4-Box Quadrant Matrix">
+          <span class="material-symbols-rounded">space_dashboard</span>
+          <span>4-Box Matrix</span>
+        </button>
+      </div>
+
+      <!-- Right: Discipline Pill, Clock Toggle & Actions -->
+      <div class="app-bar-end">
+        <div class="m3-discipline-pill" title="Discipline Index based on completion punctuality">
+          <span class="material-symbols-rounded pill-icon">shield</span>
+          <span class="pill-label">Discipline</span>
+          <span class="pill-score" id="discipline-val">94%</span>
+          <div class="pill-track">
+            <div class="pill-fill" id="discipline-bar" style="width: 94%;"></div>
+          </div>
+        </div>
+
+        <button id="toggle-sound-btn" class="m3-icon-button" title="Toggle audio feedback" aria-label="Toggle sound">
+          <span id="sound-on-svg" class="material-symbols-rounded">volume_up</span>
+          <span id="sound-off-svg" class="material-symbols-rounded hidden">volume_off</span>
+        </button>
+
+        <!-- Toggle Zen Focus Mode -->
+        <button id="toggle-zen-btn" class="m3-icon-button" title="Toggle Zen Focus Mode (Press 'Z')" aria-label="Zen Mode">
+          <span class="material-symbols-rounded">filter_center_focus</span>
+        </button>
+
+        <!-- Workspace Customization Suite (Theme, Font, Sound) -->
+        <button id="open-customizer-btn" class="m3-icon-button" title="Workspace Customization Suite (Press 'T')" aria-label="Theme & Customization">
+          <span class="material-symbols-rounded">palette</span>
+        </button>
+
+        <!-- Toggle Clock Sidebar for mobile/narrow view -->
+        <button id="toggle-clock-sidebar-btn" class="m3-icon-button clock-toggle-btn" title="Toggle Pomodoro Clock" aria-label="Toggle Clock">
+          <span class="material-symbols-rounded">schedule</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout: Dual Column Split on Desktop (Workspace + Pomodoro Clock Sidebar) -->
+    <div class="m3-main-layout">
+
+      <!-- LEFT COLUMN: Workspace (Timeline, Toolbar, Grid / 4-Box Matrix) -->
+      <div class="m3-workspace-col">
+
+        <!-- Material You Interactive Timeline Horizon Slider Card -->
+        <section class="m3-surface-card m3-timeline-card">
+          <div class="card-headline-row">
+            <div class="headline-with-icon">
+              <span class="material-symbols-rounded accent-icon">tune</span>
+              <div class="headline-texts">
+                <h3>Urgency Timeline</h3>
+                <span class="headline-caption" id="timeline-status-badge">All Horizons</span>
+              </div>
+            </div>
+
+            <!-- Time Acceleration Scrubber -->
+            <div class="m3-decay-scrubber-pill" title="Fast-forward time to inspect procedural decay">
+              <span class="material-symbols-rounded">hourglass_top</span>
+              <span class="scrubber-caption">Simulate Decay:</span>
+              <input type="range" id="time-warp-slider" min="0" max="72" value="0" step="6" aria-label="Decay Simulation Offset">
+              <span class="scrubber-tag" id="warp-label">Now</span>
+            </div>
+          </div>
+
+          <!-- Range Slider -->
+          <div class="m3-slider-assembly">
+            <div class="m3-slider-track-wrap">
+              <input type="range" id="horizon-slider" class="m3-range-input" min="0" max="4" value="0" step="1" aria-label="Select timeline window">
+            </div>
+            
+            <!-- Milestone Filter Chips -->
+            <div class="m3-milestone-chips">
+              <button class="m3-chip active" data-step="0">
+                <span class="material-symbols-rounded chip-icon">all_inclusive</span>
+                <span>All Tasks</span>
+                <span class="chip-badge" id="badge-step-0">0</span>
+              </button>
+
+              <button class="m3-chip chip-error" data-step="1">
+                <span class="material-symbols-rounded chip-icon">warning</span>
+                <span>Overdue</span>
+                <span class="chip-badge" id="badge-step-1">0</span>
+              </button>
+
+              <button class="m3-chip chip-warning" data-step="2">
+                <span class="material-symbols-rounded chip-icon">timer</span>
+                <span>&lt; 6 Hours</span>
+                <span class="chip-badge" id="badge-step-2">0</span>
+              </button>
+
+              <button class="m3-chip chip-primary" data-step="3">
+                <span class="material-symbols-rounded chip-icon">today</span>
+                <span>&lt; 24 Hours</span>
+                <span class="chip-badge" id="badge-step-3">0</span>
+              </button>
+
+              <button class="m3-chip chip-tertiary" data-step="4">
+                <span class="material-symbols-rounded chip-icon">event_upcoming</span>
+                <span>&gt; 72 Hours</span>
+                <span class="chip-badge" id="badge-step-4">0</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Material You Search Bar & Filter Strip -->
+        <section class="m3-toolbar-row">
+          <!-- M3 Search Field -->
+          <div class="m3-search-bar">
+            <span class="material-symbols-rounded search-leading-icon">search</span>
+            <input type="text" id="search-input" placeholder="Search tasks, deliverables, tags..." autocomplete="off">
+            <button id="clear-search-btn" class="m3-icon-button-sm hidden" aria-label="Clear search">
+              <span class="material-symbols-rounded">close</span>
+            </button>
+          </div>
+
+          <!-- M3 Filter Chips Group -->
+          <div class="m3-status-filter-group" role="tablist">
+            <button class="m3-filter-chip active" data-filter="all" role="tab">All</button>
+            <button class="m3-filter-chip" data-filter="active" role="tab">In Progress</button>
+            <button class="m3-filter-chip chip-decay" data-filter="urgent" role="tab">
+              <span class="chip-status-dot"></span> Decaying
+            </button>
+            <button class="m3-filter-chip" data-filter="completed" role="tab">Completed</button>
+            
+            <!-- Clear Completed Tasks Button -->
+            <button id="clear-completed-btn" class="m3-clear-completed-btn hidden" title="Permanently delete all completed tasks">
+              <span class="material-symbols-rounded">delete_sweep</span>
+              <span>Clear Completed (<span id="clear-completed-count">0</span>)</span>
+            </button>
+          </div>
+
+          <!-- Dropdown Selectors -->
+          <div class="m3-selectors-group">
+            <div class="m3-select-wrapper">
+              <select id="category-filter" class="m3-native-select" aria-label="Filter by category">
+                <option value="all">All Categories</option>
+                <option value="academic">Academic</option>
+                <option value="engineering">Engineering</option>
+                <option value="work">Work</option>
+                <option value="personal">Personal</option>
+              </select>
+            </div>
+
+            <div class="m3-select-wrapper">
+              <select id="sort-select" class="m3-native-select" aria-label="Sort order">
+                <option value="urgency">Sort: Urgency</option>
+                <option value="deadline">Sort: Deadline</option>
+                <option value="priority">Sort: Priority</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dynamic Workspace Views -->
+        <main class="m3-workspace-container">
+          
+          <!-- VIEW 1: Material You Responsive Grid View -->
+          <div id="tasks-grid" class="m3-tasks-grid">
+            <!-- Injected dynamically via app.js -->
+          </div>
+
+          <!-- VIEW 2: Material You 4-Box Quadrant Matrix View -->
+          <div id="tasks-matrix" class="m3-matrix-grid hidden">
+            
+            <!-- Box 1: Overdue -->
+            <div class="m3-matrix-quadrant quadrant-overdue">
+              <div class="quadrant-header">
+                <div class="quadrant-title-group">
+                  <span class="material-symbols-rounded quad-icon">dangerous</span>
+                  <h4>Overdue</h4>
+                </div>
+                <span class="quadrant-count-badge" id="count-box-overdue">0</span>
+              </div>
+              <div class="quadrant-body" id="box-tasks-overdue"></div>
+            </div>
+
+            <!-- Box 2: Urgent (< 6h) -->
+            <div class="m3-matrix-quadrant quadrant-cracking">
+              <div class="quadrant-header">
+                <div class="quadrant-title-group">
+                  <span class="material-symbols-rounded quad-icon">warning</span>
+                  <h4>Urgent (&lt; 6h)</h4>
+                </div>
+                <span class="quadrant-count-badge" id="count-box-cracking">0</span>
+              </div>
+              <div class="quadrant-body" id="box-tasks-cracking"></div>
+            </div>
+
+            <!-- Box 3: Active & On Track -->
+            <div class="m3-matrix-quadrant quadrant-pristine">
+              <div class="quadrant-header">
+                <div class="quadrant-title-group">
+                  <span class="material-symbols-rounded quad-icon">verified</span>
+                  <h4>Active &amp; On Track</h4>
+                </div>
+                <span class="quadrant-count-badge" id="count-box-pristine">0</span>
+              </div>
+              <div class="quadrant-body" id="box-tasks-pristine"></div>
+            </div>
+
+            <!-- Box 4: Completed -->
+            <div class="m3-matrix-quadrant quadrant-completed">
+              <div class="quadrant-header">
+                <div class="quadrant-title-group">
+                  <span class="material-symbols-rounded quad-icon">task_alt</span>
+                  <h4>Completed</h4>
+                </div>
+                <div class="quadrant-header-actions">
+                  <button id="quadrant-clear-completed-btn" class="quadrant-clear-btn hidden" title="Clear all completed tasks">
+                    <span class="material-symbols-rounded">delete_sweep</span>
+                    <span>Clear All</span>
+                  </button>
+                  <span class="quadrant-count-badge" id="count-box-completed">0</span>
+                </div>
+              </div>
+              <div class="quadrant-body" id="box-tasks-completed"></div>
+            </div>
+
+          </div>
+
+          <!-- Material You Empty State -->
+          <div id="empty-state" class="m3-empty-state hidden">
+            <div class="empty-icon-wrap">
+              <span class="material-symbols-rounded">done_all</span>
+            </div>
+            <h4>All Clear</h4>
+            <p>No tasks matching this timeline horizon or filter. You are completely caught up.</p>
+          </div>
+        </main>
+
+      </div>
+
+      <!-- RIGHT COLUMN: BUILT-IN PRECISION CHRONO SUITE -->
+      <aside class="m3-clock-sidebar" id="clock-sidebar" aria-label="Built-in Chrono Suite">
+        <div class="clock-sidebar-card">
+          
+          <!-- Mode Switcher Tabs (3 Modes: Focus, Stopwatch, Ambient Clock) -->
+          <div class="clock-mode-tabs" role="tablist" aria-label="Chrono Modes">
+            <button class="chrono-tab-btn active" id="tab-mode-pomodoro" role="tab" aria-selected="true" data-mode="pomodoro">
+              <span class="material-symbols-rounded">timer</span>
+              <span>Focus</span>
+            </button>
+            <button class="chrono-tab-btn" id="tab-mode-stopwatch" role="tab" aria-selected="false" data-mode="stopwatch">
+              <span class="material-symbols-rounded">pace</span>
+              <span>Stopwatch</span>
+            </button>
+            <button class="chrono-tab-btn" id="tab-mode-ambient" role="tab" aria-selected="false" data-mode="ambient">
+              <span class="material-symbols-rounded">schedule</span>
+              <span>Clock</span>
+            </button>
+          </div>
+
+          <!-- Active Bound Task Selector (Directly Choose Task for Pomodoro) -->
+          <div class="clock-task-binding" id="clock-task-binding">
+            <div class="binding-left">
+              <div class="binding-header-row">
+                <span class="binding-label">Active Focus Target</span>
+              </div>
+              <div class="binding-select-wrapper">
+                <span class="material-symbols-rounded binding-icon">target</span>
+                <select id="clock-task-select" class="clock-task-dropdown" aria-label="Select task to focus on">
+                  <option value="">General Deep Focus</option>
+                  <!-- Dynamically populated with active tasks -->
+                </select>
+              </div>
+            </div>
+            <button id="clear-bound-task-btn" class="m3-icon-button-sm clear-binding-btn hidden" title="Clear linked task">
+              <span class="material-symbols-rounded">close</span>
+            </button>
+          </div>
+
+          <!-- INTERACTIVE ANALOG CLOCK DIAL -->
+          <div class="clock-dial-container">
+            <div class="dial-interaction-wrapper" id="dial-interactive-zone" title="Drag the needle or dial to adjust time">
+              <svg class="analog-clock-svg" id="analog-clock-svg" viewBox="0 0 240 240">
+                <defs>
+                  <!-- Dial Face Gradient -->
+                  <radialGradient id="dialGrad" cx="50%" cy="40%" r="65%">
+                    <stop offset="0%" stop-color="#23262d" stop-opacity="0.95" />
+                    <stop offset="70%" stop-color="#16181e" stop-opacity="0.98" />
+                    <stop offset="100%" stop-color="#0f1115" stop-opacity="1" />
+                  </radialGradient>
+                  
+                  <!-- Arc Active Time Sector Gradient -->
+                  <linearGradient id="arcGradFocus" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#a8c7fa" stop-opacity="0.9" />
+                    <stop offset="100%" stop-color="#6366f1" stop-opacity="0.95" />
+                  </linearGradient>
+
+                  <!-- Arc Break Time Sector Gradient -->
+                  <linearGradient id="arcGradBreak" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#a6f0ba" stop-opacity="0.9" />
+                    <stop offset="100%" stop-color="#005327" stop-opacity="0.95" />
+                  </linearGradient>
+
+                  <!-- Arc Extended Flow Sector Gradient (>60m deep midnight overtime hue) -->
+                  <linearGradient id="arcGradExtended" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#3730a3" stop-opacity="0.95" />
+                    <stop offset="50%" stop-color="#1e1b4b" stop-opacity="0.98" />
+                    <stop offset="100%" stop-color="#090a14" stop-opacity="1" />
+                  </linearGradient>
+
+                  <!-- Needle Gradient -->
+                  <linearGradient id="needleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="30%" stop-color="#a8c7fa" />
+                    <stop offset="100%" stop-color="#3b82f6" />
+                  </linearGradient>
+
+                  <!-- Extended Flow Needle Gradient (>60m deep indigo/sapphire hue) -->
+                  <linearGradient id="needleGradExtended" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#c7d2fe" />
+                    <stop offset="35%" stop-color="#6366f1" />
+                    <stop offset="100%" stop-color="#1e1b4b" />
+                  </linearGradient>
+
+                  <!-- Stopwatch Needle Gradient -->
+                  <linearGradient id="stopwatchNeedleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="30%" stop-color="#ffb77c" />
+                    <stop offset="100%" stop-color="#f97316" />
+                  </linearGradient>
+
+                  <filter id="needleGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#a8c7fa" flood-opacity="0.45"/>
+                  </filter>
+                </defs>
+
+                <!-- Bezel & Background Dial Disc -->
+                <circle class="dial-bezel-outer" cx="120" cy="120" r="114" />
+                <circle class="dial-bezel" cx="120" cy="120" r="109" />
+                <circle class="dial-face" cx="120" cy="120" r="105" fill="url(#dialGrad)" />
+
+                <!-- Sweeping Time Wedge Sector / Progress Arc -->
+                <path id="dial-time-arc" class="dial-time-arc" fill="url(#arcGradFocus)" d="" />
+
+                <!-- Inner chapter ring and Golden Ratio harmonic track (r=65 based on 105 * 0.618) -->
+                <circle class="dial-inner-track" cx="120" cy="120" r="74" />
+                <circle class="dial-golden-ring" cx="120" cy="120" r="65" />
+
+                <!-- Dial Ticks (60 ticks, 12 major) -->
+                <g class="dial-ticks" id="dial-ticks-group"></g>
+
+                <!-- Dial Hour / Minute Numbers -->
+                <g class="dial-numbers" id="dial-numbers-group">
+                  <text x="120" y="38" class="dial-num dial-num-12" id="dial-top-label">60</text>
+                  <text x="202" y="124" class="dial-num" id="dial-right-label">15</text>
+                  <text x="120" y="210" class="dial-num" id="dial-bottom-label">30</text>
+                  <text x="38" y="124" class="dial-num" id="dial-left-label">45</text>
+                </g>
+
+                <!-- Date Aperture Window (Shown in Ambient Clock Mode at 3 o'clock) -->
+                <g id="live-clock-date" class="live-clock-date hidden" role="img" aria-label="Current Day of Month">
+                  <rect x="170" y="111" width="30" height="18" rx="3.5" class="date-window" />
+                  <text x="185" y="120" class="date-text" id="live-clock-date-text">25</text>
+                </g>
+
+                <!-- LIVE CLOCK HANDS (Used in Ambient Clock Mode) -->
+                <g id="live-clock-hands" class="live-clock-hands hidden">
+                  <line id="live-hour-hand" class="live-hand hour-hand" x1="120" y1="120" x2="120" y2="65" />
+                  <line id="live-minute-hand" class="live-hand minute-hand" x1="120" y1="120" x2="120" y2="40" />
+                  <line id="live-second-hand" class="live-hand second-hand" x1="120" y1="135" x2="120" y2="28" />
+                </g>
+
+                <!-- POMODORO & STOPWATCH NEEDLE (Continuous Smooth Rotation) -->
+                <g id="pomodoro-needle-group" class="pomodoro-needle-group" transform="rotate(150, 120, 120)">
+                  <circle cx="120" cy="138" r="6.5" class="needle-counterweight" />
+                  <line x1="120" y1="138" x2="120" y2="120" class="needle-tail-line" />
+                  <polygon points="118,120 120,24 122,120" class="needle-blade" id="needle-blade" fill="url(#needleGrad)" filter="url(#needleGlow)" />
+                  <circle cx="120" cy="23" r="3" class="needle-tip-dot" id="needle-tip-dot" />
+                </g>
+
+                <!-- Center Pivot Jewel & Cap -->
+                <circle class="dial-center-shadow" cx="120" cy="120" r="10" />
+                <circle class="dial-center-cap" cx="120" cy="120" r="6.5" />
+                <circle class="dial-center-dot" cx="120" cy="120" r="2" />
+              </svg>
+
+              <!-- Drag Guidance Overlay Indicator -->
+              <div class="dial-drag-tooltip" id="dial-drag-tooltip">Drag needle to adjust</div>
+            </div>
+          </div>
+
+          <!-- Digital Readout & Session Mode -->
+          <div class="clock-digital-section" id="clock-digital-section">
+            <div class="digital-time-display-wrap" id="digital-time-display-wrap" title="Tap to type custom time (1-120 mins)">
+              <div class="digital-time-digits" id="clock-digital-display" tabindex="0" role="button" aria-label="Tap to edit focus time">25:00</div>
+              <span class="material-symbols-rounded edit-time-badge" title="Tap to type time">edit</span>
+            </div>
+
+            <!-- Inline Custom Time Type Input (Hidden until tapped) -->
+            <div class="time-type-input-wrap hidden" id="time-type-input-wrap">
+              <div class="m3-time-input-field">
+                <input type="number" id="time-type-input" class="m3-time-input" min="1" max="120" step="1" placeholder="25" aria-label="Type duration in minutes (1-120)">
+                <span class="time-unit-label">min</span>
+              </div>
+              <div class="time-type-actions">
+                <button type="button" id="time-type-submit-btn" class="time-type-btn confirm-btn" title="Apply Duration (Enter)">
+                  <span class="material-symbols-rounded">check</span>
+                </button>
+                <button type="button" id="time-type-cancel-btn" class="time-type-btn cancel-btn" title="Cancel (Esc)">
+                  <span class="material-symbols-rounded">close</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="session-label-row">
+              <div class="digital-sub-label" id="clock-session-label">Deep Focus Sprint</div>
+              
+              <!-- 12H / 24H Ambient Time Format Segmented Toggle -->
+              <div class="time-format-toggle-wrap hidden" id="clock-time-format-wrap" role="group" aria-label="Time format selector">
+                <button type="button" class="time-format-chip active" id="time-format-12h" data-format="12h" title="Switch to 12-hour format with AM/PM">12H</button>
+                <button type="button" class="time-format-chip" id="time-format-24h" data-format="24h" title="Switch to 24-hour military/international format">24H</button>
+              </div>
+
+              <button type="button" id="clock-skip-break-btn" class="m3-skip-break-pill hidden" title="Skip Break &amp; Return to Focus (Press 'S')">
+                <span class="material-symbols-rounded">skip_next</span>
+                <span>Skip Break</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Daily Focus Goal Tracker & Session Dots (Pomodoro Mode) -->
+          <div class="clock-focus-metrics-wrap" id="clock-focus-metrics">
+            <div class="session-progress-row">
+              <span class="focus-stat-caption">Today's Focus</span>
+              <span class="focus-stat-count" id="daily-focus-stat">0 / 120m</span>
+            </div>
+            <div class="focus-progress-track">
+              <div class="focus-progress-bar" id="daily-focus-bar" style="width: 0%;"></div>
+            </div>
+            
+            <div class="session-dots-row" title="Focus cycles completed today">
+              <span class="cycle-dot active" data-index="0"></span>
+              <span class="cycle-dot" data-index="1"></span>
+              <span class="cycle-dot" data-index="2"></span>
+              <span class="cycle-dot" data-index="3"></span>
+              <span class="cycle-count-caption" id="cycle-count-text">Cycle 1/4</span>
+            </div>
+          </div>
+
+          <!-- Focus Soundscapes Selector Bar -->
+          <div class="soundscape-selector-container">
+            <span class="soundscape-title">Soundscape</span>
+            <div class="soundscape-chips-row" role="group" aria-label="Ambient Soundscapes">
+              <button class="soundscape-chip active" data-soundscape="none" title="Mute Ambient Sound">
+                <span class="material-symbols-rounded">volume_off</span>
+                <span>Off</span>
+              </button>
+              <button class="soundscape-chip" data-soundscape="rain" title="Procedural Soft Rainfall / Brown Noise">
+                <span class="material-symbols-rounded">water_drop</span>
+                <span>Rain</span>
+              </button>
+              <button class="soundscape-chip" data-soundscape="gamma" title="40Hz Gamma Isochronic Focus Waves">
+                <span class="material-symbols-rounded">graphic_eq</span>
+                <span>40Hz</span>
+              </button>
+              <button class="soundscape-chip" data-soundscape="tick" title="Precision Mechanical Pocket Watch Tick">
+                <span class="material-symbols-rounded">schedule</span>
+                <span>Tick</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Focus Duration Presets (Focus Mode Only) -->
+          <div class="clock-preset-chips" id="clock-presets-group">
+            <button class="m3-chip preset-chip active" data-mins="25">
+              <span>25m Focus</span>
+            </button>
+            <button class="m3-chip preset-chip" data-mins="50">
+              <span>50m Flow</span>
+            </button>
+            <button class="m3-chip preset-chip" data-mins="5">
+              <span>5m Break</span>
+            </button>
+            <button class="m3-chip preset-chip" data-mins="15">
+              <span>15m Rest</span>
+            </button>
+          </div>
+
+          <!-- Main Controls Bar -->
+          <div class="clock-controls-bar">
+            <!-- Reset Button -->
+            <button id="clock-reset-btn" class="m3-icon-button" title="Reset Session" aria-label="Reset">
+              <span class="material-symbols-rounded">restart_alt</span>
+            </button>
+
+            <!-- Minus Stepper Button -->
+            <button id="clock-minus-btn" class="m3-icon-button clock-stepper-btn" title="Subtract 5 Minutes (-5m)" aria-label="Subtract Minutes">
+              <span class="stepper-badge-minus" id="clock-minus-label">-5m</span>
+            </button>
+
+            <!-- Primary Action Button -->
+            <button id="clock-play-btn" class="clock-play-primary-btn" title="Start/Pause">
+              <span class="material-symbols-rounded" id="clock-play-icon">play_arrow</span>
+              <span id="clock-play-text">Start Focus</span>
+            </button>
+
+            <!-- Plus Stepper Button -->
+            <button id="clock-plus-btn" class="m3-icon-button clock-stepper-btn" title="Add 5 Minutes (+5m)" aria-label="Add Minutes">
+              <span class="stepper-badge-plus" id="clock-plus-label">+5m</span>
+            </button>
+
+            <!-- Stopwatch Lap Split Button (Shown in Stopwatch Mode) -->
+            <button id="clock-lap-btn" class="m3-icon-button hidden" title="Record Lap Split" aria-label="Record Lap">
+              <span class="material-symbols-rounded">flag</span>
+            </button>
+          </div>
+
+          <!-- Stopwatch Laps Splits Container (Stopwatch Mode Only) -->
+          <div class="clock-laps-section hidden" id="clock-laps-section">
+            <div class="laps-header">
+              <span>Recorded Laps</span>
+              <button id="clear-laps-btn" class="m3-text-button-mini">Clear</button>
+            </div>
+            <div class="laps-list" id="clock-laps-list">
+              <div class="laps-empty">No laps recorded yet. Press the flag icon while running.</div>
+            </div>
+          </div>
+
+        </div>
+      </aside>
+
+      <!-- ZEN FOCUS MODE TASK SPOTLIGHT (Active Companion Card) -->
+      <section class="zen-task-spotlight hidden" id="zen-task-spotlight" aria-label="Active Zen Focus Spotlight">
+        <div class="zen-spotlight-card">
+          <div class="zen-spotlight-header">
+            <div class="zen-badge-pill">
+              <span class="material-symbols-rounded">filter_center_focus</span>
+              <span id="zen-badge-label">Zen Focus Target</span>
+            </div>
+            <button id="zen-spotlight-exit-btn" class="m3-icon-button-sm" title="Exit Zen Mode (Esc or Z)">
+              <span class="material-symbols-rounded">fullscreen_exit</span>
+            </button>
+          </div>
+          
+          <div class="zen-spotlight-body">
+            <h3 class="zen-task-title" id="zen-spotlight-title">General Deep Focus</h3>
+            <p class="zen-task-desc" id="zen-spotlight-desc">Select or bind a task to display its milestones, companion media, location map, and attachments in this cockpit.</p>
+            
+            <div class="zen-meta-tags" id="zen-spotlight-meta"></div>
+
+            <!-- Micro-Milestones Checklist in Zen Mode -->
+            <div class="zen-milestones-container hidden" id="zen-milestones-wrap">
+              <span class="zen-subhead-title">Milestones Checklist</span>
+              <ul class="zen-milestones-list" id="zen-milestones-list"></ul>
+            </div>
+
+            <!-- YouTube Video Embed in Zen Mode -->
+            <div class="zen-media-container hidden" id="zen-media-wrap">
+              <span class="zen-subhead-title">Focus Companion Video</span>
+              <div class="zen-video-frame" id="zen-video-frame"></div>
+            </div>
+
+            <!-- OpenStreetMap Location in Zen Mode -->
+            <div class="zen-map-container hidden" id="zen-map-wrap">
+              <span class="zen-subhead-title">Location Reference</span>
+              <div class="zen-map-frame" id="zen-map-frame"></div>
+            </div>
+
+            <!-- Attached Deliverables in Zen Mode -->
+            <div class="zen-attachments-container hidden" id="zen-attachments-wrap">
+              <span class="zen-subhead-title">Attached Deliverables</span>
+              <div class="zen-attachments-list" id="zen-attachments-list"></div>
+            </div>
+          </div>
+
+          <div class="zen-spotlight-footer hidden" id="zen-spotlight-footer">
+            <button id="zen-complete-task-btn" class="m3-filled-button">
+              <span class="material-symbols-rounded">check_circle</span>
+              <span>Verify &amp; Complete Task</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Clean Copyright & Utilities Footer -->
+    <footer class="m3-footer">
+      <div class="footer-details">
+        <span class="footer-copyright">&copy; 2026 Kushal Arvind O. All rights reserved.</span>
+      </div>
+      <div class="footer-actions">
+        <button id="export-data-btn" class="footer-action-btn" title="Download backup of tasks (JSON)">
+          <span class="material-symbols-rounded">download</span>
+          <span>Backup</span>
+        </button>
+        <label for="import-data-file" class="footer-action-btn" title="Restore tasks from JSON file">
+          <span class="material-symbols-rounded">upload</span>
+          <span>Restore</span>
+          <input type="file" id="import-data-file" accept=".json" class="hidden">
+        </label>
+        <button id="footer-customizer-btn" class="footer-action-btn" title="Customize Themes, Fonts &amp; Sound Preferences">
+          <span class="material-symbols-rounded">palette</span>
+          <span>Theme &amp; Customization</span>
+        </button>
+        <button id="shortcuts-help-btn" class="footer-action-btn" title="Keyboard Shortcuts (?)">
+          <span class="material-symbols-rounded">keyboard</span>
+          <span>Shortcuts</span>
+        </button>
+        <span class="footer-sync" id="footer-system-status">Storage Synced</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Floating Zen Mode Exit Pill -->
+  <button id="zen-exit-pill" class="zen-exit-pill" title="Exit Zen Mode (Esc or Z)">
+    <span class="material-symbols-rounded">filter_center_focus</span>
+    <span>Exit Zen Mode</span>
+    <span class="zen-kbd">Z</span>
+  </button>
+
+  <!-- Floating Bottom New Task Action Button (Matches Dark Glass UI) -->
+  <button id="bottom-new-task-fab" class="m3-bottom-action-fab" title="Create New Task (Press 'N')">
+    <span class="material-symbols-rounded fab-icon">add</span>
+    <span class="fab-text">New Task</span>
+    <span class="fab-kbd">N</span>
+  </button>
+
+  <!-- Mobile Floating Chrono Button (Appears on small screens to toggle clock) -->
+  <button id="mobile-clock-fab" class="mobile-chrono-fab" title="Open Pomodoro Clock" aria-label="Open Clock">
+    <span class="material-symbols-rounded">schedule</span>
+    <span class="mobile-fab-time" id="mobile-fab-time">25:00</span>
+  </button>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: TACTILE MATERIAL YOU "SLIDE TO COMPLETE" VERIFICATION -->
+  <!-- ================================================================= -->
+  <div id="verification-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="m3-dialog-card verification-dialog">
+      <div class="dialog-header">
+        <div class="dialog-icon-badge">
+          <span class="material-symbols-rounded">verified_user</span>
+        </div>
+        <div class="dialog-titles">
+          <span class="dialog-overhead">Strict Friction Verification</span>
+          <h3>Verify Genuine Completion</h3>
+        </div>
+        <button id="close-verif-btn" class="m3-icon-button-sm" aria-label="Close dialog">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="dialog-task-summary">
+        <span class="summary-category" id="verif-task-cat">Academic</span>
+        <h4 class="summary-title" id="verif-task-title">Complete Differential Equations Problem Set</h4>
+        <div class="summary-tags">
+          <span class="summary-tag" id="verif-task-meta">Critical Priority &bull; Est. 45m</span>
+        </div>
+      </div>
+
+      <div class="m3-swiper-container">
+        <p class="swiper-prompt">Slide the indicator across to certify real completion:</p>
+        
+        <!-- Tactile Material You Friction Swiper -->
+        <div class="m3-swiper-track" id="slider-track">
+          <div class="m3-swiper-progress" id="slider-fill"></div>
+          <span class="m3-swiper-label" id="slider-track-text">Slide to complete &rarr;</span>
+          <div class="m3-swiper-thumb" id="slider-thumb" tabindex="0" role="slider" aria-label="Slide to confirm task">
+            <span class="material-symbols-rounded">chevron_right</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button id="cancel-verif-action-btn" class="m3-text-button">
+          Cancel (Keep in progress)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: MATERIAL YOU CREATE / EDIT TASK -->
+  <!-- ================================================================= -->
+  <div id="task-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="m3-dialog-card form-dialog">
+      <div class="dialog-header">
+        <h3 id="task-modal-heading" class="dialog-heading">New Task Protocol</h3>
+        <button id="close-task-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <form id="task-form" class="m3-dialog-form">
+        <input type="hidden" id="edit-task-id" value="">
+
+        <div class="m3-input-field">
+          <label for="task-title-input">Task Title</label>
+          <input type="text" id="task-title-input" class="m3-text-input" placeholder="What needs genuine focus?" required autofocus>
+        </div>
+
+        <div class="m3-input-field">
+          <label for="task-desc-input">Deliverable Specs (Optional)</label>
+          <textarea id="task-desc-input" class="m3-text-area" rows="2" placeholder="Define concrete completion criteria..."></textarea>
+        </div>
+
+        <div class="m3-form-row">
+          <div class="m3-input-field flex-1">
+            <div class="field-label-with-action">
+              <label for="task-category-select">Category</label>
+              <button type="button" id="btn-quick-add-category" class="text-action-btn" title="Add custom category">
+                <span class="material-symbols-rounded">add</span>
+                <span>New</span>
+              </button>
+            </div>
+            <select id="task-category-select" class="m3-native-select full-width" title="Scroll with mouse wheel to change category">
+              <option value="academic">Academic / Study</option>
+              <option value="engineering">Engineering / Code</option>
+              <option value="work">Career / Work</option>
+              <option value="personal">Personal Growth</option>
+            </select>
+          </div>
+
+          <div class="m3-input-field flex-1">
+            <label for="task-priority-select">Urgency Priority</label>
+            <select id="task-priority-select" class="m3-native-select full-width" title="Scroll with mouse wheel to change priority">
+              <option value="critical">Critical (P1)</option>
+              <option value="high" selected>High (P2)</option>
+              <option value="medium">Medium (P3)</option>
+              <option value="low">Low (P4)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Quick Add Category Drawer / Inline Pop -->
+        <div id="quick-category-form" class="quick-category-form hidden">
+          <div class="quick-cat-header">
+            <span class="quick-cat-title">Create Custom Category</span>
+            <button type="button" id="close-quick-cat-btn" class="m3-icon-button-small" aria-label="Close">
+              <span class="material-symbols-rounded">close</span>
+            </button>
+          </div>
+          <div class="quick-cat-body">
+            <input type="text" id="new-cat-name-input" class="m3-text-input" placeholder="Category Name (e.g. Design, Research)" maxlength="24">
+            <div class="quick-cat-colors" id="quick-cat-color-picker">
+              <button type="button" class="cat-color-dot active" data-color="#38bdf8" style="background:#38bdf8;" title="Sky Blue"></button>
+              <button type="button" class="cat-color-dot" data-color="#a855f7" style="background:#a855f7;" title="Purple"></button>
+              <button type="button" class="cat-color-dot" data-color="#34d399" style="background:#34d399;" title="Emerald"></button>
+              <button type="button" class="cat-color-dot" data-color="#fbbf24" style="background:#fbbf24;" title="Amber"></button>
+              <button type="button" class="cat-color-dot" data-color="#f87171" style="background:#f87171;" title="Coral"></button>
+              <button type="button" class="cat-color-dot" data-color="#ec4899" style="background:#ec4899;" title="Pink"></button>
+            </div>
+            <button type="button" id="save-new-category-btn" class="m3-btn-tonal-sm">
+              <span class="material-symbols-rounded">check</span>
+              <span>Add</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="m3-form-row">
+          <div class="m3-input-field flex-1">
+            <label for="task-deadline-input">Target Deadline</label>
+            <input type="datetime-local" id="task-deadline-input" class="m3-text-input" required>
+          </div>
+
+          <div class="m3-input-field flex-1">
+            <label>Focus Duration (Hours : Minutes : Seconds)</label>
+            <div class="m3-hms-row">
+              <div class="hms-box">
+                <input type="number" id="task-est-hours" class="m3-hms-input" min="0" max="23" value="0" placeholder="00" aria-label="Hours">
+                <span class="hms-tag">HR</span>
+              </div>
+              <span class="hms-sep">:</span>
+              <div class="hms-box">
+                <input type="number" id="task-est-minutes" class="m3-hms-input" min="0" max="59" value="45" placeholder="45" aria-label="Minutes">
+                <span class="hms-tag">MIN</span>
+              </div>
+              <span class="hms-sep">:</span>
+              <div class="hms-box">
+                <input type="number" id="task-est-seconds" class="m3-hms-input" min="0" max="59" value="0" placeholder="00" aria-label="Seconds">
+                <span class="hms-tag">SEC</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resource Link / YouTube Video -->
+        <div class="m3-input-field">
+          <label for="task-link-input">Resource Link / Video (YouTube, Docs, Repo...)</label>
+          <div class="m3-input-with-icon">
+            <span class="material-symbols-rounded input-leading-icon">link</span>
+            <input type="url" id="task-link-input" class="m3-text-input" placeholder="https://www.youtube.com/watch?v=... or https://...">
+          </div>
+          <div id="task-link-preview-box" class="m3-inline-preview hidden"></div>
+        </div>
+
+        <!-- Location & OpenStreetMap Preview -->
+        <div class="m3-input-field">
+          <label for="task-location-input">Location Context (Campus, Room, City...)</label>
+          <div class="m3-input-with-icon location-input-group">
+            <span class="material-symbols-rounded input-leading-icon">location_on</span>
+            <input type="text" id="task-location-input" class="m3-text-input flex-1" placeholder="e.g. Stanford Green Library, Room 402 or Tokyo, Japan">
+            <button type="button" id="locate-map-btn" class="m3-tonal-button btn-sm" title="Preview on OpenStreetMap">
+              <span class="material-symbols-rounded">map</span>
+              <span>Find Map</span>
+            </button>
+          </div>
+          <div id="task-map-preview-box" class="m3-inline-preview hidden"></div>
+        </div>
+
+        <!-- File Attachments & Drag and Drop Zone -->
+        <div class="m3-input-field">
+          <label>File Attachments (Drag &amp; Drop or Browse)</label>
+          <div class="m3-dropzone" id="task-dropzone">
+            <input type="file" id="task-file-input" class="hidden" multiple accept="image/*,.pdf,.doc,.docx,.txt,.json,.zip,.md">
+            <div class="dropzone-center">
+              <span class="material-symbols-rounded dropzone-icon">cloud_upload</span>
+              <div class="dropzone-text-block">
+                <span class="dropzone-primary-text">Drag &amp; drop files here</span>
+                <span class="dropzone-secondary-text">or <button type="button" id="browse-files-btn" class="dropzone-browse-btn">browse device</button></span>
+              </div>
+            </div>
+          </div>
+          <ul id="task-attachments-preview" class="m3-attachments-chip-list"></ul>
+        </div>
+
+        <!-- Subtasks Milestone List -->
+        <div class="m3-input-field">
+          <label>Micro-Milestones</label>
+          <div class="m3-subtask-creator">
+            <input type="text" id="new-subtask-input" class="m3-text-input" placeholder="Add milestone...">
+            <button type="button" id="add-subtask-btn" class="m3-tonal-button btn-sm">+ Add</button>
+          </div>
+          <ul id="subtasks-preview" class="m3-subtasks-preview"></ul>
+        </div>
+
+        <div class="dialog-actions-footer">
+          <button type="button" id="cancel-task-btn" class="m3-text-button">Cancel</button>
+          <button type="submit" class="m3-filled-button" id="save-task-btn">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: PERMANENT DELETION CONFIRMATION (CLEAR COMPLETED TASKS)   -->
+  <!-- ================================================================= -->
+  <div id="confirm-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="m3-dialog-card confirm-dialog">
+      <div class="dialog-header">
+        <div class="dialog-icon-badge danger-badge">
+          <span class="material-symbols-rounded">delete_forever</span>
+        </div>
+        <div class="dialog-titles">
+          <span class="dialog-overhead">Permanent Deletion</span>
+          <h3 id="confirm-modal-title">Clear Completed Tasks</h3>
+        </div>
+        <button id="close-confirm-modal-btn" class="m3-icon-button-sm" aria-label="Close dialog">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <p id="confirm-modal-message" class="confirm-message">
+        Are you sure you want to permanently delete all completed tasks? This action cannot be undone.
+      </p>
+
+      <div class="dialog-actions-footer">
+        <button type="button" id="confirm-modal-cancel" class="m3-text-button">Cancel</button>
+        <button type="button" id="confirm-modal-proceed" class="m3-danger-filled-btn">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: KEYBOARD SHORTCUTS REFERENCE                               -->
+  <!-- ================================================================= -->
+  <div id="shortcuts-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+    <div class="m3-dialog-card shortcuts-dialog">
+      <div class="dialog-header">
+        <div class="dialog-icon-badge">
+          <span class="material-symbols-rounded">keyboard</span>
+        </div>
+        <div class="dialog-titles">
+          <span class="dialog-overhead">Quick Reference</span>
+          <h3>Keyboard Shortcuts</h3>
+        </div>
+        <button id="close-shortcuts-modal-btn" class="m3-icon-button-sm" aria-label="Close shortcuts">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="shortcuts-grid">
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>N</kbd></div>
+          <span class="shortcut-desc">Create new task protocol</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>Space</kbd></div>
+          <span class="shortcut-desc">Start / Pause Pomodoro timer</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>R</kbd></div>
+          <span class="shortcut-desc">Reset chrono to target interval</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>Z</kbd></div>
+          <span class="shortcut-desc">Toggle Zen Focus Mode</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>T</kbd></div>
+          <span class="shortcut-desc">Open Theme &amp; Customization Suite</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>M</kbd></div>
+          <span class="shortcut-desc">Mute / unmute audio soundscape</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>?</kbd></div>
+          <span class="shortcut-desc">Open shortcuts cheat sheet</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>Esc</kbd></div>
+          <span class="shortcut-desc">Close open dialog or exit Zen mode</span>
+        </div>
+      </div>
+
+      <div class="dialog-actions-footer">
+        <button type="button" id="shortcuts-modal-done-btn" class="m3-tonal-button">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: MATERIAL 3 WORKSPACE CUSTOMIZATION SUITE                   -->
+  <!-- ================================================================= -->
+  <div id="customizer-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="customizer-heading">
+    <div class="m3-dialog-card customizer-dialog">
+      <div class="dialog-header">
+        <div class="dialog-icon-badge">
+          <span class="material-symbols-rounded">palette</span>
+        </div>
+        <div class="dialog-titles">
+          <span class="dialog-overhead">Preferences &amp; Styling</span>
+          <h3 id="customizer-heading">Workspace Customization</h3>
+        </div>
+        <button id="close-customizer-modal-btn" class="m3-icon-button-sm" aria-label="Close customization modal">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="customizer-body">
+        <!-- 1. Color Themes -->
+        <section class="customizer-section">
+          <div class="customizer-section-header">
+            <span class="material-symbols-rounded section-icon">colors</span>
+            <div>
+              <h4 class="customizer-section-title">Color Palette Theme</h4>
+              <p class="customizer-section-subtitle">Adaptive Material 3 tonal palette across buttons, glows and surfaces</p>
+            </div>
+          </div>
+
+          <!-- Universal Pitch Black (True OLED Mode) Master Card -->
+          <div class="pitch-black-master-card" id="pitch-black-master-card">
+            <div class="pitch-black-master-info">
+              <div class="pitch-black-badge-row">
+                <span class="material-symbols-rounded oled-icon">dark_mode</span>
+                <span class="pitch-black-title">Pitch Black Mode (True OLED / AMOLED)</span>
+                <span class="oled-chip">0% Light</span>
+              </div>
+              <p class="pitch-black-desc">Converts all dashboard surfaces to pure #000000 true black for maximum power savings and zero night-glare, while keeping your selected color theme or custom accent active.</p>
+            </div>
+            <label class="m3-switch" title="Toggle True OLED Pitch Black mode across all themes">
+              <input type="checkbox" id="pref-pitch-black">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="theme-palettes-grid">
+            <button type="button" class="theme-card active" data-theme="frost-blue">
+              <div class="theme-swatch frost-blue-swatch">
+                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">Frost Ice Blue</span>
+                <span class="theme-desc">Deep polar cyan &amp; crystalline glass</span>
+              </div>
+              <span class="material-symbols-rounded theme-check">check_circle</span>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="emerald-mint">
+              <div class="theme-swatch emerald-mint-swatch">
+                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">Emerald Mint</span>
+                <span class="theme-desc">Botanical cyber green &amp; forest deep</span>
+              </div>
+              <span class="material-symbols-rounded theme-check">check_circle</span>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="amethyst-violet">
+              <div class="theme-swatch amethyst-violet-swatch">
+                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">Amethyst Violet</span>
+                <span class="theme-desc">Celestial royal purple &amp; neon lavender</span>
+              </div>
+              <span class="material-symbols-rounded theme-check">check_circle</span>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="amber-sunset">
+              <div class="theme-swatch amber-sunset-swatch">
+                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">Amber Sunset</span>
+                <span class="theme-desc">Warm radiant gold &amp; burnt copper</span>
+              </div>
+              <span class="material-symbols-rounded theme-check">check_circle</span>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="rose-quartz">
+              <div class="theme-swatch rose-quartz-swatch">
+                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">Rose Quartz</span>
+                <span class="theme-desc">Blush coral &amp; dusk magenta</span>
+              </div>
+              <span class="material-symbols-rounded theme-check">check_circle</span>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="onyx-carbon">
+              <div class="theme-swatch onyx-carbon-swatch">
+                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">Onyx Carbon</span>
+                <span class="theme-desc">Pure monochrome graphite &amp; platinum</span>
+              </div>
+              <span class="material-symbols-rounded theme-check">check_circle</span>
+            </button>
+
+            <!-- 7. Custom User Color -->
+            <div class="theme-card custom-theme-card" data-theme="custom" id="custom-theme-card">
+              <div class="theme-swatch custom-swatch" id="custom-swatch-preview">
+                <span class="swatch-custom-dot" id="custom-dot-indicator"></span>
+              </div>
+              <div class="theme-info flex-1">
+                <div class="custom-theme-header">
+                  <span class="theme-name">Custom Accent</span>
+                  <span class="material-symbols-rounded theme-check">check_circle</span>
+                </div>
+                <span class="theme-desc">Personalized hex color &amp; glow</span>
+                <div class="custom-picker-row">
+                  <label class="custom-color-picker-label" title="Click to pick custom color">
+                    <input type="color" id="custom-theme-picker" value="#38bdf8" class="custom-color-input" aria-label="Choose custom theme color">
+                    <span class="material-symbols-rounded picker-icon">colorize</span>
+                  </label>
+                  <input type="text" id="custom-theme-hex" class="custom-hex-input" value="#38bdf8" maxlength="7" placeholder="#38bdf8" spellcheck="false">
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Typography Font -->
+        <section class="customizer-section">
+          <div class="customizer-section-header">
+            <span class="material-symbols-rounded section-icon">text_fields</span>
+            <div>
+              <h4 class="customizer-section-title">Workspace Typography</h4>
+              <p class="customizer-section-subtitle">Select font family for headlines, chronometer and cards</p>
+            </div>
+          </div>
+          <div class="font-switcher-group">
+            <button type="button" class="font-chip active" data-font="plus-jakarta">
+              <span class="font-preview" style="font-family: 'Plus Jakarta Sans', sans-serif;">Ag</span>
+              <span class="font-label">Plus Jakarta</span>
+            </button>
+            <button type="button" class="font-chip" data-font="inter">
+              <span class="font-preview" style="font-family: 'Inter', sans-serif;">Ag</span>
+              <span class="font-label">Inter</span>
+            </button>
+            <button type="button" class="font-chip" data-font="outfit">
+              <span class="font-preview" style="font-family: 'Outfit', sans-serif;">Ag</span>
+              <span class="font-label">Outfit</span>
+            </button>
+            <button type="button" class="font-chip" data-font="jetbrains-mono">
+              <span class="font-preview" style="font-family: 'JetBrains Mono', monospace;">Ag</span>
+              <span class="font-label">JetBrains Mono</span>
+            </button>
+            <button type="button" class="font-chip" data-font="cinzel">
+              <span class="font-preview" style="font-family: 'Cinzel', serif;">Ag</span>
+              <span class="font-label">Cinzel</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 3. Sound Controls & Audio Engine -->
+        <section class="customizer-section">
+          <div class="customizer-section-header">
+            <span class="material-symbols-rounded section-icon">volume_up</span>
+            <div>
+              <h4 class="customizer-section-title">Audio &amp; Soundscape Feedback</h4>
+              <p class="customizer-section-subtitle">Synthesized tactile ratchet clicks, singing bowls and focus audio</p>
+            </div>
+          </div>
+          <div class="customizer-toggle-list">
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Master Audio Engine</span>
+                <span class="toggle-row-desc">Enable or mute all synthetic sound generation</span>
+              </div>
+              <label class="m3-switch">
+                <input type="checkbox" id="pref-master-sound" checked>
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Master Volume</span>
+                <span class="toggle-row-desc" id="pref-volume-val">Volume: 80%</span>
+              </div>
+              <div class="slider-wrapper">
+                <input type="range" id="pref-master-volume" min="0" max="100" value="80" class="m3-range-slider" aria-label="Master Volume">
+              </div>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Tactile Mechanical Clicks</span>
+                <span class="toggle-row-desc">Synthetic ratchet clicks on slider drag, buttons and presets</span>
+              </div>
+              <label class="m3-switch">
+                <input type="checkbox" id="pref-ratchet-sound" checked>
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Tibetan Singing Bowl Chimes</span>
+                <span class="toggle-row-desc">Harmonic brass bell chime on task completion &amp; timer transitions</span>
+              </div>
+              <label class="m3-switch">
+                <input type="checkbox" id="pref-chime-sound" checked>
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Focus Soundscape Mode</span>
+                <span class="toggle-row-desc">Acoustic background frequency generator during focus sprints</span>
+              </div>
+              <div class="sound-mode-select-wrap">
+                <select id="pref-soundscape-mode" class="m3-native-select">
+                  <option value="gamma-40">40Hz Binaural Gamma Focus</option>
+                  <option value="theta-6">6Hz Theta Deep Flow</option>
+                  <option value="pink-noise">Calm Pink Ocean Noise</option>
+                  <option value="off">Off (Silent Cockpit)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Chrono & Pomodoro Needle Style -->
+        <section class="customizer-section">
+          <div class="customizer-section-header">
+            <span class="material-symbols-rounded section-icon">schedule</span>
+            <div>
+              <h4 class="customizer-section-title">Chrono Dial Needle &amp; Intervals</h4>
+              <p class="customizer-section-subtitle">Needle geometry styles and resting break automation</p>
+            </div>
+          </div>
+          <div class="needle-styles-group">
+            <button type="button" class="needle-style-card active" data-needle="sword">
+              <div class="needle-preview-box">
+                <span class="needle-preview-line needle-sword-preview"></span>
+              </div>
+              <span class="needle-label">Sword Blade</span>
+              <span class="needle-desc">Precision tapered needle</span>
+            </button>
+            <button type="button" class="needle-style-card" data-needle="pin">
+              <div class="needle-preview-box">
+                <span class="needle-preview-line needle-pin-preview"></span>
+              </div>
+              <span class="needle-label">Minimal Pin</span>
+              <span class="needle-desc">Bauhaus hairline pointer</span>
+            </button>
+            <button type="button" class="needle-style-card" data-needle="glow">
+              <div class="needle-preview-box">
+                <span class="needle-preview-line needle-glow-preview"></span>
+              </div>
+              <span class="needle-label">Neon Glow</span>
+              <span class="needle-desc">High-lumen laser beam</span>
+            </button>
+          </div>
+
+          <div class="customizer-toggle-list" style="margin-top: 1rem;">
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Skip Breaks Entirely (Continuous Flow)</span>
+                <span class="toggle-row-desc">Bypass rest breaks completely and automatically roll into the next focus sprint</span>
+              </div>
+              <label class="m3-switch">
+                <input type="checkbox" id="pref-skip-breaks-entirely">
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Auto-start Breaks</span>
+                <span class="toggle-row-desc">Automatically launch 5-minute break timer when resting intervals are active</span>
+              </div>
+              <label class="m3-switch">
+                <input type="checkbox" id="pref-autostart-breaks">
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Continuous Swiss Pocket Ticking</span>
+                <span class="toggle-row-desc">Gentle acoustic mechanical tick on every second during focus</span>
+              </div>
+              <label class="m3-switch">
+                <input type="checkbox" id="pref-mechanical-ticking">
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Needle Sweep Motion</span>
+                <span class="toggle-row-desc">Ultra-fluid 60fps mechanical sweep or discrete quartz step</span>
+              </div>
+              <div class="sound-mode-select-wrap">
+                <select id="pref-needle-sweep" class="m3-native-select">
+                  <option value="smooth">60fps Butter Smooth Sweep</option>
+                  <option value="quartz">Discrete Quartz Step (1s)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Ambient Time Display Format</span>
+                <span class="toggle-row-desc">Format used on the ambient clock digital readout (12H AM/PM vs. 24H military)</span>
+              </div>
+              <div class="sound-mode-select-wrap">
+                <select id="pref-time-format" class="m3-native-select">
+                  <option value="12h">12-Hour (e.g. 08:30:00 PM)</option>
+                  <option value="24h">24-Hour (e.g. 20:30:00)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="customizer-toggle-row">
+              <div class="toggle-row-text">
+                <span class="toggle-row-title">Scroll &amp; Stepper Adjustment Step</span>
+                <span class="toggle-row-desc">Amount added or subtracted when mouse scrolling over time fields or clicking +/-</span>
+              </div>
+              <div class="sound-mode-select-wrap">
+                <select id="pref-scroll-step" class="m3-native-select">
+                  <option value="1">1 minute (Fine tune)</option>
+                  <option value="5" selected>5 minutes (Standard)</option>
+                  <option value="10">10 minutes</option>
+                  <option value="15">15 minutes (Quarter-hour)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Task Categories & Custom Tags Management -->
+        <section class="customizer-section">
+          <div class="customizer-section-header">
+            <span class="material-symbols-rounded section-icon">category</span>
+            <div>
+              <h4 class="customizer-section-title">Task Categories &amp; Workflow Tags</h4>
+              <p class="customizer-section-subtitle">Manage built-in and custom workflow categories</p>
+            </div>
+          </div>
+          <div class="customizer-categories-container">
+            <div id="customizer-category-chips" class="customizer-category-chips">
+              <!-- Dynamically populated -->
+            </div>
+            <div class="customizer-add-cat-row">
+              <input type="text" id="customizer-cat-name-input" class="m3-text-input flex-1" placeholder="Add custom category (e.g. Design, Research)" maxlength="24">
+              <button type="button" id="customizer-cat-add-btn" class="m3-btn-tonal-sm">
+                <span class="material-symbols-rounded">add</span>
+                <span>Add</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dialog-actions-footer">
+        <button type="button" id="reset-customizer-btn" class="m3-text-button">Reset Defaults</button>
+        <button type="button" id="close-customizer-done-btn" class="m3-filled-button">
+          <span class="material-symbols-rounded">check</span>
+          <span>Apply &amp; Done</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- FLOATING NOTIFICATION TOAST                                      -->
+  <!-- ================================================================= -->
+  <div id="frost-toast" class="frost-toast hidden" role="status" aria-live="polite">
+    <span class="material-symbols-rounded toast-icon" id="toast-icon">info</span>
+    <span class="toast-message" id="toast-message">Notification</span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

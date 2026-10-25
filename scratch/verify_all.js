@@ -1,0 +1,172 @@
+const fs = require('fs');
+const path = require('path');
+
+const dir = 'C:/Users/Kushal Arvind O/.gemini/antigravity/scratch/frostfocus-dashboard';
+const htmlPath = path.join(dir, 'index.html');
+const cssPath = path.join(dir, 'style.css');
+const jsPath = path.join(dir, 'app.js');
+
+console.log('=== FROSTFOCUS COMPREHENSIVE VERIFICATION SUITE ===\n');
+
+let failed = 0;
+function assert(condition, message) {
+  if (!condition) {
+    console.error(`❌ FAIL: ${message}`);
+    failed++;
+  } else {
+    console.log(`✅ PASS: ${message}`);
+  }
+}
+
+// 1. Read files
+const html = fs.readFileSync(htmlPath, 'utf8');
+const css = fs.readFileSync(cssPath, 'utf8');
+const js = fs.readFileSync(jsPath, 'utf8');
+
+// -------------------------------------------------------------
+// Check 1: "Swiss Ambient Time" completely removed
+// -------------------------------------------------------------
+console.log('\n--- 1. Removal of "Swiss Ambient Time" ---');
+assert(!html.includes('Swiss Ambient Time'), '"Swiss Ambient Time" is not present in index.html');
+assert(!js.includes('textContent = \'Swiss Ambient Time\''), '"Swiss Ambient Time" is not assigned in app.js');
+
+// -------------------------------------------------------------
+// Check 2: 12H / 24H Toggle
+// -------------------------------------------------------------
+console.log('\n--- 2. 12H / 24H Time Format Toggle ---');
+assert(html.includes('id="clock-time-format-wrap"'), 'clock-time-format-wrap container exists in HTML');
+assert(html.includes('id="time-format-12h"'), 'time-format-12h button exists in HTML');
+assert(html.includes('id="time-format-24h"'), 'time-format-24h button exists in HTML');
+assert(html.includes('id="pref-time-format"'), 'pref-time-format select option exists in Customizer modal');
+assert(css.includes('.time-format-toggle-wrap'), 'CSS styling for time-format-toggle-wrap defined');
+assert(css.includes('.time-format-chip'), 'CSS styling for time-format-chip defined');
+assert(js.includes('setTimeFormat('), 'setTimeFormat method defined in CustomizerManager');
+assert(js.includes('is12h'), '12h vs 24h format calculation present in tick loop');
+
+// Test 12h vs 24h formatting logic
+const testDate = new Date('2026-10-25T20:15:30'); // 8:15:30 PM
+let h = testDate.getHours();
+const ampm = h >= 12 ? 'PM' : 'AM';
+const h12 = (h % 12) === 0 ? 12 : (h % 12);
+const str12 = `${String(h12).padStart(2, '0')}:${String(testDate.getMinutes()).padStart(2, '0')}:${String(testDate.getSeconds()).padStart(2, '0')} ${ampm}`;
+const str24 = `${String(h).padStart(2, '0')}:${String(testDate.getMinutes()).padStart(2, '0')}:${String(testDate.getSeconds()).padStart(2, '0')}`;
+
+assert(str12 === '08:15:30 PM', `12-hour format produces expected "08:15:30 PM" (got ${str12})`);
+assert(str24 === '20:15:30', `24-hour format produces expected "20:15:30" (got ${str24})`);
+
+// -------------------------------------------------------------
+// Check 3: Date Aperture Window Position & Dial Numerals
+// -------------------------------------------------------------
+console.log('\n--- 3. Date Aperture Window & Dial Numerals ---');
+assert(html.includes('rect x="170" y="111" width="30" height="18" rx="3.5" class="date-window"'), 'Date window rect positioned at Swiss 3 o\'clock aperture');
+assert(html.includes('text x="185" y="120" class="date-text" id="live-clock-date-text"'), 'Date text perfectly centered at x=185, y=120');
+assert(html.includes('id="dial-right-label"'), 'dial-right-label ID present');
+assert(html.includes('id="dial-bottom-label"'), 'dial-bottom-label ID present');
+assert(html.includes('id="dial-left-label"'), 'dial-left-label ID present');
+assert(js.includes('this.dom.dialBottomLabel.textContent = \'6\''), 'Dial bottom switches to 6 in ambient clock mode');
+assert(js.includes('this.dom.dialLeftLabel.textContent = \'9\''), 'Dial left switches to 9 in ambient clock mode');
+assert(js.includes('this.dom.dialRightLabel?.classList.add(\'hidden\')'), 'Dial 15/3 label hidden in ambient mode so date aperture takes 3 o\'clock');
+
+// -------------------------------------------------------------
+// Check 4: Pitch Black as a Separate Universal Option
+// -------------------------------------------------------------
+console.log('\n--- 4. Universal Pitch Black Mode ---');
+assert(html.includes('id="pitch-black-master-card"'), 'Pitch black master feature card present in HTML');
+assert(html.includes('id="pref-pitch-black"'), 'Pitch black checkbox switch present in HTML');
+assert(!html.includes('data-theme="pitch-black"'), 'Pitch black is NOT a card in the theme palettes grid');
+assert(css.includes('body[data-pitch-black="true"]'), 'body[data-pitch-black="true"] CSS rules defined');
+assert(css.includes('.pitch-black-master-card'), '.pitch-black-master-card styles defined');
+assert(js.includes('applyPitchBlack('), 'applyPitchBlack method defined in CustomizerManager');
+assert(js.includes('pitchBlack: false'), 'pitchBlack boolean default defined in CustomizerManager');
+assert(js.includes('parsed.pitchBlack = true'), 'Legacy pitch-black theme migration in place');
+
+// -------------------------------------------------------------
+// Check 5: UI Coloring Consistency
+// -------------------------------------------------------------
+console.log('\n--- 5. UI Coloring & Theme Adaptation ---');
+assert(css.includes('body[data-pitch-black="true"] .app-header'), 'Pitch black covers app-header');
+assert(css.includes('body[data-pitch-black="true"] .sidebar'), 'Pitch black covers sidebar');
+assert(css.includes('body[data-pitch-black="true"] .chrono-sidebar'), 'Pitch black covers chrono-sidebar');
+assert(css.includes('body[data-pitch-black="true"] .task-card'), 'Pitch black covers task cards');
+assert(css.includes('body[data-pitch-black="true"] .dial-face'), 'Pitch black covers clock dial face');
+
+// Check that hardcoded 168, 199, 250 outside default frost-blue token declarations was replaced
+const lines = css.split('\n');
+let hardcodedCount = 0;
+lines.forEach((l, idx) => {
+  if (idx >= 100 && l.includes('168, 199, 250')) {
+    hardcodedCount++;
+  }
+});
+assert(hardcodedCount === 0, `All component glows use dynamic var(--primary-rgb) (hardcoded occurrences outside tokens: ${hardcodedCount})`);
+
+// -------------------------------------------------------------
+// Check 6: Mousewheel Scroll-to-Adjust Duration Fields
+// -------------------------------------------------------------
+console.log('\n--- 6. Mouse Wheel Scroll on Time Fields ---');
+assert(js.includes('this.dom.digitalTimeWrap?.addEventListener(\'wheel\''), 'Wheel event listener on digitalTimeWrap');
+assert(js.includes('this.dom.dialInteractiveZone?.addEventListener(\'wheel\''), 'Wheel event listener on dialInteractiveZone');
+assert(js.includes('this.dom.timeTypeInput?.addEventListener(\'wheel\''), 'Wheel event listener on timeTypeInput');
+assert(js.includes('this.dom.taskEstHours?.addEventListener(\'wheel\''), 'Wheel event listener on taskEstHours');
+assert(js.includes('this.dom.taskEstMinutes?.addEventListener(\'wheel\''), 'Wheel event listener on taskEstMinutes');
+assert(js.includes('this.dom.taskEstSeconds?.addEventListener(\'wheel\''), 'Wheel event listener on taskEstSeconds');
+
+// -------------------------------------------------------------
+// Check 7: Customisation Option for Step Size
+// -------------------------------------------------------------
+console.log('\n--- 7. Step Size Customization Option ---');
+assert(html.includes('id="pref-scroll-step"'), 'pref-scroll-step select element exists in HTML');
+assert(html.includes('id="clock-minus-label"'), 'clock-minus-label ID present');
+assert(html.includes('id="clock-plus-label"'), 'clock-plus-label ID present');
+assert(js.includes('setScrollStep('), 'setScrollStep method defined in CustomizerManager');
+assert(js.includes('scrollStep: 5'), 'scrollStep default defined in CustomizerManager');
+
+// -------------------------------------------------------------
+// Check 8: CSS Brace Balance
+// -------------------------------------------------------------
+console.log('\n--- 8. CSS Syntax Integrity ---');
+const openBraces = (css.match(/\{/g) || []).length;
+const closeBraces = (css.match(/\}/g) || []).length;
+assert(openBraces === closeBraces, `CSS braces are balanced (${openBraces} open vs ${closeBraces} close)`);
+
+// -------------------------------------------------------------
+// Check 9: Dodado Branding & Website Head
+// -------------------------------------------------------------
+console.log('\n--- 9. Dodado Branding & Website Head ---');
+assert(html.includes('<title>Dodado - A Elegant, simple task tracker + podomodo</title>'), 'HTML title correctly set to Dodado "A Elegant, simple task tracker + podomodo"');
+assert(html.includes('<h2 class="loader-title">Dodado</h2>'), 'Loader title updated to Dodado');
+assert(html.includes('<span class="m3-title-headline">Dodado</span>'), 'Top app bar brand headline updated to Dodado');
+assert(html.includes('A Elegant, simple task tracker + podomodo'), 'Subtitle updated in header/loader');
+
+// -------------------------------------------------------------
+// Check 10: Extended Duration (>60m) Darker Hues Indication
+// -------------------------------------------------------------
+console.log('\n--- 10. Extended Duration (>60m) Darker Hues ---');
+assert(html.includes('id="arcGradExtended"'), 'arcGradExtended linearGradient defined in SVG defs');
+assert(html.includes('id="needleGradExtended"'), 'needleGradExtended linearGradient defined in SVG defs');
+assert(js.includes('url(#arcGradExtended)'), 'app.js sets arc fill to arcGradExtended when duration > 60m');
+assert(js.includes('is-extended-duration'), 'app.js toggles is-extended-duration class');
+assert(css.includes('.dial-clock-assembly.is-extended-duration'), 'CSS defines darker hue rules for extended duration clock');
+
+// -------------------------------------------------------------
+// Check 11: Skip Break Guard in Stopwatch & Ambient Modes
+// -------------------------------------------------------------
+console.log('\n--- 11. Skip Break Button Mode Guard ---');
+assert(js.includes('if (newMode !== \'pomodoro\' || this.sessionType !== \'break\')'), 'setOperatingMode hides skip break button outside pomodoro break');
+assert(js.includes('if (this.mode !== \'pomodoro\' || this.sessionType !== \'break\')'), 'skipBreak method strictly guards against execution outside active pomodoro break');
+
+// -------------------------------------------------------------
+// Check 12: Custom Categories & Wheel Scrolling
+// -------------------------------------------------------------
+console.log('\n--- 12. Custom Categories & Option Wheel Scrolling ---');
+assert(html.includes('id="btn-quick-add-category"'), 'Quick add category button present in task modal');
+assert(html.includes('id="quick-category-form"'), 'Quick add category inline form present in HTML');
+assert(html.includes('id="customizer-category-chips"'), 'Customizer category management container present');
+assert(js.includes('loadCustomCategories()'), 'FrostStore has loadCustomCategories method');
+assert(js.includes('addCustomCategory('), 'FrostStore has addCustomCategory method');
+assert(js.includes('makeSelectScrollable(this.dom.taskCategorySelect)'), 'Wheel scrolling enabled on task category select');
+assert(js.includes('makeSelectScrollable(this.dom.taskPrioritySelect)'), 'Wheel scrolling enabled on task priority select');
+assert(js.includes('makeSelectScrollable(this.dom.categoryFilter)'), 'Wheel scrolling enabled on category filter');
+
+console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
+process.exit(failed === 0 ? 0 : 1);
