@@ -2323,6 +2323,14 @@
         this.applyPitchBlack(e.target.checked, true);
       });
 
+      this.pitchBlackMasterCard?.addEventListener('click', (e) => {
+        if (e.target.closest('.m3-switch') || e.target.tagName === 'INPUT') return;
+        if (this.pitchBlackToggle) {
+          this.pitchBlackToggle.checked = !this.pitchBlackToggle.checked;
+          this.applyPitchBlack(this.pitchBlackToggle.checked, true);
+        }
+      });
+
       this.timeFormatSelect?.addEventListener('change', (e) => {
         this.setTimeFormat(e.target.value, true);
       });
@@ -2833,6 +2841,13 @@
         }
       });
 
+      this.dom.newCatNameInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.dom.saveNewCatBtn?.click();
+        }
+      });
+
       // Customizer Add Category
       this.dom.customizerCatAddBtn?.addEventListener('click', () => {
         const name = this.dom.customizerCatNameInput?.value.trim();
@@ -2842,6 +2857,13 @@
           this.populateAllCategorySelects();
           if (this.dom.customizerCatNameInput) this.dom.customizerCatNameInput.value = '';
           this.showToast(`Category "${newCat.name}" added!`, 'category');
+        }
+      });
+
+      this.dom.customizerCatNameInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.dom.customizerCatAddBtn?.click();
         }
       });
 

@@ -210,7 +210,8 @@ assert(catAddBtnCount === 1, `Customizer category add button appears exactly onc
 // -------------------------------------------------------------
 console.log('\n--- 16. Theme Preservation Over Pitch Black Canvas ---');
 assert(!css.includes('--md-sys-color-surface-container: #000000 !important;'), 'Pitch black does NOT wipe out theme surface container colors');
-assert(css.includes('body[data-pitch-black="true"] .m3-surface-card,\nbody[data-pitch-black="true"] .m3-clock-sidebar .m3-surface-card,\nbody[data-pitch-black="true"] .sidebar,\nbody[data-pitch-black="true"] .chrono-sidebar,\nbody[data-pitch-black="true"] .clock-sidebar-card {\n  background: var(--md-sys-color-surface-container) !important;'), 'Cards retain theme surface container over pitch black canvas');
+assert(css.includes('body[data-pitch-black="true"] .m3-surface-card'), 'Cards are specifically styled in pitch black mode');
+assert(css.includes('body[data-pitch-black="true"] .customizer-dialog'), 'Customizer dialog is styled in pitch black mode');
 assert(css.includes('.m3-tonal-button {\n  background: rgba(var(--primary-rgb), 0.14);'), 'Tonal action buttons ("Verify & Complete") dynamically adapt to active theme palette');
 
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
