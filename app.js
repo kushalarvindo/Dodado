@@ -2028,8 +2028,8 @@
       if (notify) {
         this.app.sound.playClick();
         const msg = this.prefs.pitchBlack
-          ? 'Pitch Black Mode: True OLED #000000 Active'
-          : 'Pitch Black Disabled: Standard Dark Surface';
+          ? 'Pitch Black: True OLED #000000'
+          : 'Pitch Black: Off';
         this.app.showToast(msg, 'dark_mode');
       }
     }

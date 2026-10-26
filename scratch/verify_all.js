@@ -184,5 +184,17 @@ assert(js.includes('soundscapeMode: \'off\''), 'Customizer defaults soundscapeMo
 assert(js.includes('clockTickToggleBtn: document.getElementById(\'clock-tick-toggle-btn\')'), 'PomodoroChronoClock caches clockTickToggleBtn');
 assert(js.includes('this.sound.setTicking(nextState)'), 'Tick toggle button updates sound.tickingEnabled directly without muting soundscape');
 
+// -------------------------------------------------------------
+// Check 14: Perfect Pitch Black OLED & Simplified Menu Descriptions
+// -------------------------------------------------------------
+console.log('\n--- 14. Perfect Pitch Black OLED & Simplified Menu ---');
+assert(css.includes('body[data-pitch-black="true"] .customizer-dialog'), 'Pitch black mode styling strictly covers .customizer-dialog');
+assert(css.includes('body[data-pitch-black="true"] .pitch-black-master-card'), 'Pitch black mode styling covers .pitch-black-master-card');
+assert(!html.includes('Converts all dashboard surfaces to pure #000000 true black for maximum power savings'), 'Lengthy verbose description removed from Pitch Black card');
+assert(!html.includes('Deep polar cyan &amp; crystalline glass'), 'Lengthy descriptions removed from theme cards');
+assert(css.includes('m3DialogSlideIn'), 'Smooth dialog slide-in entrance animation defined');
+assert(css.includes('checkmarkPop'), 'Smooth checkmark pop micro-animation defined');
+assert(css.includes('cubic-bezier(0.34, 1.56, 0.64, 1)'), 'Spring tactile bounce curve defined for switches & controls');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

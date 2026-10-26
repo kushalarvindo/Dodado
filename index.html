@@ -1020,10 +1020,9 @@
         <!-- 1. Color Themes -->
         <section class="customizer-section">
           <div class="customizer-section-header">
-            <span class="material-symbols-rounded section-icon">colors</span>
+            <span class="material-symbols-rounded section-icon">palette</span>
             <div>
               <h4 class="customizer-section-title">Color Palette Theme</h4>
-              <p class="customizer-section-subtitle">Adaptive Material 3 tonal palette across buttons, glows and surfaces</p>
             </div>
           </div>
 
@@ -1032,10 +1031,9 @@
             <div class="pitch-black-master-info">
               <div class="pitch-black-badge-row">
                 <span class="material-symbols-rounded oled-icon">dark_mode</span>
-                <span class="pitch-black-title">Pitch Black Mode (True OLED / AMOLED)</span>
+                <span class="pitch-black-title">Pitch Black (OLED)</span>
                 <span class="oled-chip">0% Light</span>
               </div>
-              <p class="pitch-black-desc">Converts all dashboard surfaces to pure #000000 true black for maximum power savings and zero night-glare, while keeping your selected color theme or custom accent active.</p>
             </div>
             <label class="m3-switch" title="Toggle True OLED Pitch Black mode across all themes">
               <input type="checkbox" id="pref-pitch-black">
@@ -1050,7 +1048,6 @@
               </div>
               <div class="theme-info">
                 <span class="theme-name">Frost Ice Blue</span>
-                <span class="theme-desc">Deep polar cyan &amp; crystalline glass</span>
               </div>
               <span class="material-symbols-rounded theme-check">check_circle</span>
             </button>
@@ -1061,7 +1058,6 @@
               </div>
               <div class="theme-info">
                 <span class="theme-name">Emerald Mint</span>
-                <span class="theme-desc">Botanical cyber green &amp; forest deep</span>
               </div>
               <span class="material-symbols-rounded theme-check">check_circle</span>
             </button>
@@ -1072,7 +1068,6 @@
               </div>
               <div class="theme-info">
                 <span class="theme-name">Amethyst Violet</span>
-                <span class="theme-desc">Celestial royal purple &amp; neon lavender</span>
               </div>
               <span class="material-symbols-rounded theme-check">check_circle</span>
             </button>
@@ -1083,7 +1078,6 @@
               </div>
               <div class="theme-info">
                 <span class="theme-name">Amber Sunset</span>
-                <span class="theme-desc">Warm radiant gold &amp; burnt copper</span>
               </div>
               <span class="material-symbols-rounded theme-check">check_circle</span>
             </button>
@@ -1094,7 +1088,6 @@
               </div>
               <div class="theme-info">
                 <span class="theme-name">Rose Quartz</span>
-                <span class="theme-desc">Blush coral &amp; dusk magenta</span>
               </div>
               <span class="material-symbols-rounded theme-check">check_circle</span>
             </button>
@@ -1105,7 +1098,6 @@
               </div>
               <div class="theme-info">
                 <span class="theme-name">Onyx Carbon</span>
-                <span class="theme-desc">Pure monochrome graphite &amp; platinum</span>
               </div>
               <span class="material-symbols-rounded theme-check">check_circle</span>
             </button>
@@ -1120,7 +1112,6 @@
                   <span class="theme-name">Custom Accent</span>
                   <span class="material-symbols-rounded theme-check">check_circle</span>
                 </div>
-                <span class="theme-desc">Personalized hex color &amp; glow</span>
                 <div class="custom-picker-row">
                   <label class="custom-color-picker-label" title="Click to pick custom color">
                     <input type="color" id="custom-theme-picker" value="#38bdf8" class="custom-color-input" aria-label="Choose custom theme color">
@@ -1139,7 +1130,6 @@
             <span class="material-symbols-rounded section-icon">text_fields</span>
             <div>
               <h4 class="customizer-section-title">Workspace Typography</h4>
-              <p class="customizer-section-subtitle">Select font family for headlines, chronometer and cards</p>
             </div>
           </div>
           <div class="font-switcher-group">
@@ -1171,15 +1161,13 @@
           <div class="customizer-section-header">
             <span class="material-symbols-rounded section-icon">volume_up</span>
             <div>
-              <h4 class="customizer-section-title">Audio &amp; Soundscape Feedback</h4>
-              <p class="customizer-section-subtitle">Synthesized tactile ratchet clicks, singing bowls and focus audio</p>
+              <h4 class="customizer-section-title">Audio &amp; Soundscapes</h4>
             </div>
           </div>
           <div class="customizer-toggle-list">
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Master Audio Engine</span>
-                <span class="toggle-row-desc">Enable or mute all synthetic sound generation</span>
               </div>
               <label class="m3-switch">
                 <input type="checkbox" id="pref-master-sound" checked>
@@ -1200,7 +1188,6 @@
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Tactile Mechanical Clicks</span>
-                <span class="toggle-row-desc">Synthetic ratchet clicks on slider drag, buttons and presets</span>
               </div>
               <label class="m3-switch">
                 <input type="checkbox" id="pref-ratchet-sound" checked>
@@ -1211,7 +1198,6 @@
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Tibetan Singing Bowl Chimes</span>
-                <span class="toggle-row-desc">Harmonic brass bell chime on task completion &amp; timer transitions</span>
               </div>
               <label class="m3-switch">
                 <input type="checkbox" id="pref-chime-sound" checked>
@@ -1221,8 +1207,7 @@
 
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Focus Soundscape Mode</span>
-                <span class="toggle-row-desc">Acoustic background frequency generator during focus sprints</span>
+                <span class="toggle-row-title">Focus Soundscape</span>
               </div>
               <div class="sound-mode-select-wrap">
                 <select id="pref-soundscape-mode" class="m3-native-select">
@@ -1240,8 +1225,7 @@
           <div class="customizer-section-header">
             <span class="material-symbols-rounded section-icon">schedule</span>
             <div>
-              <h4 class="customizer-section-title">Chrono Dial Needle &amp; Intervals</h4>
-              <p class="customizer-section-subtitle">Needle geometry styles and resting break automation</p>
+              <h4 class="customizer-section-title">Chrono Dial &amp; Intervals</h4>
             </div>
           </div>
           <div class="needle-styles-group">
@@ -1250,29 +1234,25 @@
                 <span class="needle-preview-line needle-sword-preview"></span>
               </div>
               <span class="needle-label">Sword Blade</span>
-              <span class="needle-desc">Precision tapered needle</span>
             </button>
             <button type="button" class="needle-style-card" data-needle="pin">
               <div class="needle-preview-box">
                 <span class="needle-preview-line needle-pin-preview"></span>
               </div>
               <span class="needle-label">Minimal Pin</span>
-              <span class="needle-desc">Bauhaus hairline pointer</span>
             </button>
             <button type="button" class="needle-style-card" data-needle="glow">
               <div class="needle-preview-box">
                 <span class="needle-preview-line needle-glow-preview"></span>
               </div>
               <span class="needle-label">Neon Glow</span>
-              <span class="needle-desc">High-lumen laser beam</span>
             </button>
           </div>
 
           <div class="customizer-toggle-list" style="margin-top: 1rem;">
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Skip Breaks Entirely (Continuous Flow)</span>
-                <span class="toggle-row-desc">Bypass rest breaks completely and automatically roll into the next focus sprint</span>
+                <span class="toggle-row-title">Skip Breaks (Continuous Flow)</span>
               </div>
               <label class="m3-switch">
                 <input type="checkbox" id="pref-skip-breaks-entirely">
@@ -1283,7 +1263,6 @@
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Auto-start Breaks</span>
-                <span class="toggle-row-desc">Automatically launch 5-minute break timer when resting intervals are active</span>
               </div>
               <label class="m3-switch">
                 <input type="checkbox" id="pref-autostart-breaks">
@@ -1294,7 +1273,6 @@
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Continuous Swiss Pocket Ticking</span>
-                <span class="toggle-row-desc">Gentle acoustic mechanical tick on every second during focus</span>
               </div>
               <label class="m3-switch">
                 <input type="checkbox" id="pref-mechanical-ticking">
@@ -1305,7 +1283,6 @@
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
                 <span class="toggle-row-title">Needle Sweep Motion</span>
-                <span class="toggle-row-desc">Ultra-fluid 60fps mechanical sweep or discrete quartz step</span>
               </div>
               <div class="sound-mode-select-wrap">
                 <select id="pref-needle-sweep" class="m3-native-select">
@@ -1317,28 +1294,26 @@
 
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Ambient Time Display Format</span>
-                <span class="toggle-row-desc">Format used on the ambient clock digital readout (12H AM/PM vs. 24H military)</span>
+                <span class="toggle-row-title">Ambient Time Format</span>
               </div>
               <div class="sound-mode-select-wrap">
                 <select id="pref-time-format" class="m3-native-select">
-                  <option value="12h">12-Hour (e.g. 08:30:00 PM)</option>
-                  <option value="24h">24-Hour (e.g. 20:30:00)</option>
+                  <option value="12h">12-Hour (08:30 PM)</option>
+                  <option value="24h">24-Hour (20:30)</option>
                 </select>
               </div>
             </div>
 
             <div class="customizer-toggle-row">
               <div class="toggle-row-text">
-                <span class="toggle-row-title">Scroll &amp; Stepper Adjustment Step</span>
-                <span class="toggle-row-desc">Amount added or subtracted when mouse scrolling over time fields or clicking +/-</span>
+                <span class="toggle-row-title">Scroll &amp; Stepper Step</span>
               </div>
               <div class="sound-mode-select-wrap">
                 <select id="pref-scroll-step" class="m3-native-select">
-                  <option value="1">1 minute (Fine tune)</option>
-                  <option value="5" selected>5 minutes (Standard)</option>
+                  <option value="1">1 minute</option>
+                  <option value="5" selected>5 minutes</option>
                   <option value="10">10 minutes</option>
-                  <option value="15">15 minutes (Quarter-hour)</option>
+                  <option value="15">15 minutes</option>
                 </select>
               </div>
             </div>
@@ -1350,10 +1325,22 @@
           <div class="customizer-section-header">
             <span class="material-symbols-rounded section-icon">category</span>
             <div>
-              <h4 class="customizer-section-title">Task Categories &amp; Workflow Tags</h4>
-              <p class="customizer-section-subtitle">Manage built-in and custom workflow categories</p>
+              <h4 class="customizer-section-title">Task Categories &amp; Tags</h4>
             </div>
           </div>
+          <div class="customizer-categories-container">
+            <div id="customizer-category-chips" class="customizer-category-chips">
+              <!-- Dynamically populated -->
+            </div>
+            <div class="customizer-add-cat-row">
+              <input type="text" id="customizer-cat-name-input" class="m3-text-input flex-1" placeholder="Add custom category (e.g. Design, Research)" maxlength="24">
+              <button type="button" id="customizer-cat-add-btn" class="m3-btn-tonal-sm">
+                <span class="material-symbols-rounded">add</span>
+                <span>Add</span>
+              </button>
+            </div>
+          </div>
+        </section>
           <div class="customizer-categories-container">
             <div id="customizer-category-chips" class="customizer-category-chips">
               <!-- Dynamically populated -->
