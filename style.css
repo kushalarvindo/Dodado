@@ -344,6 +344,19 @@ body[data-pitch-black="true"] .time-type-input {
   border: 1.5px solid var(--md-sys-color-primary) !important;
 }
 
+body[data-pitch-black="true"] .soundscape-chip,
+body[data-pitch-black="true"] .tick-toggle-btn {
+  background: #040507 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+body[data-pitch-black="true"] .soundscape-chip.active,
+body[data-pitch-black="true"] .tick-toggle-btn.active {
+  background: rgba(var(--primary-rgb), 0.2) !important;
+  border-color: var(--md-sys-color-primary) !important;
+  color: var(--md-sys-color-primary) !important;
+}
+
 /* Standalone Pitch Black theme compatibility fallback */
 body[data-theme="pitch-black"] {
   --md-sys-color-primary: #70d7ff;
@@ -1301,7 +1314,7 @@ body[data-pitch-black="true"] .date-window {
   margin-left: 0.35rem;
 }
 
-/* Focus Soundscapes Selector Bar */
+/* Focus Soundscapes & Audio Controls */
 .soundscape-selector-container {
   display: flex;
   flex-direction: column;
@@ -1316,10 +1329,18 @@ body[data-pitch-black="true"] .date-window {
   color: var(--md-sys-color-outline);
 }
 
+.sound-controls-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  width: 100%;
+}
+
 .soundscape-chips-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.35rem;
+  flex: 1;
 }
 
 .soundscape-chip {
@@ -1330,13 +1351,14 @@ body[data-pitch-black="true"] .date-window {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.2rem;
   font-family: var(--font-family-base);
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.2s var(--md-motion-butter);
 }
 
 .soundscape-chip .material-symbols-rounded {
@@ -1352,6 +1374,43 @@ body[data-pitch-black="true"] .date-window {
   background: rgba(var(--primary-rgb), 0.15);
   border-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-primary);
+  box-shadow: 0 0 10px rgba(var(--primary-rgb), 0.2);
+}
+
+/* Independent Mechanical Tick Toggle Button */
+.tick-toggle-btn {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-corner-sm);
+  padding: 0.4rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  font-family: var(--font-family-base);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--md-sys-color-outline);
+  cursor: pointer;
+  transition: all 0.2s var(--md-motion-butter);
+  min-width: 54px;
+}
+
+.tick-toggle-btn .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.tick-toggle-btn:hover {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.tick-toggle-btn.active {
+  background: rgba(var(--primary-rgb), 0.18);
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-primary);
+  box-shadow: 0 0 10px rgba(var(--primary-rgb), 0.25);
 }
 
 /* Preset Duration Chips */

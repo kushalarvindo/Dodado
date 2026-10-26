@@ -510,23 +510,28 @@
             </div>
           </div>
 
-          <!-- Focus Soundscapes Selector Bar -->
+          <!-- Focus Soundscapes & Independent Mechanical Tick Controls -->
           <div class="soundscape-selector-container">
-            <span class="soundscape-title">Soundscape</span>
-            <div class="soundscape-chips-row" role="group" aria-label="Ambient Soundscapes">
-              <button class="soundscape-chip active" data-soundscape="none" title="Mute Ambient Sound">
-                <span class="material-symbols-rounded">volume_off</span>
-                <span>Off</span>
-              </button>
-              <button class="soundscape-chip" data-soundscape="rain" title="Procedural Soft Rainfall / Brown Noise">
-                <span class="material-symbols-rounded">water_drop</span>
-                <span>Rain</span>
-              </button>
-              <button class="soundscape-chip" data-soundscape="gamma" title="40Hz Gamma Isochronic Focus Waves">
-                <span class="material-symbols-rounded">graphic_eq</span>
-                <span>40Hz</span>
-              </button>
-              <button class="soundscape-chip" data-soundscape="tick" title="Precision Mechanical Pocket Watch Tick">
+            <span class="soundscape-title">Soundscape &amp; Audio</span>
+            <div class="sound-controls-row">
+              <!-- Ambient Soundscapes: Mutually Exclusive (Off, Rain, 40Hz) -->
+              <div class="soundscape-chips-row" role="group" aria-label="Ambient Soundscapes">
+                <button type="button" class="soundscape-chip active" data-soundscape="off" title="Mute Ambient Sound">
+                  <span class="material-symbols-rounded">volume_off</span>
+                  <span>Off</span>
+                </button>
+                <button type="button" class="soundscape-chip" data-soundscape="rain" title="Procedural Soft Rainfall">
+                  <span class="material-symbols-rounded">water_drop</span>
+                  <span>Rain</span>
+                </button>
+                <button type="button" class="soundscape-chip" data-soundscape="gamma" title="40Hz Gamma Focus Waves">
+                  <span class="material-symbols-rounded">graphic_eq</span>
+                  <span>40Hz</span>
+                </button>
+              </div>
+
+              <!-- Independent Mechanical Tick Toggle -->
+              <button type="button" id="clock-tick-toggle-btn" class="tick-toggle-btn active" title="Toggle mechanical pocket-watch tick on every second during focus" aria-pressed="true">
                 <span class="material-symbols-rounded">schedule</span>
                 <span>Tick</span>
               </button>
@@ -1221,10 +1226,9 @@
               </div>
               <div class="sound-mode-select-wrap">
                 <select id="pref-soundscape-mode" class="m3-native-select">
-                  <option value="gamma-40">40Hz Binaural Gamma Focus</option>
-                  <option value="theta-6">6Hz Theta Deep Flow</option>
-                  <option value="pink-noise">Calm Pink Ocean Noise</option>
-                  <option value="off">Off (Silent Cockpit)</option>
+                  <option value="off" selected>Off (Silent Cockpit)</option>
+                  <option value="rain">Soft Rain / Brown Noise</option>
+                  <option value="gamma">40Hz Binaural Gamma Focus</option>
                 </select>
               </div>
             </div>

@@ -21,11 +21,13 @@
     constructor() {
       this.ctx = null;
       this.enabled = true;
-      this.ambientTickEnabled = false;
+      this.tickingEnabled = true;
       this.masterVolume = 0.8;
       this.clicksEnabled = true;
       this.chimesEnabled = true;
-      this.soundscapeMode = 'gamma-40';
+      this.soundscapeMode = 'off';
+      this.activeSoundscape = 'off';
+      this.activeSoundscapeNodes = null;
     }
 
     init() {
@@ -140,21 +142,55 @@
       } catch (e) {}
     }
 
-    // Subtle gentle pocket-watch tick
+    // Precision mechanical pocket-watch tick (independent escapement acoustic click)
     playPocketTick() {
-      if (!this.enabled || !this.ambientTickEnabled || !this.clicksEnabled) return;
-      this.playTone(1800, 0.015, 0.015, 'sine');
+      if (!this.enabled || !this.tickingEnabled || !this.clicksEnabled) return;
+      try {
+        this.init();
+        if (!this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = 'triangle';
+        const t = this.ctx.currentTime;
+        osc.frequency.setValueAtTime(2200, t);
+        osc.frequency.exponentialRampToValueAtTime(550, t + 0.014);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1800, t);
+        filter.Q.setValueAtTime(3.5, t);
+
+        gain.gain.setValueAtTime(0.045 * this.masterVolume, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(t);
+        osc.stop(t + 0.015);
+      } catch (e) {
+        this.playTone(1800, 0.015, 0.015, 'sine');
+      }
+    }
+
+    setTicking(enabled) {
+      this.tickingEnabled = Boolean(enabled);
     }
 
     // ------------------------------------------------------------------------
-    // Focus Soundscapes Engine (Web Audio Synthesis)
+    // Focus Soundscapes Engine (Web Audio Synthesis: Mutually Exclusive)
     // ------------------------------------------------------------------------
     setSoundscape(type) {
       this.stopSoundscape();
-      this.activeSoundscape = type;
+      const norm = (type === 'rain' || type === 'pink-noise') ? 'rain' :
+                   (type === 'gamma' || type === 'gamma-40' || type === 'theta' || type === 'theta-6') ? 'gamma' : 'off';
+      this.soundscapeMode = norm;
 
-      if (!this.enabled || type === 'none' || type === 'off') {
-        this.ambientTickEnabled = false;
+      if (!this.enabled || norm === 'off') {
         return;
       }
 
@@ -162,18 +198,11 @@
       if (!this.ctx) return;
       if (this.ctx.state === 'suspended') this.ctx.resume();
 
-      if (type === 'rain' || type === 'pink-noise') {
-        this.ambientTickEnabled = false;
+      this.activeSoundscape = norm;
+      if (norm === 'rain') {
         this.startRainSoundscape();
-      } else if (type === 'gamma' || type === 'gamma-40') {
-        this.ambientTickEnabled = false;
+      } else if (norm === 'gamma') {
         this.startGammaSoundscape();
-      } else if (type === 'theta' || type === 'theta-6') {
-        this.ambientTickEnabled = false;
-        this.startThetaSoundscape();
-      } else if (type === 'tick') {
-        this.ambientTickEnabled = true;
-        this.playPocketTick();
       }
     }
 
@@ -349,23 +378,39 @@
     }
 
     stopSoundscape() {
+      this.activeSoundscape = 'off';
       if (this.activeSoundscapeNodes) {
         try {
           const nodes = this.activeSoundscapeNodes;
+          // Synchronously clear reference immediately so subsequent operations never conflict or orphan nodes
+          this.activeSoundscapeNodes = null;
           if (nodes.gain && this.ctx && this.ctx.state === 'running') {
-            nodes.gain.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.3);
+            try {
+              nodes.gain.gain.cancelScheduledValues(this.ctx.currentTime);
+              nodes.gain.gain.setValueAtTime(nodes.gain.gain.value, this.ctx.currentTime);
+              nodes.gain.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.15);
+            } catch (err) {}
           }
           setTimeout(() => {
             try {
-              if (nodes.source) nodes.source.stop();
+              if (nodes.source) {
+                try { nodes.source.stop(); } catch (e) {}
+                try { nodes.source.disconnect(); } catch (e) {}
+              }
               if (nodes.oscillators) {
                 nodes.oscillators.forEach(osc => {
                   try { osc.stop(); } catch (err) {}
+                  try { osc.disconnect(); } catch (err) {}
                 });
               }
-              this.activeSoundscapeNodes = null;
+              if (nodes.gain) {
+                try { nodes.gain.disconnect(); } catch (e) {}
+              }
+              if (nodes.filter) {
+                try { nodes.filter.disconnect(); } catch (e) {}
+              }
             } catch (e) {}
-          }, 350);
+          }, 180);
         } catch (e) {
           this.activeSoundscapeNodes = null;
         }
@@ -751,8 +796,9 @@
         cycleDots: document.querySelectorAll('.cycle-dot'),
         cycleCountText: document.getElementById('cycle-count-text'),
 
-        // Soundscape Chips
+        // Soundscape Chips & Independent Tick Toggle
         soundscapeChips: document.querySelectorAll('.soundscape-chip'),
+        clockTickToggleBtn: document.getElementById('clock-tick-toggle-btn'),
 
         // Presets & Controls
         clockPresetsGroup: document.getElementById('clock-presets-group'),
@@ -808,16 +854,63 @@
       this.dom.tabModeStopwatch?.addEventListener('click', () => this.setClockMode('stopwatch'));
       this.dom.tabModeAmbient?.addEventListener('click', () => this.setClockMode('ambient'));
 
-      // Soundscapes Chips
+      // Soundscape Chips: Mutually Exclusive Ambient Audio (Off, Rain, 40Hz)
       this.dom.soundscapeChips.forEach(chip => {
         chip.addEventListener('click', (e) => {
           const btn = e.currentTarget;
-          const type = btn.getAttribute('data-soundscape');
+          const type = btn.getAttribute('data-soundscape') || 'off';
           this.dom.soundscapeChips.forEach(c => c.classList.remove('active'));
           btn.classList.add('active');
           this.sound.playClick();
-          this.sound.setSoundscape(type);
+
+          // Sync with customizer preferences and selector
+          if (this.app.customizer) {
+            this.app.customizer.prefs.soundscapeMode = type;
+            this.app.customizer.savePrefs();
+            if (this.app.customizer.soundscapeSelect) {
+              this.app.customizer.soundscapeSelect.value = type;
+            }
+          }
+
+          // If actively in deep focus sprint, transition soundscape immediately
+          if (this.isRunning && this.sessionType === 'focus') {
+            if (type !== 'off') {
+              this.sound.setSoundscape(type);
+            } else {
+              this.sound.stopSoundscape();
+            }
+          } else {
+            // Never play ambient audio when timer is paused or stopped
+            this.sound.stopSoundscape();
+          }
+
+          const labels = { off: 'Muted', rain: 'Soft Rain', gamma: '40Hz Gamma Focus' };
+          this.app.showToast(`Soundscape: ${labels[type] || type}`, 'graphic_eq');
         });
+      });
+
+      // Independent Mechanical Tick Toggle
+      this.dom.clockTickToggleBtn?.addEventListener('click', () => {
+        const nextState = !this.sound.tickingEnabled;
+        this.sound.setTicking(nextState);
+        this.dom.clockTickToggleBtn.classList.toggle('active', nextState);
+        this.dom.clockTickToggleBtn.setAttribute('aria-pressed', String(nextState));
+
+        if (this.app.customizer) {
+          this.app.customizer.prefs.mechanicalTicking = nextState;
+          this.app.customizer.savePrefs();
+          if (this.app.customizer.mechanicalTickingToggle) {
+            this.app.customizer.mechanicalTickingToggle.checked = nextState;
+          }
+        }
+
+        if (nextState) {
+          this.sound.playPocketTick();
+          this.app.showToast('Mechanical Tick: On', 'schedule');
+        } else {
+          this.sound.playClick();
+          this.app.showToast('Mechanical Tick: Muted', 'volume_off');
+        }
       });
 
       // Direct Task Selection from Pomodoro Dropdown
@@ -1436,10 +1529,14 @@
       this.initialRemainingSeconds = this.remainingSeconds;
 
       if (this.sessionType === 'focus') {
-        const mode = this.app.customizer?.prefs?.soundscapeMode || 'gamma-40';
+        const mode = this.app.customizer?.prefs?.soundscapeMode || 'off';
         if (mode && mode !== 'off') {
           this.sound.setSoundscape(mode);
+        } else {
+          this.sound.stopSoundscape();
         }
+      } else {
+        this.sound.stopSoundscape();
       }
     }
 
@@ -1823,7 +1920,7 @@
         ratchetSound: true,
         chimeSound: true,
         mechanicalTicking: true,
-        soundscapeMode: 'gamma-40',
+        soundscapeMode: 'off',
         needleStyle: 'sword',
         needleSweep: 'smooth',
         autostartBreaks: false,
@@ -1844,6 +1941,14 @@
           if (parsed.theme === 'pitch-black') {
             parsed.theme = 'frost-blue';
             parsed.pitchBlack = true;
+          }
+          // Normalize legacy soundscape values to standardized set (off, rain, gamma)
+          if (parsed.soundscapeMode === 'gamma-40' || parsed.soundscapeMode === 'theta-6') {
+            parsed.soundscapeMode = 'gamma';
+          } else if (parsed.soundscapeMode === 'pink-noise') {
+            parsed.soundscapeMode = 'rain';
+          } else if (!['off', 'rain', 'gamma'].includes(parsed.soundscapeMode)) {
+            parsed.soundscapeMode = 'off';
           }
           return { ...this.defaults, ...parsed };
         }
@@ -2077,7 +2182,13 @@
       snd.masterVolume = (this.prefs.masterVolume || 80) / 100;
       snd.clicksEnabled = Boolean(this.prefs.ratchetSound);
       snd.chimesEnabled = Boolean(this.prefs.chimeSound);
-      snd.soundscapeMode = this.prefs.soundscapeMode || 'gamma-40';
+      snd.setTicking(this.prefs.mechanicalTicking !== false);
+      const mode = (this.prefs.soundscapeMode === 'rain' || this.prefs.soundscapeMode === 'gamma') ? this.prefs.soundscapeMode : 'off';
+      snd.soundscapeMode = mode;
+
+      if (!snd.enabled) {
+        snd.stopSoundscape();
+      }
 
       if (this.app.dom.soundOnSvg && this.app.dom.soundOffSvg) {
         if (snd.enabled) {
@@ -2088,6 +2199,20 @@
           this.app.dom.soundOffSvg.classList.remove('hidden');
         }
       }
+
+      // Sync Tick toggle button in clock UI
+      const tickBtn = document.getElementById('clock-tick-toggle-btn');
+      if (tickBtn) {
+        const isTickActive = this.prefs.mechanicalTicking !== false;
+        tickBtn.classList.toggle('active', isTickActive);
+        tickBtn.setAttribute('aria-pressed', String(isTickActive));
+      }
+
+      // Sync Soundscape chips in clock UI
+      document.querySelectorAll('.soundscape-chip').forEach(chip => {
+        const chipMode = chip.getAttribute('data-soundscape');
+        chip.classList.toggle('active', chipMode === mode);
+      });
 
       this.savePrefs();
     }
@@ -2141,7 +2266,7 @@
       }
       if (this.ratchetToggle) this.ratchetToggle.checked = this.prefs.ratchetSound;
       if (this.chimeToggle) this.chimeToggle.checked = this.prefs.chimeSound;
-      if (this.soundscapeSelect) this.soundscapeSelect.value = this.prefs.soundscapeMode;
+      if (this.soundscapeSelect) this.soundscapeSelect.value = this.prefs.soundscapeMode || 'off';
 
       if (this.customColorPicker) this.customColorPicker.value = this.prefs.customColor || '#38bdf8';
       if (this.customHexInput) this.customHexInput.value = this.prefs.customColor || '#38bdf8';
@@ -2152,6 +2277,18 @@
       if (this.autostartToggle) this.autostartToggle.checked = Boolean(this.prefs.autostartBreaks);
       if (this.mechanicalTickingToggle) this.mechanicalTickingToggle.checked = this.prefs.mechanicalTicking !== false;
       if (this.needleSweepSelect) this.needleSweepSelect.value = this.prefs.needleSweep || 'smooth';
+
+      const tickBtn = document.getElementById('clock-tick-toggle-btn');
+      if (tickBtn) {
+        const isTickActive = this.prefs.mechanicalTicking !== false;
+        tickBtn.classList.toggle('active', isTickActive);
+        tickBtn.setAttribute('aria-pressed', String(isTickActive));
+      }
+
+      const activeSoundMode = (this.prefs.soundscapeMode === 'rain' || this.prefs.soundscapeMode === 'gamma') ? this.prefs.soundscapeMode : 'off';
+      document.querySelectorAll('.soundscape-chip').forEach(chip => {
+        chip.classList.toggle('active', chip.getAttribute('data-soundscape') === activeSoundMode);
+      });
 
       this.themeCards.forEach(card => {
         card.classList.toggle('active', card.dataset.theme === this.prefs.theme);
@@ -2266,11 +2403,18 @@
       });
 
       this.soundscapeSelect?.addEventListener('change', (e) => {
-        this.prefs.soundscapeMode = e.target.value;
+        const mode = e.target.value || 'off';
+        this.prefs.soundscapeMode = mode;
         this.applySoundPrefs(false);
         this.app.sound.playClick();
         if (this.app.chronoClock && this.app.chronoClock.isRunning && this.app.chronoClock.sessionType === 'focus') {
-          this.app.sound.setSoundscape(this.prefs.soundscapeMode);
+          if (mode !== 'off') {
+            this.app.sound.setSoundscape(mode);
+          } else {
+            this.app.sound.stopSoundscape();
+          }
+        } else {
+          this.app.sound.stopSoundscape();
         }
       });
 
@@ -2290,8 +2434,12 @@
 
       this.mechanicalTickingToggle?.addEventListener('change', (e) => {
         this.prefs.mechanicalTicking = e.target.checked;
-        this.savePrefs();
-        this.app.sound.playClick();
+        this.applySoundPrefs(false);
+        if (this.prefs.mechanicalTicking) {
+          this.app.sound.playPocketTick();
+        } else {
+          this.app.sound.playClick();
+        }
         const msg = this.prefs.mechanicalTicking ? 'Continuous mechanical ticking ON' : 'Mechanical ticking muted';
         this.app.showToast(msg, 'volume_up');
       });

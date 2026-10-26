@@ -168,5 +168,21 @@ assert(js.includes('makeSelectScrollable(this.dom.taskCategorySelect)'), 'Wheel 
 assert(js.includes('makeSelectScrollable(this.dom.taskPrioritySelect)'), 'Wheel scrolling enabled on task priority select');
 assert(js.includes('makeSelectScrollable(this.dom.categoryFilter)'), 'Wheel scrolling enabled on category filter');
 
+// -------------------------------------------------------------
+// Check 13: Independent Mechanical Tick & Mutually Exclusive Ambient Soundscapes
+// -------------------------------------------------------------
+console.log('\n--- 13. Independent Mechanical Tick & Ambient Soundscapes ---');
+assert(html.includes('id="clock-tick-toggle-btn"'), 'Independent Tick toggle button (#clock-tick-toggle-btn) present in HTML');
+assert(html.includes('data-soundscape="off"') && html.includes('data-soundscape="rain"') && html.includes('data-soundscape="gamma"'), 'Soundscape chips have mutually exclusive options: off, rain, gamma');
+assert(html.includes('<option value="off"') && html.includes('<option value="rain"') && html.includes('<option value="gamma"'), 'Customizer soundscape select contains normalized off, rain, gamma options');
+assert(css.includes('.tick-toggle-btn'), 'Dedicated CSS styling defined for .tick-toggle-btn');
+assert(css.includes('body[data-pitch-black="true"] .tick-toggle-btn'), 'Pitch black mode styling covers .tick-toggle-btn');
+assert(js.includes('this.tickingEnabled = true;'), 'MinimalSound has independent tickingEnabled state');
+assert(js.includes('setTicking(enabled)'), 'MinimalSound has setTicking method');
+assert(js.includes('this.activeSoundscapeNodes = null;'), 'MinimalSound.stopSoundscape clears activeSoundscapeNodes immediately to prevent runaway audio');
+assert(js.includes('soundscapeMode: \'off\''), 'Customizer defaults soundscapeMode to off (silent cockpit)');
+assert(js.includes('clockTickToggleBtn: document.getElementById(\'clock-tick-toggle-btn\')'), 'PomodoroChronoClock caches clockTickToggleBtn');
+assert(js.includes('this.sound.setTicking(nextState)'), 'Tick toggle button updates sound.tickingEnabled directly without muting soundscape');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);
