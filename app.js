@@ -760,6 +760,7 @@
 
         // Analog Dial Elements
         dialInteractiveZone: document.getElementById('dial-interactive-zone'),
+        dialDragTooltip: document.getElementById('dial-drag-tooltip'),
         analogClockSvg: document.getElementById('analog-clock-svg'),
         dialTicksGroup: document.getElementById('dial-ticks-group'),
         dialTimeArc: document.getElementById('dial-time-arc'),
@@ -1132,6 +1133,7 @@
       }
 
       if (newMode === 'pomodoro') {
+        this.dom.dialDragTooltip?.classList.remove('hidden');
         this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Deep Focus Sprint' : 'Resting Break';
         this.dom.clockSessionLabel.classList.remove('hidden');
         this.dom.clockTimeFormatWrap?.classList.add('hidden');
@@ -1165,6 +1167,7 @@
 
         this.setDurationPreset(this.durationMinutes);
       } else if (newMode === 'stopwatch') {
+        this.dom.dialDragTooltip?.classList.add('hidden');
         this.dom.clockSidebarCard?.classList.remove('is-extended-duration');
         this.dom.dialInteractiveZone?.classList.remove('is-extended-duration');
         this.dom.clockSkipBreakBtn?.classList.add('hidden');
@@ -1203,6 +1206,7 @@
 
         this.updateStopwatchDisplay();
       } else if (newMode === 'ambient') {
+        this.dom.dialDragTooltip?.classList.add('hidden');
         this.dom.clockSidebarCard?.classList.remove('is-extended-duration');
         this.dom.dialInteractiveZone?.classList.remove('is-extended-duration');
         this.dom.clockSkipBreakBtn?.classList.add('hidden');

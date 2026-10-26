@@ -214,5 +214,21 @@ assert(css.includes('body[data-pitch-black="true"] .m3-surface-card'), 'Cards ar
 assert(css.includes('body[data-pitch-black="true"] .customizer-dialog'), 'Customizer dialog is styled in pitch black mode');
 assert(css.includes('.m3-tonal-button {\n  background: rgba(var(--primary-rgb), 0.14);'), 'Tonal action buttons ("Verify & Complete") dynamically adapt to active theme palette');
 
+// -------------------------------------------------------------
+// Check 17: Dial Drag Guidance & Zero Clock Overlay Collision
+// -------------------------------------------------------------
+console.log('\n--- 17. Clock Face Unobstructed & Single-Line "Drag to move" ---');
+// Tooltip is placed OUTSIDE the dial-interaction-wrapper
+const wrapperIdx = html.indexOf('class="dial-interaction-wrapper"');
+const wrapperEnd = html.indexOf('</div>', html.indexOf('</svg>', wrapperIdx));
+const tooltipIdx = html.indexOf('id="dial-drag-tooltip"');
+assert(tooltipIdx > wrapperEnd, 'dial-drag-tooltip is placed outside dial-interaction-wrapper (zero overlay on clock face)');
+assert(html.includes('<span>Drag to move</span>'), 'Tooltip explicitly uses single-line phrase "Drag to move"');
+assert(css.includes('white-space: nowrap !important;'), 'Tooltip CSS enforces white-space: nowrap !important (no wrapping)');
+assert(css.includes('.dial-drag-tooltip {\n  position: static;'), 'Tooltip uses clean layout positioning rather than overlaying dial numerals');
+assert(js.includes('dialDragTooltip: document.getElementById(\'dial-drag-tooltip\')'), 'PomodoroChronoClock caches dialDragTooltip');
+assert(js.includes('this.dom.dialDragTooltip?.classList.remove(\'hidden\')'), 'Pomodoro mode displays drag guidance pill');
+assert(js.includes('this.dom.dialDragTooltip?.classList.add(\'hidden\')'), 'Stopwatch and ambient clock modes hide drag guidance pill');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);
