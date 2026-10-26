@@ -957,12 +957,10 @@ body {
    -------------------------------------------------------------------------- */
 .clock-dial-container {
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
   position: relative;
-  padding: 0.25rem 0 0.15rem 0;
-  gap: 0.35rem;
+  padding: 0.25rem 0;
 }
 
 .dial-interaction-wrapper {
@@ -1141,42 +1139,29 @@ body[data-pitch-black="true"] .date-window {
   stroke-width: 1.2;
 }
 
-/* Drag Guidance Pill (Cleanly positioned below dial, never overlapping dial face) */
+/* Drag Guidance Tooltip */
 .dial-drag-tooltip {
-  position: static;
-  transform: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  white-space: nowrap !important;
-  font-family: var(--font-family-base);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--md-sys-color-primary);
-  background: rgba(var(--primary-rgb), 0.1);
-  border: 1px solid rgba(var(--primary-rgb), 0.26);
-  padding: 0.22rem 0.75rem;
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.2rem 0.65rem;
   border-radius: var(--md-shape-corner-full);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  font-size: 0.68rem;
+  color: var(--md-sys-color-on-surface-variant);
   pointer-events: none;
-  user-select: none;
-  transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  white-space: nowrap !important;
+  z-index: 5;
 }
 
-.dial-drag-tooltip .material-symbols-rounded {
-  font-size: 14px;
-  line-height: 1;
-  color: var(--md-sys-color-primary);
-}
-
-.dial-interaction-wrapper:hover + .dial-drag-tooltip,
-.dial-interaction-wrapper.is-dragging + .dial-drag-tooltip {
-  background: rgba(var(--primary-rgb), 0.18);
-  border-color: var(--md-sys-color-primary);
-  box-shadow: 0 0 12px rgba(var(--primary-rgb), 0.35);
-  transform: translateY(-1px);
+.dial-interaction-wrapper:hover .dial-drag-tooltip {
+  opacity: 1;
 }
 
 .dial-drag-tooltip.hidden {
@@ -1184,17 +1169,9 @@ body[data-pitch-black="true"] .date-window {
 }
 
 body[data-pitch-black="true"] .dial-drag-tooltip {
-  background: #06080c !important;
+  background: rgba(0, 0, 0, 0.85) !important;
   border-color: rgba(var(--primary-rgb), 0.35) !important;
   color: var(--md-sys-color-primary) !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 10px rgba(var(--primary-rgb), 0.15) !important;
-}
-
-body[data-pitch-black="true"] .dial-interaction-wrapper:hover + .dial-drag-tooltip,
-body[data-pitch-black="true"] .dial-interaction-wrapper.is-dragging + .dial-drag-tooltip {
-  background: #090c12 !important;
-  border-color: var(--md-sys-color-primary) !important;
-  box-shadow: 0 0 16px rgba(var(--primary-rgb), 0.45) !important;
 }
 
 /* Digital Readout & Interactive Tap-to-Type Editor */
