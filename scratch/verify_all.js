@@ -196,5 +196,22 @@ assert(css.includes('m3DialogSlideIn'), 'Smooth dialog slide-in entrance animati
 assert(css.includes('checkmarkPop'), 'Smooth checkmark pop micro-animation defined');
 assert(css.includes('cubic-bezier(0.34, 1.56, 0.64, 1)'), 'Spring tactile bounce curve defined for switches & controls');
 
+// -------------------------------------------------------------
+// Check 15: Single Category Management Block (No Duplication)
+// -------------------------------------------------------------
+console.log('\n--- 15. Single Category Management Block ---');
+const catInputCount = (html.match(/id="customizer-cat-name-input"/g) || []).length;
+const catAddBtnCount = (html.match(/id="customizer-cat-add-btn"/g) || []).length;
+assert(catInputCount === 1, `Customizer category input appears exactly once (found ${catInputCount})`);
+assert(catAddBtnCount === 1, `Customizer category add button appears exactly once (found ${catAddBtnCount})`);
+
+// -------------------------------------------------------------
+// Check 16: Theme Preservation Over Pitch Black Canvas
+// -------------------------------------------------------------
+console.log('\n--- 16. Theme Preservation Over Pitch Black Canvas ---');
+assert(!css.includes('--md-sys-color-surface-container: #000000 !important;'), 'Pitch black does NOT wipe out theme surface container colors');
+assert(css.includes('body[data-pitch-black="true"] .m3-surface-card,\nbody[data-pitch-black="true"] .m3-clock-sidebar .m3-surface-card,\nbody[data-pitch-black="true"] .sidebar,\nbody[data-pitch-black="true"] .chrono-sidebar,\nbody[data-pitch-black="true"] .clock-sidebar-card {\n  background: var(--md-sys-color-surface-container) !important;'), 'Cards retain theme surface container over pitch black canvas');
+assert(css.includes('.m3-tonal-button {\n  background: rgba(var(--primary-rgb), 0.14);'), 'Tonal action buttons ("Verify & Complete") dynamically adapt to active theme palette');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

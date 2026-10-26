@@ -2107,6 +2107,13 @@
         document.body.style.setProperty('--primary-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
         document.body.style.setProperty('--theme-accent-gradient', `linear-gradient(135deg, ${formattedHex} 0%, rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.5) 100%)`);
         document.body.style.setProperty('--theme-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
+
+        const bgR = Math.round(rgb.r * 0.08);
+        const bgG = Math.round(rgb.g * 0.08);
+        const bgB = Math.round(rgb.b * 0.08);
+        document.body.style.setProperty('--md-sys-color-surface-container', `rgb(${18 + bgR}, ${20 + bgG}, ${25 + bgB})`);
+        document.body.style.setProperty('--md-sys-color-surface-container-high', `rgb(${24 + bgR}, ${26 + bgG}, ${32 + bgB})`);
+        document.body.style.setProperty('--md-sys-color-surface-container-highest', `rgb(${30 + bgR}, ${33 + bgG}, ${40 + bgB})`);
       }
 
       this.savePrefs();
@@ -2130,6 +2137,9 @@
         document.body.style.removeProperty('--primary-rgb');
         document.body.style.removeProperty('--theme-accent-gradient');
         document.body.style.removeProperty('--theme-glow');
+        document.body.style.removeProperty('--md-sys-color-surface-container');
+        document.body.style.removeProperty('--md-sys-color-surface-container-high');
+        document.body.style.removeProperty('--md-sys-color-surface-container-highest');
       }
 
       this.themeCards.forEach(card => {

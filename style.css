@@ -200,26 +200,19 @@ body[data-theme="onyx-carbon"] {
 }
 
 /* 7. Universal Pitch Black (True OLED / AMOLED Midnight Zero-Backlight Mode)
-   Applies true #000000 zero-backlight surfaces across ALL themes while keeping the active theme's primary/secondary/accent colors vibrant and completely uncorrupted */
+   Renders the global page canvas / backdrop in true pure #000000 (0% OLED light),
+   allowing cards, containers, sidebars, and dialogs to sit OVER the black canvas
+   with their rich theme colors, subtle glowing borders, and vibrant accents. */
 html[data-pitch-black="true"],
 body[data-pitch-black="true"] {
   --md-sys-color-surface: #000000 !important;
   --md-sys-color-surface-dim: #000000 !important;
-  --md-sys-color-surface-container-lowest: #000000 !important;
-  --md-sys-color-surface-container-low: #000000 !important;
-  --md-sys-color-surface-container: #000000 !important;
-  --md-sys-color-surface-container-high: #000000 !important;
-  --md-sys-color-surface-container-highest: #000000 !important;
-  --md-sys-color-surface-variant: #000000 !important;
-  --md-sys-color-outline-variant: rgba(255, 255, 255, 0.08) !important;
-  --md-sys-color-outline: rgba(255, 255, 255, 0.35) !important;
   background-color: #000000 !important;
   background: #000000 !important;
 }
 
 body[data-pitch-black="true"] .m3-ambient-glow {
-  display: none !important;
-  opacity: 0 !important;
+  opacity: 0.12 !important;
 }
 
 body[data-pitch-black="true"] .m3-app-shell,
@@ -230,78 +223,69 @@ body[data-pitch-black="true"] #app-container {
 
 body[data-pitch-black="true"] .m3-top-app-bar,
 body[data-pitch-black="true"] .app-header {
-  background: #000000 !important;
-  background-color: #000000 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-shadow: none !important;
+  background: rgba(0, 0, 0, 0.78) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border-bottom: 1px solid rgba(var(--primary-rgb), 0.16) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8) !important;
 }
 
+/* Cards & Surfaces: keep their rich theme surface container tint, framed with theme accent border */
 body[data-pitch-black="true"] .m3-surface-card,
 body[data-pitch-black="true"] .m3-clock-sidebar .m3-surface-card,
 body[data-pitch-black="true"] .sidebar,
 body[data-pitch-black="true"] .chrono-sidebar,
 body[data-pitch-black="true"] .clock-sidebar-card {
-  background: #000000 !important;
-  background-color: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.22) !important;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.9), 0 0 12px rgba(var(--primary-rgb), 0.08) !important;
 }
 
 body[data-pitch-black="true"] .m3-matrix-quadrant,
 body[data-pitch-black="true"] .quadrant-box {
-  background: #000000 !important;
-  background-color: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.2) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.85) !important;
 }
 
 body[data-pitch-black="true"] .quadrant-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-bottom: 1px solid rgba(var(--primary-rgb), 0.14) !important;
 }
 
 body[data-pitch-black="true"] .m3-task-card,
 body[data-pitch-black="true"] .task-card {
-  background: #000000 !important;
-  background-color: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background: var(--md-sys-color-surface-container-high, var(--md-sys-color-surface-container)) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.2) !important;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.85) !important;
 }
 
 body[data-pitch-black="true"] .m3-task-card:hover,
 body[data-pitch-black="true"] .task-card:hover {
-  background: #050608 !important;
-  background-color: #050608 !important;
-  border-color: rgba(var(--primary-rgb), 0.5) !important;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.8), 0 0 12px rgba(var(--primary-rgb), 0.2) !important;
+  border-color: rgba(var(--primary-rgb), 0.55) !important;
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.95), 0 0 16px rgba(var(--primary-rgb), 0.22) !important;
+  transform: translateY(-2px);
 }
 
-/* Modal Dialogs in Pitch Black (True OLED #000000 Surfaces) */
+/* Modal Dialogs in Pitch Black: sit over deep dark backdrop */
 body[data-pitch-black="true"] .m3-modal-scrim {
-  background: rgba(0, 0, 0, 0.92) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
+  background: rgba(0, 0, 0, 0.88) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
 }
 
 body[data-pitch-black="true"] .customizer-dialog,
 body[data-pitch-black="true"] .m3-dialog-card,
 body[data-pitch-black="true"] .form-dialog,
 body[data-pitch-black="true"] .m3-dialog-surface {
-  background: #000000 !important;
-  background-color: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.98), 0 0 24px rgba(var(--primary-rgb), 0.15) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border: 1.5px solid rgba(var(--primary-rgb), 0.32) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.96), 0 0 28px rgba(var(--primary-rgb), 0.2) !important;
 }
 
 body[data-pitch-black="true"] .dialog-header,
 body[data-pitch-black="true"] .dialog-actions-footer {
-  background: #000000 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: var(--md-sys-color-surface-container-highest, var(--md-sys-color-surface-container-high)) !important;
+  border-color: rgba(var(--primary-rgb), 0.14) !important;
 }
 
 body[data-pitch-black="true"] .customizer-section {
@@ -310,49 +294,49 @@ body[data-pitch-black="true"] .customizer-section {
 }
 
 body[data-pitch-black="true"] .pitch-black-master-card {
-  background: #000000 !important;
+  background: var(--md-sys-color-surface-container-highest, #1b2028) !important;
   border: 1.5px solid var(--md-sys-color-primary) !important;
-  box-shadow: 0 0 16px rgba(var(--primary-rgb), 0.3) !important;
+  box-shadow: 0 0 16px rgba(var(--primary-rgb), 0.35) !important;
 }
 
 body[data-pitch-black="true"] .theme-card {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
 body[data-pitch-black="true"] .theme-card:hover {
-  background: #06070a !important;
+  background: var(--md-sys-color-surface-container-high) !important;
   border-color: rgba(var(--primary-rgb), 0.5) !important;
 }
 
 body[data-pitch-black="true"] .theme-card.active {
-  background: #000000 !important;
+  background: var(--md-sys-color-surface-container-high) !important;
   border: 1.5px solid var(--md-sys-color-primary) !important;
   box-shadow: 0 0 0 1px var(--md-sys-color-primary), 0 0 16px rgba(var(--primary-rgb), 0.3) !important;
 }
 
 body[data-pitch-black="true"] .font-chip,
 body[data-pitch-black="true"] .needle-style-card {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
 body[data-pitch-black="true"] .font-chip:hover,
 body[data-pitch-black="true"] .needle-style-card:hover {
-  background: #06070a !important;
+  background: var(--md-sys-color-surface-container-high) !important;
   border-color: rgba(var(--primary-rgb), 0.45) !important;
 }
 
 body[data-pitch-black="true"] .font-chip.active,
 body[data-pitch-black="true"] .needle-style-card.active {
-  background: rgba(var(--primary-rgb), 0.16) !important;
+  background: rgba(var(--primary-rgb), 0.18) !important;
   border-color: var(--md-sys-color-primary) !important;
   color: var(--md-sys-color-primary) !important;
 }
 
 body[data-pitch-black="true"] .customizer-toggle-list {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.16) !important;
 }
 
 body[data-pitch-black="true"] .customizer-toggle-row {
@@ -360,20 +344,19 @@ body[data-pitch-black="true"] .customizer-toggle-row {
 }
 
 body[data-pitch-black="true"] .custom-swatch {
-  background: #000000 !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
 }
 
 body[data-pitch-black="true"] .custom-hex-input {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.25) !important;
 }
 
 body[data-pitch-black="true"] .m3-native-select,
 body[data-pitch-black="true"] .m3-text-input,
 body[data-pitch-black="true"] .m3-text-area {
-  background: #000000 !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border-color: rgba(var(--primary-rgb), 0.2) !important;
   color: #f1f5f9 !important;
 }
 
@@ -383,9 +366,9 @@ body[data-pitch-black="true"] .zen-mode-overlay {
 }
 
 body[data-pitch-black="true"] .zen-task-spotlight {
-  background: #000000 !important;
-  background-color: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1.5px solid rgba(var(--primary-rgb), 0.3) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.95), 0 0 24px rgba(var(--primary-rgb), 0.2) !important;
 }
 
 body[data-pitch-black="true"] .dial-face {
@@ -400,32 +383,33 @@ body[data-pitch-black="true"] .dial-inner-plate {
 
 body[data-pitch-black="true"] .dial-bezel,
 body[data-pitch-black="true"] .dial-bezel-outer {
-  stroke: rgba(255, 255, 255, 0.12) !important;
+  stroke: rgba(var(--primary-rgb), 0.25) !important;
 }
 
 body[data-pitch-black="true"] .dial-inner-track,
 body[data-pitch-black="true"] .dial-golden-ring {
-  stroke: rgba(255, 255, 255, 0.05) !important;
+  stroke: rgba(var(--primary-rgb), 0.15) !important;
 }
 
 body[data-pitch-black="true"] .m3-inline-preview {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.18) !important;
 }
 
 body[data-pitch-black="true"] .m3-segmented-button-container {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.2) !important;
 }
 
 body[data-pitch-black="true"] .m3-discipline-pill {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.2) !important;
 }
 
 body[data-pitch-black="true"] .clock-time-badge {
   background: rgba(0, 0, 0, 0.85) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.3) !important;
+  color: var(--md-sys-color-primary) !important;
 }
 
 body[data-pitch-black="true"] .time-type-input {
@@ -436,28 +420,28 @@ body[data-pitch-black="true"] .time-type-input {
 body[data-pitch-black="true"] .soundscape-chip,
 body[data-pitch-black="true"] .tick-toggle-btn,
 body[data-pitch-black="true"] .preset-chip {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: var(--md-sys-color-surface-container) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.2) !important;
 }
 
 body[data-pitch-black="true"] .soundscape-chip.active,
 body[data-pitch-black="true"] .tick-toggle-btn.active,
 body[data-pitch-black="true"] .preset-chip.active {
-  background: rgba(var(--primary-rgb), 0.2) !important;
+  background: rgba(var(--primary-rgb), 0.22) !important;
   border-color: var(--md-sys-color-primary) !important;
   color: var(--md-sys-color-primary) !important;
-  box-shadow: 0 0 12px rgba(var(--primary-rgb), 0.3) !important;
+  box-shadow: 0 0 14px rgba(var(--primary-rgb), 0.35) !important;
 }
 
 body[data-pitch-black="true"] #floating-theme-customizer-btn {
-  background: #000000 !important;
+  background: var(--md-sys-color-surface-container-high) !important;
   border: 1.5px solid var(--md-sys-color-primary) !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8), 0 0 16px rgba(var(--primary-rgb), 0.3) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8), 0 0 16px rgba(var(--primary-rgb), 0.35) !important;
 }
 
 body[data-pitch-black="true"] .frost-toast {
-  background: #000000 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.3) !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.95), 0 0 16px rgba(var(--primary-rgb), 0.25) !important;
 }
 
@@ -2491,10 +2475,10 @@ input[type="checkbox"]:checked::after,
 }
 
 .m3-tonal-button {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  border: none;
-  padding: 0.5rem 0.95rem;
+  background: rgba(var(--primary-rgb), 0.14);
+  color: var(--md-sys-color-primary);
+  border: 1px solid rgba(var(--primary-rgb), 0.3);
+  padding: 0.55rem 0.95rem;
   border-radius: var(--md-shape-corner-md);
   font-family: var(--font-family-base);
   font-size: 0.84rem;
@@ -2503,14 +2487,22 @@ input[type="checkbox"]:checked::after,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   width: 100%;
-  transition: all 0.2s var(--md-motion-easing-standard);
+  transition: all 0.22s var(--md-motion-easing-standard);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .m3-tonal-button:hover {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 4px 16px var(--theme-glow), 0 0 10px rgba(var(--primary-rgb), 0.25);
+  transform: translateY(-1px);
+}
+
+.m3-tonal-button:active {
+  transform: scale(0.98);
 }
 
 .m3-tonal-button .material-symbols-rounded {
