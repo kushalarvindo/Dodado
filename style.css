@@ -6429,53 +6429,6 @@ body[data-pitch-black="true"] .ai-method-card {
   border-color: rgba(var(--primary-rgb), 0.22) !important;
 }
 
-/* Floating Bottom AI Agent Quick-Add Button */
-.m3-bottom-ai-fab {
-  position: fixed;
-  bottom: 24px;
-  right: 180px;
-  height: 52px;
-  padding: 0 1.25rem;
-  border-radius: var(--md-shape-corner-full);
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-primary);
-  border: 1px solid rgba(var(--primary-rgb), 0.35);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  cursor: pointer;
-  z-index: 100;
-  transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
-  font-family: var(--font-family-base);
-  font-size: 0.88rem;
-  font-weight: 700;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-.m3-bottom-ai-fab:hover {
-  background: var(--md-sys-color-surface-container-highest);
-  border-color: var(--md-sys-color-primary);
-  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.6), 0 0 16px rgba(var(--primary-rgb), 0.35);
-  transform: translateY(-2px);
-}
-
-@media (max-width: 1140px) {
-  .m3-bottom-ai-fab {
-    bottom: 84px;
-    right: 24px;
-    height: 44px;
-    padding: 0 1rem;
-    font-size: 0.82rem;
-  }
-}
-
-body[data-pitch-black="true"] .m3-bottom-ai-fab {
-  background: #05070a !important;
-  border-color: rgba(var(--primary-rgb), 0.35) !important;
-}
-
 body[data-pitch-black="true"] .account-welcome-box,
 body[data-pitch-black="true"] .vault-compact-btn {
   background: #080a0e !important;

@@ -275,7 +275,7 @@ assert(html.includes('id="toggle-cloud-config-btn"'), 'Firebase backend configur
 // -------------------------------------------------------------
 console.log('\n--- 20. Gemini, ChatGPT & AI Agent Integration ---');
 assert(html.includes('id="open-ai-bridge-btn"'), 'AI Bridge trigger button (#open-ai-bridge-btn) exists in header');
-assert(html.includes('id="bottom-ai-bridge-fab"'), 'Floating AI Bridge button (#bottom-ai-bridge-fab) exists in action bar');
+assert(!html.includes('id="bottom-ai-bridge-fab"'), 'Floating AI Bridge button (#bottom-ai-bridge-fab) cleanly removed to prevent FAB overlap');
 assert(html.includes('id="ai-bridge-modal"'), 'Gemini & AI Agent Bridge modal (#ai-bridge-modal) exists');
 assert(html.includes('id="ai-raw-input"'), 'AI natural language paste input (#ai-raw-input) exists');
 assert(html.includes('id="ai-parse-btn"'), 'AI parse button (#ai-parse-btn) exists');
@@ -285,7 +285,7 @@ assert(html.includes('id="ai-copy-intent-prompt-btn"'), '1-Click URL Intent dire
 assert(html.includes('id="ai-gemini-schema-code"'), 'Gemini Tool Schema container exists');
 
 assert(css.includes('.ai-dialog'), 'CSS defines styling for .ai-dialog');
-assert(css.includes('.m3-bottom-ai-fab'), 'CSS defines styling for .m3-bottom-ai-fab');
+assert(!css.includes('.m3-bottom-ai-fab {'), 'CSS for .m3-bottom-ai-fab removed to eliminate layout collision');
 assert(css.includes('body[data-pitch-black="true"] .ai-dialog'), 'Pitch black mode covers .ai-dialog');
 
 assert(js.includes('class AIAgentBridge'), 'AIAgentBridge class defined in app.js');

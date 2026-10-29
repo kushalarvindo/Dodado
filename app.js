@@ -2542,6 +2542,11 @@
       this.initFirebaseIfConfigured();
       this.bindEvents();
       this.updateUI();
+
+      window.onGoogleLibraryLoad = () => {
+        this.initGoogleIdentityServices();
+      };
+      this.initGoogleIdentityServices();
     }
 
     cacheDOM() {
@@ -2654,13 +2659,18 @@
             client_id: clientId,
             callback: (response) => this.handleGoogleCredentialResponse(response)
           });
+          this.dom.googleGisContainer.innerHTML = '';
           google.accounts.id.renderButton(this.dom.googleGisContainer, {
             theme: 'outline',
             size: 'large',
             type: 'standard',
             shape: 'pill',
-            width: 280
+            width: 280,
+            logo_alignment: 'left'
           });
+          if (this.dom.googleSignInBtn) {
+            this.dom.googleSignInBtn.style.display = 'none';
+          }
         }
       } catch (e) {
         console.warn('GIS init error', e);
@@ -4978,17 +4988,14 @@
     updateFabPosition() {
       const sidebar = this.dom.clockSidebar || document.getElementById('clock-sidebar');
       const fab = this.dom.bottomNewTaskFab;
-      const aiFab = document.getElementById('bottom-ai-bridge-fab');
-      if (!sidebar) return;
+      if (!sidebar || !fab) return;
       if (window.innerWidth <= 1140) {
-        if (fab) fab.style.right = '';
-        if (aiFab) aiFab.style.right = '';
+        fab.style.right = '';
         return;
       }
       const rect = sidebar.getBoundingClientRect();
       const targetRight = Math.max(24, Math.round(window.innerWidth - rect.left + 20));
-      if (fab) fab.style.right = `${targetRight}px`;
-      if (aiFab) aiFab.style.right = `${targetRight + 155}px`;
+      fab.style.right = `${targetRight}px`;
     }
 
     render() {

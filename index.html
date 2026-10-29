@@ -18,7 +18,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   
   <!-- Official Google Identity Services (GIS) & Google Drive API SDK -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer onload="window.onGoogleLibraryLoad && window.onGoogleLibraryLoad()"></script>
   <script src="https://apis.google.com/js/api.js" async defer></script>
 
   <link rel="stylesheet" href="style.css">
@@ -720,12 +720,6 @@
     <span class="material-symbols-rounded fab-icon">add</span>
     <span class="fab-text">New Task</span>
     <span class="fab-kbd">N</span>
-  </button>
-
-  <!-- Floating Bottom AI Agent Quick-Add Button -->
-  <button id="bottom-ai-bridge-fab" class="m3-bottom-ai-fab" title="AI Quick Import (Gemini / ChatGPT)">
-    <span class="material-symbols-rounded fab-icon">auto_awesome</span>
-    <span class="fab-text">AI Bridge</span>
   </button>
 
   <!-- Mobile Floating Chrono Button (Appears on small screens to toggle clock) -->
