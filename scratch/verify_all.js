@@ -319,5 +319,26 @@ assert(parsedSample[0].estimatedMinutes === 45, `First task duration parsed as 4
 assert(parsedSample[1].priority === 'high', `Second task marked high priority (got ${parsedSample[1].priority})`);
 assert(parsedSample[1].estimatedMinutes === 60, `Second task duration parsed as 60m (got ${parsedSample[1].estimatedMinutes})`);
 
+// -------------------------------------------------------------
+// Check 21: UI/UX Pro Maxx & Real Google APIs (GIS + Drive Sync)
+// -------------------------------------------------------------
+console.log('\n--- 21. Senior Executive UI/UX & Real Google APIs (GIS + Drive) ---');
+assert(css.includes('color-scheme: dark;'), 'Universal color-scheme: dark defined in CSS (prevents white scrollbars)');
+assert(css.includes('.dialog-header {\n  padding: 1.4rem 1.75rem 1.15rem 1.75rem;'), 'dialog-header has standard inset padding (prevents icon badge sticking to corner)');
+assert(css.includes('.account-clean-container'), 'CSS defines styles for .account-clean-container');
+assert(css.includes('.account-welcome-box'), 'CSS defines styles for .account-welcome-box');
+assert(css.includes('.account-vault-grid'), 'CSS defines styles for .account-vault-grid');
+assert(css.includes('.vault-compact-btn'), 'CSS defines styles for .vault-compact-btn');
+assert(!html.includes('id="auth-google-name"'), 'Fake display name input removed from auth-modal');
+assert(!html.includes('id="auth-google-email"'), 'Fake email input removed from auth-modal');
+assert(html.includes('https://accounts.google.com/gsi/client'), 'Google Identity Services SDK script included');
+assert(html.includes('https://apis.google.com/js/api.js'), 'Google APIs Client SDK script included');
+assert(html.includes('id="google-gis-btn-container"'), 'Official GIS button container present in HTML');
+assert(html.includes('id="cfg-google-client-id"'), 'Google Cloud OAuth Client ID input present in HTML');
+assert(js.includes('getGoogleClientId('), 'AuthManager has getGoogleClientId method');
+assert(js.includes('handleGoogleOAuthSuccess('), 'AuthManager has handleGoogleOAuthSuccess method');
+assert(js.includes('syncToGoogleDrive('), 'AuthManager has syncToGoogleDrive method');
+assert(js.includes('initGoogleIdentityServices('), 'AuthManager has initGoogleIdentityServices method');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

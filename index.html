@@ -16,6 +16,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  
+  <!-- Official Google Identity Services (GIS) & Google Drive API SDK -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
 
   <link rel="stylesheet" href="style.css">
 </head>
@@ -1390,11 +1394,16 @@
     <div class="m3-dialog-card account-dialog">
       <div class="dialog-header">
         <div class="dialog-icon-badge" id="account-dialog-icon">
-          <span class="material-symbols-rounded">cloud_sync</span>
+          <svg class="google-logo-svg" viewBox="0 0 24 24" width="22" height="22">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.33 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+          </svg>
         </div>
         <div class="dialog-header-text">
-          <h3 id="account-modal-heading" class="dialog-heading">Account &amp; Cloud Backup</h3>
-          <span class="dialog-subheading">Dodado Safe Progress Sync</span>
+          <h3 id="account-modal-heading" class="dialog-heading">Google Account &amp; Sync</h3>
+          <span class="dialog-subheading">Personal Workspace • Google Drive Sync</span>
         </div>
         <button type="button" id="close-account-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -1402,61 +1411,76 @@
       </div>
 
       <div class="dialog-scrollable-body account-dialog-body">
-        <!-- Profile Overview Card -->
-        <div class="account-profile-card" id="account-profile-card">
-          <div class="account-avatar-wrapper">
-            <div class="account-avatar-circle" id="account-avatar-circle">
-              <span class="material-symbols-rounded">person</span>
-            </div>
-            <img id="account-avatar-img" class="account-avatar-img hidden" src="" alt="Google Profile" />
+        <!-- Guest Mode View (Clean, uncluttered, centered) -->
+        <div class="account-clean-container" id="guest-auth-section">
+          <div class="account-welcome-box">
+            <span class="account-status-pill guest-pill">Guest Mode (Local Offline)</span>
+            <h4 class="account-welcome-title">Sync with Google Account</h4>
+            <p class="account-welcome-sub">Back up tasks, categories, and focus timer streaks securely to your personal Google Cloud &amp; Drive.</p>
           </div>
-          <div class="account-info-details">
-            <div class="account-name-row">
-              <h4 class="account-display-name" id="account-display-name">Guest User</h4>
-              <span class="account-tier-badge" id="account-tier-badge">Guest Mode</span>
-            </div>
-            <p class="account-email" id="account-email">Local offline workspace &bull; No account connected</p>
+
+          <!-- Official Google Sign-In Button -->
+          <div class="google-signin-wrapper">
+            <button type="button" id="google-signin-btn" class="google-auth-button friendly-google-btn" title="Sign in with your Google Account">
+              <svg class="google-logo-svg" viewBox="0 0 24 24" width="20" height="20">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.33 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+              </svg>
+              <span>Continue with Google</span>
+            </button>
+            <div id="google-gis-btn-container" class="google-gis-container"></div>
+            <span class="auth-security-subtext">Zero breach • Authenticated via Google Identity Services</span>
+          </div>
+
+          <!-- Symmetrical 2-Column Backup Vault -->
+          <div class="account-vault-grid">
+            <button type="button" id="account-export-data-btn" class="vault-compact-btn" title="Download backup of all tasks">
+              <span class="material-symbols-rounded">download</span>
+              <span>Export Tasks (JSON)</span>
+            </button>
+            <button type="button" id="account-import-data-btn" class="vault-compact-btn" title="Restore tasks from file">
+              <span class="material-symbols-rounded">upload</span>
+              <span>Restore from File</span>
+            </button>
+            <input type="file" id="account-import-file-input" accept=".json,application/json" class="hidden">
           </div>
         </div>
 
-        <!-- Sign In with Google Section (Shown in Guest Mode) -->
-        <div class="auth-action-box guest-auth-box" id="guest-auth-section">
-          <div class="auth-prompt-header">
-            <h5 class="auth-prompt-title">Safeguard Your Progress</h5>
-            <p class="auth-prompt-sub">Sign in with Google to automatically sync tasks, categories, and focus timer streaks in the cloud.</p>
+        <!-- Signed-In View (Clean profile & cloud sync) -->
+        <div class="account-clean-container hidden" id="user-auth-section">
+          <!-- Profile Card -->
+          <div class="account-profile-card" id="account-profile-card">
+            <div class="account-avatar-wrapper">
+              <div class="account-avatar-circle" id="account-avatar-circle">
+                <span class="material-symbols-rounded">person</span>
+              </div>
+              <img id="account-avatar-img" class="account-avatar-img hidden" src="" alt="Google Profile" />
+            </div>
+            <div class="account-info-details">
+              <div class="account-name-row">
+                <h4 class="account-display-name" id="account-display-name">Google User</h4>
+                <span class="account-tier-badge" id="account-tier-badge">Google Verified</span>
+              </div>
+              <p class="account-email" id="account-email">user@gmail.com</p>
+            </div>
           </div>
-          
-          <button type="button" id="google-signin-btn" class="google-auth-button friendly-google-btn" title="Continue with Google Account">
-            <svg class="google-logo-svg" viewBox="0 0 24 24" width="20" height="20">
-              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.33 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-            </svg>
-            <span class="google-btn-text">Continue with Google</span>
-          </button>
 
-          <div class="guest-safety-note">
-            <span class="material-symbols-rounded">verified_user</span>
-            <span>Guest tasks and settings are safely preserved and merged upon sign in.</span>
-          </div>
-        </div>
-
-        <!-- Signed-In Cloud Status Box (Shown when Signed in) -->
-        <div class="auth-action-box hidden" id="user-auth-section">
+          <!-- Cloud Sync Card -->
           <div class="cloud-sync-status-card">
             <div class="sync-card-header">
               <div class="sync-health-tag synced" id="sync-health-tag">
                 <span class="sync-pulse-dot"></span>
-                <span id="sync-health-text">Cloud Sync Active</span>
+                <span id="sync-health-text">Google Cloud Sync Active</span>
               </div>
-              <span class="sync-last-time" id="sync-last-time">Last backed up: Just now</span>
+              <span class="sync-last-time" id="sync-last-time">Last synced: Just now</span>
             </div>
 
             <div class="sync-stats-grid">
               <div class="sync-stat-item">
                 <span class="sync-stat-number" id="sync-stat-tasks">0</span>
-                <span class="sync-stat-caption">Tasks Backed Up</span>
+                <span class="sync-stat-caption">Tasks Synced</span>
               </div>
               <div class="sync-stat-item">
                 <span class="sync-stat-number" id="sync-stat-categories">0</span>
@@ -1469,11 +1493,11 @@
             </div>
 
             <div class="sync-buttons-row">
-              <button type="button" id="manual-sync-btn" class="m3-tonal-button" title="Upload latest progress to cloud">
-                <span class="material-symbols-rounded">sync</span>
-                <span>Sync Now</span>
+              <button type="button" id="manual-sync-btn" class="m3-tonal-button">
+                <span class="material-symbols-rounded">cloud_sync</span>
+                <span>Sync to Google Drive</span>
               </button>
-              <button type="button" id="sign-out-btn" class="m3-text-button text-error" title="Sign out to Guest Mode">
+              <button type="button" id="sign-out-btn" class="m3-text-button text-error">
                 <span class="material-symbols-rounded">logout</span>
                 <span>Sign Out</span>
               </button>
@@ -1481,54 +1505,24 @@
           </div>
         </div>
 
-        <!-- Safe Progress & Data Vault Section (Available in Both Modes) -->
-        <div class="account-vault-section">
-          <div class="vault-section-title">
-            <span class="material-symbols-rounded">security</span>
-            <span>Safe Progress Vault</span>
-          </div>
-          
-          <div class="vault-actions-grid">
-            <button type="button" id="account-export-data-btn" class="vault-action-card" title="Download backup of all tasks and progress">
-              <div class="vault-card-icon">
-                <span class="material-symbols-rounded">download</span>
-              </div>
-              <div class="vault-card-info">
-                <span class="vault-card-title">Export Backup (JSON)</span>
-                <span class="vault-card-desc">Download offline copy of tasks and stats</span>
-              </div>
-            </button>
-
-            <button type="button" id="account-import-data-btn" class="vault-action-card" title="Restore tasks from backup file">
-              <div class="vault-card-icon">
-                <span class="material-symbols-rounded">upload_file</span>
-              </div>
-              <div class="vault-card-info">
-                <span class="vault-card-title">Restore Backup</span>
-                <span class="vault-card-desc">Safely load progress from JSON file</span>
-              </div>
-            </button>
-            <input type="file" id="account-import-file-input" accept=".json,application/json" class="hidden">
-          </div>
-        </div>
-
-        <!-- Optional Cloud Backend Settings Collapsible -->
+        <!-- Optional Google Cloud OAuth Client ID Configuration -->
         <div class="account-config-collapse">
           <button type="button" id="toggle-cloud-config-btn" class="config-collapse-toggle">
-            <span class="material-symbols-rounded">settings_ethernet</span>
-            <span>Custom Firebase Cloud Backend (Optional)</span>
+            <span class="material-symbols-rounded">settings</span>
+            <span>Google Cloud OAuth Client ID (Optional)</span>
             <span class="material-symbols-rounded collapse-arrow" id="collapse-arrow-icon">expand_more</span>
           </button>
           <div class="config-collapse-body hidden" id="cloud-config-body">
-            <p class="config-hint">Connect your own Firebase project for live multi-device Firestore synchronization. By default, Dodado secures your data in your account vault.</p>
+            <p class="config-hint">Enter your Google Cloud Web Client ID (from console.cloud.google.com) to authenticate directly with your custom Google API credentials and Google Drive scope.</p>
             <div class="config-fields-grid">
-              <input type="text" id="cfg-firebase-api-key" class="m3-text-input" placeholder="Firebase apiKey">
-              <input type="text" id="cfg-firebase-project-id" class="m3-text-input" placeholder="Firebase projectId">
-              <input type="text" id="cfg-firebase-auth-domain" class="m3-text-input" placeholder="authDomain (e.g. app.firebaseapp.com)">
+              <input type="text" id="cfg-google-client-id" class="m3-text-input" placeholder="Google OAuth Client ID (e.g. 12345...apps.googleusercontent.com)">
+              <input type="text" id="cfg-firebase-api-key" class="m3-text-input" placeholder="Firebase apiKey (Optional)">
+              <input type="text" id="cfg-firebase-project-id" class="m3-text-input" placeholder="Firebase projectId (Optional)">
+              <input type="text" id="cfg-firebase-auth-domain" class="m3-text-input" placeholder="authDomain (Optional)">
             </div>
             <button type="button" id="save-cloud-config-btn" class="m3-btn-tonal-sm" style="margin-top: 0.4rem; align-self: flex-start;">
               <span class="material-symbols-rounded">save</span>
-              <span>Save Custom Backend</span>
+              <span>Save Credentials</span>
             </button>
           </div>
         </div>
@@ -1692,7 +1686,7 @@
         </div>
         <div class="dialog-header-text">
           <h3 id="auth-modal-heading" class="dialog-heading">Google Account Sign In</h3>
-          <span class="dialog-subheading">Secure Authentication &bull; Safe Cloud Backup</span>
+          <span class="dialog-subheading">Google Identity Services &bull; OAuth 2.0</span>
         </div>
         <button type="button" id="close-auth-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -1700,28 +1694,20 @@
       </div>
 
       <div class="dialog-scrollable-body auth-dialog-body">
-        <p class="auth-dialog-intro">Connect your Google account to automatically safeguard your tasks, custom categories, and daily focus stats in your personal cloud vault.</p>
-        
-        <div class="google-auth-options">
-          <div class="auth-input-group">
-            <label class="m3-input-label" for="auth-google-name">Display Name</label>
-            <input type="text" id="auth-google-name" class="m3-text-input" placeholder="e.g. Alex Johnson" value="Alex Johnson" required>
-          </div>
-
-          <div class="auth-input-group">
-            <label class="m3-input-label" for="auth-google-email">Google Account Email</label>
-            <input type="email" id="auth-google-email" class="m3-text-input" placeholder="name@gmail.com" value="alex.dodado@gmail.com" required>
-          </div>
+        <div class="account-welcome-box">
+          <span class="account-status-pill guest-pill">Authenticated via Google</span>
+          <h4 class="account-welcome-title">Zero Data Leakage</h4>
+          <p class="account-welcome-sub">Sign in with your Google Account to safely store and synchronize your tasks in your personal Google Drive.</p>
         </div>
 
         <div class="auth-security-badges">
           <div class="sec-badge-item">
             <span class="material-symbols-rounded">verified_user</span>
-            <span>Zero Data Leakage &bull; End-to-End Local + Cloud Storage</span>
+            <span>Zero Breach &bull; Authenticated by Google Identity Services</span>
           </div>
           <div class="sec-badge-item">
             <span class="material-symbols-rounded">cloud_done</span>
-            <span>Automatic continuous progress backups</span>
+            <span>Private Google Drive storage (dodado_tasks.json)</span>
           </div>
         </div>
       </div>
@@ -1735,7 +1721,7 @@
             <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z"/>
             <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
           </svg>
-          <span>Connect Google Account</span>
+          <span>Continue with Google</span>
         </button>
       </div>
     </div>

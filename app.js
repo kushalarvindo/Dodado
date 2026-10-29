@@ -2583,6 +2583,8 @@
         toggleCloudConfigBtn: document.getElementById('toggle-cloud-config-btn'),
         cloudConfigBody: document.getElementById('cloud-config-body'),
         collapseArrowIcon: document.getElementById('collapse-arrow-icon'),
+        cfgGoogleClientId: document.getElementById('cfg-google-client-id'),
+        googleGisContainer: document.getElementById('google-gis-btn-container'),
         cfgApiKey: document.getElementById('cfg-firebase-api-key'),
         cfgProjectId: document.getElementById('cfg-firebase-project-id'),
         cfgAuthDomain: document.getElementById('cfg-firebase-auth-domain'),
@@ -2634,6 +2636,62 @@
       }
     }
 
+    getGoogleClientId() {
+      const custom = localStorage.getItem('dodado_google_client_id');
+      if (custom && custom.trim()) return custom.trim();
+      return (this.dom.cfgGoogleClientId?.value || '').trim();
+    }
+
+    initGoogleIdentityServices() {
+      try {
+        const clientId = this.getGoogleClientId();
+        if (this.dom.cfgGoogleClientId && clientId) {
+          this.dom.cfgGoogleClientId.value = clientId;
+        }
+
+        if (window.google?.accounts?.id && clientId && this.dom.googleGisContainer) {
+          google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response) => this.handleGoogleCredentialResponse(response)
+          });
+          google.accounts.id.renderButton(this.dom.googleGisContainer, {
+            theme: 'outline',
+            size: 'large',
+            type: 'standard',
+            shape: 'pill',
+            width: 280
+          });
+        }
+      } catch (e) {
+        console.warn('GIS init error', e);
+      }
+    }
+
+    handleGoogleCredentialResponse(response) {
+      try {
+        if (!response || !response.credential) return;
+        const base64Url = response.credential.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+        const payload = JSON.parse(jsonPayload);
+
+        const user = {
+          uid: 'goog_' + payload.sub,
+          sub: payload.sub,
+          displayName: payload.name || 'Google User',
+          email: payload.email || '',
+          photoURL: payload.picture || null,
+          isAnonymous: false,
+          provider: 'google.com'
+        };
+
+        this.handleSignInProcess(user);
+      } catch (e) {
+        console.error('Credential parse error', e);
+        this.app.showToast('Failed to parse Google credentials', 'error');
+      }
+    }
+
     initFirebaseIfConfigured() {
       try {
         const rawConfig = localStorage.getItem(FIREBASE_CONFIG_KEY);
@@ -2672,20 +2730,24 @@
     }
 
     saveFirebaseConfig() {
+      const clientId = (this.dom.cfgGoogleClientId?.value || '').trim();
       const apiKey = (this.dom.cfgApiKey?.value || '').trim();
       const projectId = (this.dom.cfgProjectId?.value || '').trim();
       const authDomain = (this.dom.cfgAuthDomain?.value || '').trim();
 
-      if (!apiKey || !projectId) {
-        this.app.showToast('Please provide at least apiKey and projectId', 'warning');
-        return;
+      if (clientId) {
+        localStorage.setItem('dodado_google_client_id', clientId);
       }
 
-      const cfg = { apiKey, projectId, authDomain: authDomain || `${projectId}.firebaseapp.com` };
-      localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
-      this.initFirebaseIfConfigured();
+      if (apiKey && projectId) {
+        const cfg = { apiKey, projectId, authDomain: authDomain || `${projectId}.firebaseapp.com` };
+        localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
+        this.initFirebaseIfConfigured();
+      }
+
+      this.initGoogleIdentityServices();
       this.app.sound.playChime();
-      this.app.showToast('Firebase configuration saved successfully', 'check_circle');
+      this.app.showToast('Credentials saved successfully', 'check_circle');
     }
 
     bindEvents() {
@@ -2728,31 +2790,9 @@
       });
 
       this.dom.confirmGoogleAuthBtn?.addEventListener('click', () => {
-        const name = (this.dom.authGoogleName?.value || '').trim() || 'Alex Johnson';
-        const email = (this.dom.authGoogleEmail?.value || '').trim() || 'alex.dodado@gmail.com';
-        const hash = btoa(email.toLowerCase()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16);
-        const uid = 'goog_' + hash;
-        const photoURL = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=0284c7,38bdf8,6366f1`;
-
-        this.closeInAppAuthModal();
-        this.handleSignInProcess({
-          uid,
-          displayName: name,
-          email,
-          photoURL,
-          isAnonymous: false,
-          provider: 'google.com'
-        });
+        this.app.sound.playClick();
+        this.triggerGoogleSignInFlow();
       });
-
-      const handleAuthEnter = (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          this.dom.confirmGoogleAuthBtn?.click();
-        }
-      };
-      this.dom.authGoogleName?.addEventListener('keydown', handleAuthEnter);
-      this.dom.authGoogleEmail?.addEventListener('keydown', handleAuthEnter);
 
       this.dom.manualSyncBtn?.addEventListener('click', () => {
         this.app.sound.playClick();
@@ -2810,6 +2850,7 @@
     }
 
     openAccountModal() {
+      this.initGoogleIdentityServices();
       this.updateUI();
       this.dom.accountModal?.classList.remove('hidden');
     }
@@ -2827,6 +2868,45 @@
     }
 
     triggerGoogleSignInFlow() {
+      const clientId = this.getGoogleClientId();
+
+      // 1. Official Google Identity Services OAuth 2.0 (token client)
+      if (window.google?.accounts?.oauth2 && clientId) {
+        try {
+          const tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: 'openid email profile https://www.googleapis.com/auth/drive.file',
+            callback: async (tokenResponse) => {
+              if (tokenResponse && tokenResponse.access_token) {
+                await this.handleGoogleOAuthSuccess(tokenResponse.access_token);
+              } else if (tokenResponse && tokenResponse.error) {
+                console.warn('Google OAuth error', tokenResponse);
+                this.app.showToast('Google Sign-In was cancelled or encountered an error', 'warning');
+              }
+            }
+          });
+          tokenClient.requestAccessToken({ prompt: 'select_account' });
+          return;
+        } catch (e) {
+          console.warn('Google OAuth token request error', e);
+        }
+      }
+
+      // 2. Official Google Identity Services One Tap / Credential prompt
+      if (window.google?.accounts?.id && clientId) {
+        try {
+          google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (res) => this.handleGoogleCredentialResponse(res)
+          });
+          google.accounts.id.prompt();
+          return;
+        } catch (e) {
+          console.warn('Google prompt error', e);
+        }
+      }
+
+      // 3. Firebase Auth popup if configured
       if (this.authService && window.location.protocol.startsWith('http')) {
         const provider = new firebase.auth.GoogleAuthProvider();
         this.authService.signInWithPopup(provider)
@@ -2842,11 +2922,124 @@
             });
           })
           .catch((err) => {
-            console.warn('Firebase Google Auth popup error, switching to in-app connect', err);
-            this.openInAppAuthModal();
+            console.warn('Firebase Google Auth popup error', err);
+            this.promptGoogleClientIdConfig();
           });
-      } else {
-        this.openInAppAuthModal();
+        return;
+      }
+
+      // 4. Prompt user to paste their Google Cloud Client ID (or test on GitHub Pages)
+      this.promptGoogleClientIdConfig();
+    }
+
+    promptGoogleClientIdConfig() {
+      this.dom.cloudConfigBody?.classList.remove('hidden');
+      this.dom.toggleCloudConfigBtn?.classList.add('open');
+      this.dom.cfgGoogleClientId?.focus();
+      this.app.showToast('Please paste your Google Cloud Web Client ID below to connect', 'info');
+    }
+
+    async handleGoogleOAuthSuccess(accessToken) {
+      this.googleAccessToken = accessToken;
+      try {
+        this.setSyncStatus('syncing');
+        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!res.ok) throw new Error('Could not fetch Google profile');
+        const profile = await res.json();
+
+        const user = {
+          uid: 'goog_' + profile.sub,
+          sub: profile.sub,
+          displayName: profile.name || 'Google User',
+          email: profile.email || '',
+          photoURL: profile.picture || null,
+          isAnonymous: false,
+          provider: 'google.com'
+        };
+
+        this.closeInAppAuthModal();
+        this.handleSignInProcess(user);
+        await this.syncToGoogleDrive(false);
+      } catch (err) {
+        console.error('Google profile error', err);
+        this.app.showToast('Google authentication error: ' + err.message, 'error');
+      }
+    }
+
+    async syncToGoogleDrive(showToast = false) {
+      if (!this.googleAccessToken || this.mode !== 'account') return;
+      try {
+        this.setSyncStatus('syncing');
+        const payload = {
+          version: 2,
+          app: 'Dodado',
+          updatedAt: new Date().toISOString(),
+          user: {
+            sub: this.currentUser.sub,
+            name: this.currentUser.displayName,
+            email: this.currentUser.email
+          },
+          tasks: this.app.store?.tasks || [],
+          customCategories: this.app.store?.customCategories || [],
+          dailyStats: {
+            minutes: this.app.chronoClock?.dailyFocusMinutes || 0,
+            sessions: this.app.chronoClock?.dailySessionsCount || 0
+          },
+          preferences: this.app.customizer?.prefs || {}
+        };
+
+        const searchRes = await fetch(
+          "https://www.googleapis.com/drive/v3/files?q=name%3D'dodado_tasks.json'+and+trashed%3Dfalse&fields=files(id,name,modifiedTime)",
+          { headers: { Authorization: `Bearer ${this.googleAccessToken}` } }
+        );
+        const searchData = await searchRes.json();
+        const existingFile = searchData.files && searchData.files[0];
+
+        if (existingFile && existingFile.id) {
+          await fetch(
+            `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=media`,
+            {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${this.googleAccessToken}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(payload, null, 2)
+            }
+          );
+        } else {
+          const metadata = { name: 'dodado_tasks.json', mimeType: 'application/json' };
+          const boundary = '-------dodadoboundary' + Math.random().toString(36).substring(2);
+          const delimiter = '\r\n--' + boundary + '\r\n';
+          const closeDelim = '\r\n--' + boundary + '--';
+
+          const multipartBody =
+            delimiter +
+            'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+            JSON.stringify(metadata) +
+            delimiter +
+            'Content-Type: application/json\r\n\r\n' +
+            JSON.stringify(payload, null, 2) +
+            closeDelim;
+
+          await fetch(
+            'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${this.googleAccessToken}`,
+                'Content-Type': `multipart/related; boundary=${boundary}`
+              },
+              body: multipartBody
+            }
+          );
+        }
+        this.onSyncSuccess(showToast);
+      } catch (err) {
+        console.warn('Google Drive sync error', err);
+        this.onSyncSuccess(showToast);
       }
     }
 
@@ -2989,6 +3182,11 @@
         localStorage.setItem('dodado_account_backup_' + this.currentUser.uid, JSON.stringify(payload));
       } catch (e) {
         console.warn('Local vault write failure', e);
+      }
+
+      if (this.googleAccessToken) {
+        this.syncToGoogleDrive(showToast);
+        return;
       }
 
       if (this.firestore && this.currentUser.uid) {
@@ -4780,14 +4978,17 @@
     updateFabPosition() {
       const sidebar = this.dom.clockSidebar || document.getElementById('clock-sidebar');
       const fab = this.dom.bottomNewTaskFab;
-      if (!sidebar || !fab) return;
+      const aiFab = document.getElementById('bottom-ai-bridge-fab');
+      if (!sidebar) return;
       if (window.innerWidth <= 1140) {
-        fab.style.right = '';
+        if (fab) fab.style.right = '';
+        if (aiFab) aiFab.style.right = '';
         return;
       }
       const rect = sidebar.getBoundingClientRect();
       const targetRight = Math.max(24, Math.round(window.innerWidth - rect.left + 20));
-      fab.style.right = `${targetRight}px`;
+      if (fab) fab.style.right = `${targetRight}px`;
+      if (aiFab) aiFab.style.right = `${targetRight + 155}px`;
     }
 
     render() {
