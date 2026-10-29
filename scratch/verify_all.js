@@ -257,5 +257,67 @@ assert(js.includes('completeSignIn('), 'AuthManager has completeSignIn method');
 assert(js.includes('signOut()'), 'AuthManager has signOut method');
 assert(js.includes('this.app?.auth?.triggerAutoSync()'), 'FrostStore mutations automatically trigger cloud auto-sync');
 
+// -------------------------------------------------------------
+// Check 19: Scrollbar Aesthetics, Modal Symmetry & Friendly Sign-in
+// -------------------------------------------------------------
+console.log('\n--- 19. Modal Scrollbar Aesthetics & Friendly Sign-in ---');
+assert(css.includes('scrollbar-width: thin;'), 'CSS specifies modern scrollbar-width: thin');
+assert(css.includes('scrollbar-color: rgba(var(--primary-rgb)'), 'CSS defines dynamic themed scrollbar-color');
+assert(css.includes('::-webkit-scrollbar'), 'CSS defines universal WebKit scrollbar rules');
+assert(css.includes('.account-dialog-body::-webkit-scrollbar'), 'CSS defines dedicated dark scrollbar for account dialog body');
+assert(css.includes('.ai-dialog-body'), 'CSS defines styles for AI bridge dialog body');
+assert(!html.includes('class="auth-callout-icon"'), 'Redundant duplicate Google icon removed from account dialog');
+assert(html.includes('Continue with Google'), 'Friendly "Continue with Google" sign-in label in place');
+assert(html.includes('id="toggle-cloud-config-btn"'), 'Firebase backend configuration is neatly collapsed by default');
+
+// -------------------------------------------------------------
+// Check 20: Gemini, ChatGPT & AI Agent Integration Bridge
+// -------------------------------------------------------------
+console.log('\n--- 20. Gemini, ChatGPT & AI Agent Integration ---');
+assert(html.includes('id="open-ai-bridge-btn"'), 'AI Bridge trigger button (#open-ai-bridge-btn) exists in header');
+assert(html.includes('id="bottom-ai-bridge-fab"'), 'Floating AI Bridge button (#bottom-ai-bridge-fab) exists in action bar');
+assert(html.includes('id="ai-bridge-modal"'), 'Gemini & AI Agent Bridge modal (#ai-bridge-modal) exists');
+assert(html.includes('id="ai-raw-input"'), 'AI natural language paste input (#ai-raw-input) exists');
+assert(html.includes('id="ai-parse-btn"'), 'AI parse button (#ai-parse-btn) exists');
+assert(html.includes('id="ai-paste-clipboard-btn"'), 'Clipboard paste button (#ai-paste-clipboard-btn) exists');
+assert(html.includes('id="ai-import-drive-file-btn"'), 'Google Drive import button (#ai-import-drive-file-btn) exists');
+assert(html.includes('id="ai-copy-intent-prompt-btn"'), '1-Click URL Intent directive button exists');
+assert(html.includes('id="ai-gemini-schema-code"'), 'Gemini Tool Schema container exists');
+
+assert(css.includes('.ai-dialog'), 'CSS defines styling for .ai-dialog');
+assert(css.includes('.m3-bottom-ai-fab'), 'CSS defines styling for .m3-bottom-ai-fab');
+assert(css.includes('body[data-pitch-black="true"] .ai-dialog'), 'Pitch black mode covers .ai-dialog');
+
+assert(js.includes('class AIAgentBridge'), 'AIAgentBridge class defined in app.js');
+assert(js.includes('this.aiBridge = new AIAgentBridge(this)'), 'FrostApp instantiates AIAgentBridge');
+assert(js.includes('parseAIText('), 'AIAgentBridge has parseAIText method');
+assert(js.includes('importTasksBatch('), 'AIAgentBridge has importTasksBatch method');
+assert(js.includes('checkURLIntents()'), 'AIAgentBridge has checkURLIntents method');
+assert(js.includes('initMessageListener()'), 'AIAgentBridge has initMessageListener method for browser extensions/postMessage');
+
+// Functional Test: Test AIAgentBridge parse logic directly
+const dummyApp = { store: { getEffectiveTime: () => Date.now(), tasks: [], saveTasks: () => {} }, sound: { playClick: () => {}, playChime: () => {} }, showToast: () => {}, render: () => {} };
+const bridgeFactory = new Function('dummyApp', `
+  var document = { getElementById: () => null };
+  var window = { addEventListener: () => {}, location: { search: '' } };
+  ${js.slice(js.indexOf('class AIAgentBridge'), js.indexOf('class FrostApp'))};
+  return new AIAgentBridge(dummyApp);
+`);
+const bridgeInstance = bridgeFactory(dummyApp);
+
+const sampleMarkdown = `
+Here are your tasks for today:
+- [ ] Submit operating systems lab assignment (critical, 45m) #academic
+- [ ] Design team architecture sync (high priority, 1 hour) #work
+- [ ] 30m cardio workout #personal
+`;
+const parsedSample = bridgeInstance.parseAIText(sampleMarkdown);
+assert(parsedSample.length === 3, `NLP parser detected exactly 3 tasks (got ${parsedSample.length})`);
+assert(parsedSample[0].priority === 'critical', `First task marked critical priority (got ${parsedSample[0].priority})`);
+assert(parsedSample[0].category === 'academic', `First task categorized as academic (got ${parsedSample[0].category})`);
+assert(parsedSample[0].estimatedMinutes === 45, `First task duration parsed as 45m (got ${parsedSample[0].estimatedMinutes})`);
+assert(parsedSample[1].priority === 'high', `Second task marked high priority (got ${parsedSample[1].priority})`);
+assert(parsedSample[1].estimatedMinutes === 60, `Second task duration parsed as 60m (got ${parsedSample[1].estimatedMinutes})`);
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

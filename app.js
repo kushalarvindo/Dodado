@@ -2745,6 +2745,15 @@
         });
       });
 
+      const handleAuthEnter = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.dom.confirmGoogleAuthBtn?.click();
+        }
+      };
+      this.dom.authGoogleName?.addEventListener('keydown', handleAuthEnter);
+      this.dom.authGoogleEmail?.addEventListener('keydown', handleAuthEnter);
+
       this.dom.manualSyncBtn?.addEventListener('click', () => {
         this.app.sound.playClick();
         this.syncToCloud(true);
@@ -3192,6 +3201,505 @@
   }
 
   // --------------------------------------------------------------------------
+  // 5.5 Gemini, ChatGPT & AI Agent Integration Bridge
+  // --------------------------------------------------------------------------
+  class AIAgentBridge {
+    constructor(app) {
+      this.app = app;
+      this.parsedTasks = [];
+      this.cacheDOM();
+      this.bindEvents();
+      this.populateSpecs();
+      this.checkURLIntents();
+      this.initMessageListener();
+    }
+
+    cacheDOM() {
+      this.dom = {
+        openAiBridgeBtn: document.getElementById('open-ai-bridge-btn'),
+        bottomAiBridgeFab: document.getElementById('bottom-ai-bridge-fab'),
+        aiBridgeModal: document.getElementById('ai-bridge-modal'),
+        closeAiBridgeBtn: document.getElementById('close-ai-bridge-btn'),
+        closeAiBridgeDoneBtn: document.getElementById('close-ai-bridge-done-btn'),
+
+        aiRawInput: document.getElementById('ai-raw-input'),
+        aiParseBtn: document.getElementById('ai-parse-btn'),
+        aiPasteClipboardBtn: document.getElementById('ai-paste-clipboard-btn'),
+
+        aiParsedPreviewZone: document.getElementById('ai-parsed-preview-zone'),
+        aiPreviewCount: document.getElementById('ai-preview-count'),
+        aiParsedChipsList: document.getElementById('ai-parsed-chips-list'),
+        aiConfirmImportBtn: document.getElementById('ai-confirm-import-btn'),
+
+        aiImportDriveFileBtn: document.getElementById('ai-import-drive-file-btn'),
+        aiDriveFileInput: document.getElementById('ai-drive-file-input'),
+        aiCopyDrivePromptBtn: document.getElementById('ai-copy-drive-prompt-btn'),
+
+        aiCopyIntentPromptBtn: document.getElementById('ai-copy-intent-prompt-btn'),
+        aiTestIntentBtn: document.getElementById('ai-test-intent-btn'),
+
+        toggleAiSpecsBtn: document.getElementById('toggle-ai-specs-btn'),
+        aiSpecsBody: document.getElementById('ai-specs-body'),
+        aiSpecsArrowIcon: document.getElementById('ai-specs-arrow-icon'),
+        aiGeminiSchemaCode: document.getElementById('ai-gemini-schema-code'),
+        aiCopyGeminiSpecBtn: document.getElementById('ai-copy-gemini-spec-btn'),
+        aiCopyChatgptSpecBtn: document.getElementById('ai-copy-chatgpt-spec-btn')
+      };
+    }
+
+    bindEvents() {
+      const openModal = () => {
+        this.app.sound.playClick();
+        this.openModal();
+      };
+      this.dom.openAiBridgeBtn?.addEventListener('click', openModal);
+      this.dom.bottomAiBridgeFab?.addEventListener('click', openModal);
+
+      const closeModal = () => this.closeModal();
+      this.dom.closeAiBridgeBtn?.addEventListener('click', closeModal);
+      this.dom.closeAiBridgeDoneBtn?.addEventListener('click', closeModal);
+      this.dom.aiBridgeModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.aiBridgeModal) closeModal();
+      });
+
+      this.dom.aiParseBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.handleManualParse();
+      });
+
+      this.dom.aiRawInput?.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          this.handleManualParse();
+        }
+      });
+
+      this.dom.aiPasteClipboardBtn?.addEventListener('click', async () => {
+        this.app.sound.playClick();
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const clipText = await navigator.clipboard.readText();
+            if (clipText && this.dom.aiRawInput) {
+              this.dom.aiRawInput.value = clipText;
+              this.handleManualParse();
+              this.app.showToast('Pasted and analyzed clipboard content', 'content_paste');
+            }
+          } else {
+            this.app.showToast('Clipboard read not permitted. Please paste manually.', 'info');
+            this.dom.aiRawInput?.focus();
+          }
+        } catch (err) {
+          this.dom.aiRawInput?.focus();
+          this.app.showToast('Please press Ctrl+V to paste', 'info');
+        }
+      });
+
+      this.dom.aiConfirmImportBtn?.addEventListener('click', () => {
+        this.app.sound.playChime();
+        if (this.parsedTasks.length > 0) {
+          const count = this.importTasksBatch(this.parsedTasks, 'Gemini / AI NLP');
+          this.parsedTasks = [];
+          if (this.dom.aiRawInput) this.dom.aiRawInput.value = '';
+          this.dom.aiParsedPreviewZone?.classList.add('hidden');
+          this.closeModal();
+        }
+      });
+
+      this.dom.aiImportDriveFileBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.dom.aiDriveFileInput?.click();
+      });
+
+      this.dom.aiDriveFileInput?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            const content = evt.target?.result;
+            if (typeof content === 'string') {
+              if (this.dom.aiRawInput) this.dom.aiRawInput.value = content;
+              this.handleManualParse();
+              this.app.sound.playChime();
+              this.app.showToast(`Loaded ${file.name} from Google Drive / storage`, 'folder_open');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        }
+      });
+
+      this.dom.aiCopyDrivePromptBtn?.addEventListener('click', () => {
+        const prompt = 'Please format my tasks as a valid JSON file named dodado_tasks.json in Google Drive using this exact structure:\n{\n  "tasks": [\n    {\n      "title": "Example task name",\n      "category": "academic",\n      "priority": "high",\n      "estimatedMinutes": 45\n    }\n  ]\n}';
+        this.copyToClipboard(prompt, 'Copied Gemini Drive directive to clipboard!');
+      });
+
+      this.dom.aiCopyIntentPromptBtn?.addEventListener('click', () => {
+        const directive = 'When giving me tasks for Dodado, generate a clickable 1-click add link using this template:\nhttps://kushalarvindo.github.io/Dodado/?action=import_ai&tasks=[{"title":"Task Title","priority":"high","category":"work","estimatedMinutes":30}]';
+        this.copyToClipboard(directive, 'Copied 1-Click Link directive to clipboard!');
+      });
+
+      this.dom.aiTestIntentBtn?.addEventListener('click', () => {
+        const sampleTasks = [
+          { title: "Review Gemini AI Agent Specs", category: "engineering", priority: "critical", estimatedMinutes: 25 },
+          { title: "Plan sprint milestones with team", category: "work", priority: "high", estimatedMinutes: 45 }
+        ];
+        this.importTasksBatch(sampleTasks, 'Simulated Gemini Link');
+        this.closeModal();
+      });
+
+      this.dom.toggleAiSpecsBtn?.addEventListener('click', () => {
+        const isClosed = this.dom.aiSpecsBody?.classList.contains('hidden');
+        this.dom.aiSpecsBody?.classList.toggle('hidden', !isClosed);
+        this.dom.toggleAiSpecsBtn?.classList.toggle('open', isClosed);
+      });
+
+      this.dom.aiCopyGeminiSpecBtn?.addEventListener('click', () => {
+        const text = this.dom.aiGeminiSchemaCode?.textContent || '';
+        this.copyToClipboard(text, 'Copied Gemini Tool Declaration!');
+      });
+
+      this.dom.aiCopyChatgptSpecBtn?.addEventListener('click', () => {
+        const openApiSpec = {
+          openapi: "3.1.0",
+          info: { title: "Dodado Task API", version: "1.0.0" },
+          paths: {
+            "/add_tasks": {
+              post: {
+                operationId: "addDodadoTasks",
+                summary: "Add tasks to Dodado board",
+                requestBody: {
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        properties: {
+                          tasks: {
+                            type: "array",
+                            items: {
+                              type: "object",
+                              properties: {
+                                title: { type: "string" },
+                                category: { type: "string" },
+                                priority: { type: "string" },
+                                estimatedMinutes: { type: "integer" }
+                              },
+                              required: ["title"]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        };
+        this.copyToClipboard(JSON.stringify(openApiSpec, null, 2), 'Copied OpenAPI Schema!');
+      });
+    }
+
+    openModal() {
+      this.dom.aiBridgeModal?.classList.remove('hidden');
+      this.dom.aiRawInput?.focus();
+    }
+
+    closeModal() {
+      this.dom.aiBridgeModal?.classList.add('hidden');
+    }
+
+    copyToClipboard(text, toastMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          this.app.sound.playClick();
+          this.app.showToast(toastMsg, 'content_copy');
+        }).catch(() => {
+          this.fallbackCopy(text, toastMsg);
+        });
+      } else {
+        this.fallbackCopy(text, toastMsg);
+      }
+    }
+
+    fallbackCopy(text, toastMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      this.app.sound.playClick();
+      this.app.showToast(toastMsg, 'content_copy');
+    }
+
+    handleManualParse() {
+      const raw = (this.dom.aiRawInput?.value || '').trim();
+      if (!raw) {
+        this.app.showToast('Please paste or enter some tasks first', 'warning');
+        return;
+      }
+      this.parsedTasks = this.parseAIText(raw);
+      if (this.parsedTasks.length === 0) {
+        this.app.showToast('No recognizable tasks found. Check formatting.', 'info');
+        this.dom.aiParsedPreviewZone?.classList.add('hidden');
+        return;
+      }
+      this.renderPreviewChips(this.parsedTasks);
+      this.dom.aiParsedPreviewZone?.classList.remove('hidden');
+      this.app.showToast(`Parsed ${this.parsedTasks.length} task(s)`, 'auto_awesome');
+    }
+
+    parseAIText(raw) {
+      // 1. Check for JSON format
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map(t => this.normalizeTask(t)).filter(Boolean);
+        }
+        if (parsed && Array.isArray(parsed.tasks)) {
+          return parsed.tasks.map(t => this.normalizeTask(t)).filter(Boolean);
+        }
+      } catch (e) {
+        // Not direct JSON, proceed to intelligent NLP line parsing
+      }
+
+      // 2. Intelligent Markdown / Bullet / Numbered list parsing
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      const results = [];
+
+      for (const line of lines) {
+        // Skip purely explanatory lines like "Here are your tasks:"
+        if (/^(here (are|is)|sure|hello|certainly|tasks for|today's tasks)/i.test(line) && !line.includes('-') && !line.includes('[')) {
+          continue;
+        }
+
+        let cleaned = line.replace(/^([*\-•]|\d+[\.\)]|\-\s*\[[\sXx]?\])\s*/, '').trim();
+        if (!cleaned || cleaned.length < 2) continue;
+
+        // Priority detection
+        let priority = 'medium';
+        if (/\b(critical|urgent|emergency|p0|asap)\b/i.test(cleaned)) {
+          priority = 'critical';
+        } else if (/\b(high|important|crucial|p1)\b/i.test(cleaned)) {
+          priority = 'high';
+        } else if (/\b(low|trivial|minor|p3)\b/i.test(cleaned)) {
+          priority = 'low';
+        }
+
+        // Time / Duration detection (e.g. 45m, 1h, 1.5 hrs, 90 mins)
+        let estimatedMinutes = 30;
+        const hrMatch = cleaned.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i);
+        const minMatch = cleaned.match(/(\d+)\s*(?:minutes?|mins?|m)\b/i);
+        if (hrMatch) {
+          estimatedMinutes = Math.round(parseFloat(hrMatch[1]) * 60);
+        } else if (minMatch) {
+          estimatedMinutes = parseInt(minMatch[1], 10);
+        }
+
+        // Category detection: #tags or contextual keywords
+        let category = 'personal';
+        const tagMatch = cleaned.match(/#([a-zA-Z0-9_\-]+)/);
+        if (tagMatch) {
+          category = tagMatch[1].toLowerCase();
+        } else if (/\b(exam|study|homework|research|paper|assignment|lab|reading|lecture)\b/i.test(cleaned)) {
+          category = 'academic';
+        } else if (/\b(bug|code|git|build|pr|deploy|architecture|api|backend|frontend|server)\b/i.test(cleaned)) {
+          category = 'engineering';
+        } else if (/\b(meeting|client|report|email|sync|presentation|budget|call|roadmap)\b/i.test(cleaned)) {
+          category = 'work';
+        }
+
+        // Clean up title
+        let title = cleaned
+          .replace(/#([a-zA-Z0-9_\-]+)/g, '')
+          .replace(/\((?:priority:\s*)?(?:high|critical|urgent|medium|low|p[0-3])[^)]*\)/gi, '')
+          .replace(/\(\d+\s*(?:m|mins?|hours?|hrs?)[^)]*\)/gi, '')
+          .replace(/-\s*(?:\d+\s*(?:m|mins?|hours?|hrs?)|high|critical|urgent|medium|low|academic|engineering|work|personal).*/gi, '')
+          .replace(/\[(?:priority:\s*)?[^\]]*\]/gi, '')
+          .trim();
+
+        if (title.length > 0) {
+          results.push({
+            title,
+            category,
+            priority,
+            estimatedMinutes: Math.min(Math.max(estimatedMinutes, 5), 480)
+          });
+        }
+      }
+
+      return results;
+    }
+
+    normalizeTask(t) {
+      if (!t || typeof t !== 'object') return null;
+      const title = String(t.title || t.name || t.task || '').trim();
+      if (!title) return null;
+      const category = String(t.category || t.cat || 'personal').toLowerCase();
+      let priority = String(t.priority || t.prio || 'medium').toLowerCase();
+      if (!['critical', 'high', 'medium', 'low'].includes(priority)) priority = 'medium';
+      const estimatedMinutes = parseInt(t.estimatedMinutes || t.estMinutes || t.minutes || t.duration || 30, 10);
+      return {
+        title,
+        category,
+        priority,
+        estimatedMinutes: isNaN(estimatedMinutes) ? 30 : Math.min(Math.max(estimatedMinutes, 5), 480)
+      };
+    }
+
+    renderPreviewChips(tasks) {
+      if (!this.dom.aiParsedChipsList || !this.dom.aiPreviewCount) return;
+      this.dom.aiPreviewCount.textContent = `${tasks.length} Task${tasks.length === 1 ? '' : 's'} Detected`;
+      this.dom.aiParsedChipsList.innerHTML = tasks.map(t => `
+        <div class="ai-parsed-chip">
+          <span class="ai-chip-title">${this.escapeHTML(t.title)}</span>
+          <div class="ai-chip-meta">
+            <span class="ai-tag-prio ${t.priority}">${t.priority}</span>
+            <span class="ai-tag-cat">${this.escapeHTML(t.category)}</span>
+            <span class="ai-tag-time">${t.estimatedMinutes}m</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    importTasksBatch(tasks, sourceName = 'AI Agent') {
+      if (!Array.isArray(tasks) || tasks.length === 0) return 0;
+      let count = 0;
+      const now = this.app.store.getEffectiveTime();
+
+      tasks.forEach((t, idx) => {
+        const norm = this.normalizeTask(t);
+        if (!norm) return;
+
+        const totalSec = norm.estimatedMinutes * 60;
+        const newTask = {
+          id: `task-ai-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          title: norm.title,
+          description: `Imported via ${sourceName} integration`,
+          category: norm.category,
+          priority: norm.priority,
+          createdAt: now,
+          deadline: now + 24 * 3600 * 1000,
+          estimatedDurationSec: totalSec,
+          estimatedMinutes: norm.estimatedMinutes,
+          link: '',
+          location: '',
+          attachments: [],
+          completed: false,
+          subtasks: []
+        };
+
+        this.app.store.tasks.unshift(newTask);
+        count++;
+      });
+
+      if (count > 0) {
+        this.app.store.saveTasks();
+        this.app.render();
+        this.app.sound.playChime();
+        this.app.showToast(`✨ Added ${count} task${count === 1 ? '' : 's'} via ${sourceName}!`, 'auto_awesome');
+      }
+      return count;
+    }
+
+    checkURLIntents() {
+      try {
+        const search = window.location.search;
+        if (!search) return;
+
+        const params = new URLSearchParams(search);
+        let imported = false;
+
+        // 1. Single Task Intent: ?add=Task+Title&category=work&priority=high&time=30
+        const addTitle = params.get('add') || params.get('title');
+        if (addTitle) {
+          const category = params.get('cat') || params.get('category') || 'personal';
+          const priority = params.get('prio') || params.get('priority') || 'medium';
+          const time = parseInt(params.get('time') || params.get('est') || '30', 10);
+          this.importTasksBatch([{ title: addTitle, category, priority, estimatedMinutes: time }], 'Web Intent URL');
+          imported = true;
+        }
+
+        // 2. Batch AI JSON Intent: ?action=import_ai&tasks=[...] or ?batch=[...]
+        const rawBatch = params.get('tasks') || params.get('batch');
+        if (rawBatch) {
+          try {
+            let decoded = rawBatch;
+            if (rawBatch.startsWith('ey') || rawBatch.startsWith('W3')) {
+              decoded = atob(rawBatch);
+            }
+            const parsed = JSON.parse(decoded);
+            const taskList = Array.isArray(parsed) ? parsed : (parsed.tasks || []);
+            if (taskList.length > 0) {
+              this.importTasksBatch(taskList, 'Gemini Deep-Link');
+              imported = true;
+            }
+          } catch (e) {
+            console.warn('Batch task decode error', e);
+          }
+        }
+
+        // Clean up URL query parameters cleanly without refreshing page
+        if (imported) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      } catch (e) {
+        console.warn('URL intent checking error', e);
+      }
+    }
+
+    initMessageListener() {
+      window.addEventListener('message', (event) => {
+        if (event.data && (event.data.type === 'DODADO_ADD_TASKS' || event.data.action === 'import_ai')) {
+          const list = event.data.tasks || event.data.payload;
+          if (Array.isArray(list)) {
+            this.importTasksBatch(list, event.data.source || 'AI Browser Extension');
+          }
+        }
+      });
+    }
+
+    populateSpecs() {
+      const geminiSpec = {
+        name: "add_dodado_tasks",
+        description: "Add one or more tasks to the user's Dodado workspace board",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            tasks: {
+              type: "ARRAY",
+              description: "List of tasks to create",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  title: { type: "STRING", description: "Clear, actionable task title" },
+                  category: { type: "STRING", enum: ["academic", "engineering", "work", "personal"] },
+                  priority: { type: "STRING", enum: ["critical", "high", "medium", "low"] },
+                  estimatedMinutes: { type: "INTEGER", description: "Estimated focus time in minutes" }
+                },
+                required: ["title"]
+              }
+            }
+          },
+          required: ["tasks"]
+        }
+      };
+      if (this.dom.aiGeminiSchemaCode) {
+        this.dom.aiGeminiSchemaCode.textContent = JSON.stringify(geminiSpec, null, 2);
+      }
+    }
+
+    escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // 6. Main Application Controller
   // --------------------------------------------------------------------------
   class FrostApp {
@@ -3215,6 +3723,7 @@
       this.chronoClock = new PomodoroChronoClock(this);
       this.customizer = new CustomizerManager(this);
       this.auth = new AuthManager(this);
+      this.aiBridge = new AIAgentBridge(this);
       this.populateAllCategorySelects();
       this.bindEvents();
       this.initVerificationSwiper();

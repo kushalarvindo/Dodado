@@ -118,6 +118,11 @@
           <span class="material-symbols-rounded">palette</span>
         </button>
 
+        <!-- Gemini & AI Agent Bridge -->
+        <button id="open-ai-bridge-btn" class="m3-icon-button ai-bridge-trigger-btn" title="Gemini &amp; AI Agent Bridge (Sync tasks via Gemini, ChatGPT, or Drive)" aria-label="Gemini &amp; AI Bridge">
+          <span class="material-symbols-rounded">auto_awesome</span>
+        </button>
+
         <!-- Toggle Clock Sidebar for mobile/narrow view -->
         <button id="toggle-clock-sidebar-btn" class="m3-icon-button clock-toggle-btn" title="Toggle Pomodoro Clock" aria-label="Toggle Clock">
           <span class="material-symbols-rounded">schedule</span>
@@ -711,6 +716,12 @@
     <span class="material-symbols-rounded fab-icon">add</span>
     <span class="fab-text">New Task</span>
     <span class="fab-kbd">N</span>
+  </button>
+
+  <!-- Floating Bottom AI Agent Quick-Add Button -->
+  <button id="bottom-ai-bridge-fab" class="m3-bottom-ai-fab" title="AI Quick Import (Gemini / ChatGPT)">
+    <span class="material-symbols-rounded fab-icon">auto_awesome</span>
+    <span class="fab-text">AI Bridge</span>
   </button>
 
   <!-- Mobile Floating Chrono Button (Appears on small screens to toggle clock) -->
@@ -1409,35 +1420,25 @@
         </div>
 
         <!-- Sign In with Google Section (Shown in Guest Mode) -->
-        <div class="auth-action-box" id="guest-auth-section">
-          <div class="auth-callout-content">
-            <div class="auth-callout-icon">
-              <svg class="google-logo-svg" viewBox="0 0 24 24" width="22" height="22">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15z"/>
-                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.33 24 12 24z"/>
-                <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z"/>
-                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-              </svg>
-            </div>
-            <div class="auth-callout-text">
-              <h5>Connect Google Account</h5>
-              <p>Sign in to automatically back up your tasks, custom categories, and focus timer streaks in the cloud.</p>
-            </div>
+        <div class="auth-action-box guest-auth-box" id="guest-auth-section">
+          <div class="auth-prompt-header">
+            <h5 class="auth-prompt-title">Safeguard Your Progress</h5>
+            <p class="auth-prompt-sub">Sign in with Google to automatically sync tasks, categories, and focus timer streaks in the cloud.</p>
           </div>
           
-          <button type="button" id="google-signin-btn" class="google-auth-button">
+          <button type="button" id="google-signin-btn" class="google-auth-button friendly-google-btn" title="Continue with Google Account">
             <svg class="google-logo-svg" viewBox="0 0 24 24" width="20" height="20">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.15z"/>
               <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.25 21.36 7.33 24 12 24z"/>
               <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.98 0 12c0 2.02.46 3.84 1.26 5.42l4.02-3.15z"/>
               <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
             </svg>
-            <span>Sign in with Google</span>
+            <span class="google-btn-text">Continue with Google</span>
           </button>
 
           <div class="guest-safety-note">
-            <span class="material-symbols-rounded">lock</span>
-            <span>Guest Mode stores everything locally in your browser. Signing in protects your progress with cloud backup.</span>
+            <span class="material-symbols-rounded">verified_user</span>
+            <span>Guest tasks and settings are safely preserved and merged upon sign in.</span>
           </div>
         </div>
 
@@ -1494,7 +1495,7 @@
               </div>
               <div class="vault-card-info">
                 <span class="vault-card-title">Export Backup (JSON)</span>
-                <span class="vault-card-desc">Download complete offline copy of tasks and stats</span>
+                <span class="vault-card-desc">Download offline copy of tasks and stats</span>
               </div>
             </button>
 
@@ -1503,8 +1504,8 @@
                 <span class="material-symbols-rounded">upload_file</span>
               </div>
               <div class="vault-card-info">
-                <span class="vault-card-title">Restore from Backup</span>
-                <span class="vault-card-desc">Safely load progress from a saved JSON file</span>
+                <span class="vault-card-title">Restore Backup</span>
+                <span class="vault-card-desc">Safely load progress from JSON file</span>
               </div>
             </button>
             <input type="file" id="account-import-file-input" accept=".json,application/json" class="hidden">
@@ -1514,20 +1515,20 @@
         <!-- Optional Cloud Backend Settings Collapsible -->
         <div class="account-config-collapse">
           <button type="button" id="toggle-cloud-config-btn" class="config-collapse-toggle">
-            <span class="material-symbols-rounded">tune</span>
-            <span>Firebase Cloud Service Config (Optional)</span>
+            <span class="material-symbols-rounded">settings_ethernet</span>
+            <span>Custom Firebase Cloud Backend (Optional)</span>
             <span class="material-symbols-rounded collapse-arrow" id="collapse-arrow-icon">expand_more</span>
           </button>
           <div class="config-collapse-body hidden" id="cloud-config-body">
-            <p class="config-hint">Connect your own Firebase project for live multi-device Firestore synchronization. Leave blank to use Dodado's built-in safe account cloud vault.</p>
+            <p class="config-hint">Connect your own Firebase project for live multi-device Firestore synchronization. By default, Dodado secures your data in your account vault.</p>
             <div class="config-fields-grid">
               <input type="text" id="cfg-firebase-api-key" class="m3-text-input" placeholder="Firebase apiKey">
               <input type="text" id="cfg-firebase-project-id" class="m3-text-input" placeholder="Firebase projectId">
               <input type="text" id="cfg-firebase-auth-domain" class="m3-text-input" placeholder="authDomain (e.g. app.firebaseapp.com)">
             </div>
-            <button type="button" id="save-cloud-config-btn" class="m3-btn-tonal-sm" style="margin-top: 0.5rem;">
+            <button type="button" id="save-cloud-config-btn" class="m3-btn-tonal-sm" style="margin-top: 0.4rem; align-self: flex-start;">
               <span class="material-symbols-rounded">save</span>
-              <span>Save Firebase Config</span>
+              <span>Save Custom Backend</span>
             </button>
           </div>
         </div>
@@ -1535,6 +1536,141 @@
 
       <div class="dialog-actions-footer">
         <button type="button" id="close-account-done-btn" class="m3-filled-button">
+          <span class="material-symbols-rounded">check</span>
+          <span>Done</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- GEMINI & AI AGENT BRIDGE MODAL                                    -->
+  <!-- ================================================================= -->
+  <div id="ai-bridge-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="ai-bridge-modal-heading">
+    <div class="m3-dialog-card ai-dialog">
+      <div class="dialog-header">
+        <div class="dialog-icon-badge" style="background: rgba(var(--primary-rgb), 0.18); color: var(--md-sys-color-primary);">
+          <span class="material-symbols-rounded">auto_awesome</span>
+        </div>
+        <div class="dialog-header-text">
+          <h3 id="ai-bridge-modal-heading" class="dialog-heading">Gemini &amp; AI Agent Bridge</h3>
+          <span class="dialog-subheading">Sync tasks from Gemini, ChatGPT, Google Drive &amp; Web Intents</span>
+        </div>
+        <button type="button" id="close-ai-bridge-btn" class="m3-icon-button-sm" aria-label="Close modal">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <div class="dialog-scrollable-body ai-dialog-body">
+        <!-- Natural Language / Markdown / JSON Paste Area -->
+        <div class="ai-input-card">
+          <div class="ai-card-header">
+            <span class="material-symbols-rounded ai-spark-icon">chat</span>
+            <span class="ai-card-title">Paste from Gemini or ChatGPT</span>
+            <span class="ai-badge-pill">Smart NLP Parser</span>
+          </div>
+          <p class="ai-input-desc">Paste raw bullet points, markdown checklists (- [ ]), numbered lists, or JSON generated by any AI agent.</p>
+          <textarea id="ai-raw-input" class="m3-text-area ai-textarea" rows="3" placeholder="Example:&#10;1. Complete physics lab report - 45 mins, high priority, #academic&#10;2. Email team about design review - 15m #work&#10;3. 30 min cardio workout #personal"></textarea>
+          
+          <div class="ai-paste-actions">
+            <button type="button" id="ai-parse-btn" class="m3-tonal-button" title="Parse text into tasks">
+              <span class="material-symbols-rounded">psychology</span>
+              <span>Analyze &amp; Parse</span>
+            </button>
+            <button type="button" id="ai-paste-clipboard-btn" class="m3-text-button" title="Paste directly from clipboard">
+              <span class="material-symbols-rounded">content_paste</span>
+              <span>Paste Clipboard</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Parsed Task Preview Zone -->
+        <div id="ai-parsed-preview-zone" class="ai-preview-zone hidden">
+          <div class="ai-preview-header">
+            <span class="ai-preview-count" id="ai-preview-count">0 Tasks Detected</span>
+            <span class="ai-preview-hint">Review parsed tasks before adding to your board</span>
+          </div>
+          <div id="ai-parsed-chips-list" class="ai-chips-list"></div>
+          <button type="button" id="ai-confirm-import-btn" class="m3-filled-button ai-import-confirm-btn">
+            <span class="material-symbols-rounded">playlist_add_check</span>
+            <span>Add Tasks to Dodado</span>
+          </button>
+        </div>
+
+        <!-- Google Drive & Web Intent Bridge -->
+        <div class="ai-methods-grid">
+          <div class="ai-method-card">
+            <div class="method-card-top">
+              <div class="method-icon-wrap" style="background: rgba(52, 168, 83, 0.15); color: #34A853;">
+                <span class="material-symbols-rounded">add_to_drive</span>
+              </div>
+              <div class="method-info">
+                <span class="method-title">Google Drive Sync</span>
+                <span class="method-desc">Import dodado_tasks.json from Gemini</span>
+              </div>
+            </div>
+            <div class="method-actions">
+              <button type="button" id="ai-import-drive-file-btn" class="m3-btn-tonal-sm">
+                <span class="material-symbols-rounded">folder_open</span>
+                <span>Select Drive / JSON</span>
+              </button>
+              <input type="file" id="ai-drive-file-input" accept=".json,.txt,.md" class="hidden">
+              <button type="button" id="ai-copy-drive-prompt-btn" class="m3-btn-text-sm" title="Copy Gemini Drive instruction prompt">
+                <span class="material-symbols-rounded">content_copy</span>
+                <span>Copy Gemini Prompt</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="ai-method-card">
+            <div class="method-card-top">
+              <div class="method-icon-wrap" style="background: rgba(66, 133, 244, 0.15); color: #4285F4;">
+                <span class="material-symbols-rounded">link</span>
+              </div>
+              <div class="method-info">
+                <span class="method-title">1-Click Web Intent</span>
+                <span class="method-desc">Generate clickable AI add links</span>
+              </div>
+            </div>
+            <div class="method-actions">
+              <button type="button" id="ai-copy-intent-prompt-btn" class="m3-btn-tonal-sm" title="Copy instruction for Gemini to create 1-click links">
+                <span class="material-symbols-rounded">smart_toy</span>
+                <span>Copy Agent Directive</span>
+              </button>
+              <button type="button" id="ai-test-intent-btn" class="m3-btn-text-sm" title="Test sample AI link import">
+                <span class="material-symbols-rounded">play_arrow</span>
+                <span>Test 1-Click Link</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Advanced AI Developer / Gemini Gem Tool Specs Collapsible -->
+        <div class="account-config-collapse">
+          <button type="button" id="toggle-ai-specs-btn" class="config-collapse-toggle">
+            <span class="material-symbols-rounded">integration_instructions</span>
+            <span>Gemini Gems &amp; Custom GPT OpenAPI Schema (Optional)</span>
+            <span class="material-symbols-rounded collapse-arrow" id="ai-specs-arrow-icon">expand_more</span>
+          </button>
+          <div class="config-collapse-body hidden" id="ai-specs-body">
+            <p class="config-hint">Function declaration for Google Gemini API, Gemini Gems, or ChatGPT Custom Actions to automatically add tasks to Dodado.</p>
+            <pre class="ai-schema-code"><code id="ai-gemini-schema-code"></code></pre>
+            <div class="schema-btn-row">
+              <button type="button" id="ai-copy-gemini-spec-btn" class="m3-btn-tonal-sm">
+                <span class="material-symbols-rounded">copy_all</span>
+                <span>Copy Gemini Tool Spec</span>
+              </button>
+              <button type="button" id="ai-copy-chatgpt-spec-btn" class="m3-btn-text-sm">
+                <span class="material-symbols-rounded">code</span>
+                <span>Copy OpenAPI Schema</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-actions-footer">
+        <button type="button" id="close-ai-bridge-done-btn" class="m3-filled-button">
           <span class="material-symbols-rounded">check</span>
           <span>Done</span>
         </button>
