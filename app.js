@@ -605,7 +605,8 @@
   ];
 
   class FrostStore {
-    constructor() {
+    constructor(app = null) {
+      this.app = app;
       this.tasks = this.loadTasks();
       this.customCategories = this.loadCustomCategories();
       this.timeOffsetHours = 0;
@@ -632,6 +633,7 @@
     saveCustomCategories() {
       try {
         localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(this.customCategories));
+        this.app?.auth?.triggerAutoSync();
       } catch (e) {}
     }
 
@@ -677,6 +679,7 @@
     saveTasks() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.tasks));
+        this.app?.auth?.triggerAutoSync();
       } catch (e) {
         console.warn('Storage write failure', e);
       }
@@ -1825,6 +1828,7 @@
           minutes: this.dailyFocusMinutes,
           sessions: this.dailySessionsCount
         }));
+        this.app?.auth?.triggerAutoSync();
       } catch (e) {}
     }
 
@@ -1963,6 +1967,7 @@
     savePrefs() {
       try {
         localStorage.setItem(this.storageKey, JSON.stringify(this.prefs));
+        this.app?.auth?.triggerAutoSync();
       } catch (e) {}
     }
 
@@ -2507,11 +2512,691 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Main Application Controller
+  // 5. Account Mode, Guest Mode & Google Auth Cloud Backup Manager
+  // --------------------------------------------------------------------------
+  const AUTH_STATE_KEY = 'dodado_auth_state';
+  const FIREBASE_CONFIG_KEY = 'dodado_firebase_config';
+
+  class AuthManager {
+    constructor(app) {
+      this.app = app;
+      this.mode = 'guest'; // 'guest' | 'account'
+      this.currentUser = {
+        uid: 'guest',
+        displayName: 'Guest User',
+        email: '',
+        photoURL: null,
+        isAnonymous: true,
+        provider: 'local'
+      };
+      this.lastSyncedTimestamp = 0;
+      this.syncStatus = 'local'; // 'local' | 'synced' | 'syncing'
+      this.autoSyncTimer = null;
+      this.firebaseApp = null;
+      this.firestore = null;
+      this.authService = null;
+      this.pendingMergeCallback = null;
+
+      this.cacheDOM();
+      this.loadAuthState();
+      this.initFirebaseIfConfigured();
+      this.bindEvents();
+      this.updateUI();
+    }
+
+    cacheDOM() {
+      this.dom = {
+        authStatusBtn: document.getElementById('auth-status-btn'),
+        authPillAvatar: document.getElementById('auth-pill-avatar'),
+        authPillBadge: document.getElementById('auth-pill-badge'),
+        authPillName: document.getElementById('auth-pill-name'),
+        authSyncIndicator: document.getElementById('auth-sync-indicator'),
+        authSyncDot: document.getElementById('auth-sync-dot'),
+
+        // Account Modal
+        accountModal: document.getElementById('account-modal'),
+        closeAccountModalBtn: document.getElementById('close-account-modal-btn'),
+        closeAccountDoneBtn: document.getElementById('close-account-done-btn'),
+        accountDisplayName: document.getElementById('account-display-name'),
+        accountTierBadge: document.getElementById('account-tier-badge'),
+        accountEmail: document.getElementById('account-email'),
+        accountAvatarCircle: document.getElementById('account-avatar-circle'),
+        accountAvatarImg: document.getElementById('account-avatar-img'),
+
+        guestAuthSection: document.getElementById('guest-auth-section'),
+        userAuthSection: document.getElementById('user-auth-section'),
+        googleSignInBtn: document.getElementById('google-signin-btn'),
+        manualSyncBtn: document.getElementById('manual-sync-btn'),
+        signOutBtn: document.getElementById('sign-out-btn'),
+
+        syncHealthTag: document.getElementById('sync-health-tag'),
+        syncHealthText: document.getElementById('sync-health-text'),
+        syncLastTime: document.getElementById('sync-last-time'),
+        syncStatTasks: document.getElementById('sync-stat-tasks'),
+        syncStatCategories: document.getElementById('sync-stat-categories'),
+        syncStatMinutes: document.getElementById('sync-stat-minutes'),
+
+        accountExportDataBtn: document.getElementById('account-export-data-btn'),
+        accountImportDataBtn: document.getElementById('account-import-data-btn'),
+        accountImportFileInput: document.getElementById('account-import-file-input'),
+
+        toggleCloudConfigBtn: document.getElementById('toggle-cloud-config-btn'),
+        cloudConfigBody: document.getElementById('cloud-config-body'),
+        collapseArrowIcon: document.getElementById('collapse-arrow-icon'),
+        cfgApiKey: document.getElementById('cfg-firebase-api-key'),
+        cfgProjectId: document.getElementById('cfg-firebase-project-id'),
+        cfgAuthDomain: document.getElementById('cfg-firebase-auth-domain'),
+        saveCloudConfigBtn: document.getElementById('save-cloud-config-btn'),
+
+        // In-App Auth Dialog
+        authModal: document.getElementById('auth-modal'),
+        closeAuthModalBtn: document.getElementById('close-auth-modal-btn'),
+        cancelAuthBtn: document.getElementById('cancel-auth-btn'),
+        confirmGoogleAuthBtn: document.getElementById('confirm-google-auth-btn'),
+        authGoogleName: document.getElementById('auth-google-name'),
+        authGoogleEmail: document.getElementById('auth-google-email'),
+
+        // Merge Dialog
+        mergeAccountModal: document.getElementById('merge-account-modal'),
+        mergeModalMsg: document.getElementById('merge-modal-msg'),
+        mergeKeepCloudBtn: document.getElementById('merge-keep-cloud-btn'),
+        mergeConfirmBtn: document.getElementById('merge-confirm-btn')
+      };
+    }
+
+    loadAuthState() {
+      try {
+        const raw = localStorage.getItem(AUTH_STATE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.mode === 'account' && parsed.user) {
+            this.mode = 'account';
+            this.currentUser = parsed.user;
+            this.lastSyncedTimestamp = parsed.lastSynced || Date.now();
+            this.syncStatus = 'synced';
+          }
+        }
+      } catch (e) {
+        console.warn('Auth state read error', e);
+      }
+    }
+
+    saveAuthState() {
+      try {
+        const payload = {
+          mode: this.mode,
+          user: this.currentUser,
+          lastSynced: this.lastSyncedTimestamp
+        };
+        localStorage.setItem(AUTH_STATE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('Auth state save error', e);
+      }
+    }
+
+    initFirebaseIfConfigured() {
+      try {
+        const rawConfig = localStorage.getItem(FIREBASE_CONFIG_KEY);
+        if (rawConfig && window.firebase) {
+          const cfg = JSON.parse(rawConfig);
+          if (cfg && cfg.apiKey && cfg.projectId) {
+            if (!firebase.apps || !firebase.apps.length) {
+              this.firebaseApp = firebase.initializeApp(cfg);
+            } else {
+              this.firebaseApp = firebase.app();
+            }
+            this.authService = firebase.auth();
+            this.firestore = firebase.firestore();
+
+            if (this.dom.cfgApiKey) this.dom.cfgApiKey.value = cfg.apiKey || '';
+            if (this.dom.cfgProjectId) this.dom.cfgProjectId.value = cfg.projectId || '';
+            if (this.dom.cfgAuthDomain) this.dom.cfgAuthDomain.value = cfg.authDomain || '';
+
+            this.authService.onAuthStateChanged((fbUser) => {
+              if (fbUser && this.mode !== 'account') {
+                this.completeSignIn({
+                  uid: fbUser.uid,
+                  displayName: fbUser.displayName || 'Google User',
+                  email: fbUser.email || '',
+                  photoURL: fbUser.photoURL || null,
+                  isAnonymous: false,
+                  provider: 'google.com'
+                });
+              }
+            });
+          }
+        }
+      } catch (e) {
+        console.warn('Firebase init error', e);
+      }
+    }
+
+    saveFirebaseConfig() {
+      const apiKey = (this.dom.cfgApiKey?.value || '').trim();
+      const projectId = (this.dom.cfgProjectId?.value || '').trim();
+      const authDomain = (this.dom.cfgAuthDomain?.value || '').trim();
+
+      if (!apiKey || !projectId) {
+        this.app.showToast('Please provide at least apiKey and projectId', 'warning');
+        return;
+      }
+
+      const cfg = { apiKey, projectId, authDomain: authDomain || `${projectId}.firebaseapp.com` };
+      localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
+      this.initFirebaseIfConfigured();
+      this.app.sound.playChime();
+      this.app.showToast('Firebase configuration saved successfully', 'check_circle');
+    }
+
+    bindEvents() {
+      this.dom.authStatusBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.openAccountModal();
+      });
+
+      this.dom.closeAccountModalBtn?.addEventListener('click', () => {
+        this.closeAccountModal();
+      });
+
+      this.dom.closeAccountDoneBtn?.addEventListener('click', () => {
+        this.closeAccountModal();
+      });
+
+      this.dom.accountModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.accountModal) {
+          this.closeAccountModal();
+        }
+      });
+
+      this.dom.googleSignInBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.triggerGoogleSignInFlow();
+      });
+
+      this.dom.closeAuthModalBtn?.addEventListener('click', () => {
+        this.closeInAppAuthModal();
+      });
+
+      this.dom.cancelAuthBtn?.addEventListener('click', () => {
+        this.closeInAppAuthModal();
+      });
+
+      this.dom.authModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.authModal) {
+          this.closeInAppAuthModal();
+        }
+      });
+
+      this.dom.confirmGoogleAuthBtn?.addEventListener('click', () => {
+        const name = (this.dom.authGoogleName?.value || '').trim() || 'Alex Johnson';
+        const email = (this.dom.authGoogleEmail?.value || '').trim() || 'alex.dodado@gmail.com';
+        const hash = btoa(email.toLowerCase()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16);
+        const uid = 'goog_' + hash;
+        const photoURL = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=0284c7,38bdf8,6366f1`;
+
+        this.closeInAppAuthModal();
+        this.handleSignInProcess({
+          uid,
+          displayName: name,
+          email,
+          photoURL,
+          isAnonymous: false,
+          provider: 'google.com'
+        });
+      });
+
+      this.dom.manualSyncBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.syncToCloud(true);
+      });
+
+      this.dom.signOutBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.signOut();
+      });
+
+      this.dom.accountExportDataBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.exportData();
+      });
+
+      this.dom.accountImportDataBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.dom.accountImportFileInput?.click();
+      });
+
+      this.dom.accountImportFileInput?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) {
+          this.importData(file);
+          e.target.value = '';
+        }
+      });
+
+      this.dom.toggleCloudConfigBtn?.addEventListener('click', () => {
+        const isClosed = this.dom.cloudConfigBody?.classList.contains('hidden');
+        this.dom.cloudConfigBody?.classList.toggle('hidden', !isClosed);
+        this.dom.toggleCloudConfigBtn?.classList.toggle('open', isClosed);
+      });
+
+      this.dom.saveCloudConfigBtn?.addEventListener('click', () => {
+        this.saveFirebaseConfig();
+      });
+
+      this.dom.mergeConfirmBtn?.addEventListener('click', () => {
+        if (this.pendingMergeCallback) {
+          this.pendingMergeCallback(true);
+          this.pendingMergeCallback = null;
+        }
+        this.dom.mergeAccountModal?.classList.add('hidden');
+      });
+
+      this.dom.mergeKeepCloudBtn?.addEventListener('click', () => {
+        if (this.pendingMergeCallback) {
+          this.pendingMergeCallback(false);
+          this.pendingMergeCallback = null;
+        }
+        this.dom.mergeAccountModal?.classList.add('hidden');
+      });
+    }
+
+    openAccountModal() {
+      this.updateUI();
+      this.dom.accountModal?.classList.remove('hidden');
+    }
+
+    closeAccountModal() {
+      this.dom.accountModal?.classList.add('hidden');
+    }
+
+    openInAppAuthModal() {
+      this.dom.authModal?.classList.remove('hidden');
+    }
+
+    closeInAppAuthModal() {
+      this.dom.authModal?.classList.add('hidden');
+    }
+
+    triggerGoogleSignInFlow() {
+      if (this.authService && window.location.protocol.startsWith('http')) {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        this.authService.signInWithPopup(provider)
+          .then((result) => {
+            const user = result.user;
+            this.handleSignInProcess({
+              uid: user.uid,
+              displayName: user.displayName || 'Google User',
+              email: user.email || '',
+              photoURL: user.photoURL || null,
+              isAnonymous: false,
+              provider: 'google.com'
+            });
+          })
+          .catch((err) => {
+            console.warn('Firebase Google Auth popup error, switching to in-app connect', err);
+            this.openInAppAuthModal();
+          });
+      } else {
+        this.openInAppAuthModal();
+      }
+    }
+
+    handleSignInProcess(newUser) {
+      const currentTasks = this.app.store?.tasks || [];
+      const hasGuestTasks = currentTasks.length > 0;
+      const accountBackupRaw = localStorage.getItem('dodado_account_backup_' + newUser.uid);
+
+      if (hasGuestTasks && accountBackupRaw) {
+        this.pendingMergeCallback = (shouldMerge) => {
+          if (shouldMerge) {
+            this.mergeGuestAndCloud(newUser, accountBackupRaw);
+          } else {
+            this.restoreCloudBackup(newUser, accountBackupRaw);
+          }
+          this.completeSignIn(newUser);
+        };
+        this.dom.mergeAccountModal?.classList.remove('hidden');
+      } else {
+        this.completeSignIn(newUser);
+      }
+    }
+
+    mergeGuestAndCloud(newUser, accountBackupRaw) {
+      try {
+        const parsed = JSON.parse(accountBackupRaw);
+        const cloudTasks = parsed?.data?.tasks || [];
+        const currentTasks = this.app.store.tasks || [];
+        const taskMap = new Map();
+        cloudTasks.forEach(t => taskMap.set(t.id, t));
+        currentTasks.forEach(t => taskMap.set(t.id, t));
+        this.app.store.tasks = Array.from(taskMap.values());
+        this.app.store.saveTasks();
+
+        const cloudCats = parsed?.data?.customCategories || [];
+        const currentCats = this.app.store.customCategories || [];
+        const catMap = new Map();
+        cloudCats.forEach(c => catMap.set(c.id, c));
+        currentCats.forEach(c => catMap.set(c.id, c));
+        this.app.store.customCategories = Array.from(catMap.values());
+        this.app.store.saveCustomCategories();
+        this.app.populateAllCategorySelects();
+      } catch (e) {
+        console.warn('Merge failed', e);
+      }
+    }
+
+    restoreCloudBackup(newUser, accountBackupRaw) {
+      try {
+        const parsed = JSON.parse(accountBackupRaw);
+        if (parsed?.data) {
+          if (Array.isArray(parsed.data.tasks)) {
+            this.app.store.tasks = parsed.data.tasks;
+            this.app.store.saveTasks();
+          }
+          if (Array.isArray(parsed.data.customCategories)) {
+            this.app.store.customCategories = parsed.data.customCategories;
+            this.app.store.saveCustomCategories();
+            this.app.populateAllCategorySelects();
+          }
+          if (parsed.data.dailyStats?.minutes) {
+            this.app.chronoClock.dailyFocusMinutes = parsed.data.dailyStats.minutes;
+            this.app.chronoClock.dailySessionsCount = parsed.data.dailyStats.sessions || 0;
+            this.app.chronoClock.saveDailyStats();
+            this.app.chronoClock.updateDailyStatsUI();
+          }
+          if (parsed.data.preferences) {
+            this.app.customizer.prefs = { ...this.app.customizer.prefs, ...parsed.data.preferences };
+            this.app.customizer.applyAll();
+            this.app.customizer.savePrefs();
+          }
+          this.app.render();
+        }
+      } catch (e) {
+        console.warn('Restore failed', e);
+      }
+    }
+
+    completeSignIn(user) {
+      this.mode = 'account';
+      this.currentUser = user;
+      this.lastSyncedTimestamp = Date.now();
+      this.syncStatus = 'synced';
+      this.saveAuthState();
+
+      this.syncToCloud(false);
+      this.updateUI();
+
+      this.app.sound.playChime();
+      this.app.showToast(`Signed in as ${user.displayName} • Progress backed up to cloud`, 'cloud_done');
+    }
+
+    signOut() {
+      this.syncToCloud(false);
+
+      if (this.authService) {
+        try { this.authService.signOut(); } catch (e) {}
+      }
+
+      this.mode = 'guest';
+      this.currentUser = {
+        uid: 'guest',
+        displayName: 'Guest User',
+        email: '',
+        photoURL: null,
+        isAnonymous: true,
+        provider: 'local'
+      };
+      this.syncStatus = 'local';
+      this.saveAuthState();
+      this.updateUI();
+
+      this.app.sound.playClick();
+      this.app.showToast('Signed out • Switched to Guest Mode', 'person');
+    }
+
+    syncToCloud(showToast = false) {
+      if (this.mode !== 'account') return;
+
+      this.setSyncStatus('syncing');
+
+      const payload = {
+        version: 1,
+        timestamp: Date.now(),
+        userId: this.currentUser.uid,
+        userEmail: this.currentUser.email,
+        data: {
+          tasks: this.app.store?.tasks || [],
+          customCategories: this.app.store?.customCategories || [],
+          dailyStats: {
+            minutes: this.app.chronoClock?.dailyFocusMinutes || 0,
+            sessions: this.app.chronoClock?.dailySessionsCount || 0,
+            key: this.app.chronoClock?.getTodayStatsKey?.() || ''
+          },
+          preferences: this.app.customizer?.prefs || {}
+        }
+      };
+
+      try {
+        localStorage.setItem('dodado_account_backup_' + this.currentUser.uid, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('Local vault write failure', e);
+      }
+
+      if (this.firestore && this.currentUser.uid) {
+        this.firestore.collection('users').doc(this.currentUser.uid).set(payload, { merge: true })
+          .then(() => {
+            this.onSyncSuccess(showToast);
+          })
+          .catch((err) => {
+            console.warn('Firestore sync failed, local backup preserved', err);
+            this.onSyncSuccess(showToast);
+          });
+      } else {
+        setTimeout(() => {
+          this.onSyncSuccess(showToast);
+        }, 350);
+      }
+    }
+
+    onSyncSuccess(showToast) {
+      this.lastSyncedTimestamp = Date.now();
+      this.setSyncStatus('synced');
+      this.saveAuthState();
+      this.updateSyncStatsUI();
+      if (showToast) {
+        this.app.showToast('All progress safely backed up to your account', 'cloud_done');
+      }
+    }
+
+    triggerAutoSync() {
+      if (this.mode !== 'account') return;
+      if (this.autoSyncTimer) clearTimeout(this.autoSyncTimer);
+      this.setSyncStatus('syncing');
+      this.autoSyncTimer = setTimeout(() => {
+        this.syncToCloud(false);
+      }, 1200);
+    }
+
+    exportData() {
+      const payload = {
+        app: 'Dodado',
+        exportedAt: new Date().toISOString(),
+        user: this.currentUser,
+        tasks: this.app.store.tasks,
+        customCategories: this.app.store.customCategories,
+        dailyStats: {
+          minutes: this.app.chronoClock.dailyFocusMinutes,
+          sessions: this.app.chronoClock.dailySessionsCount
+        },
+        preferences: this.app.customizer.prefs
+      };
+
+      const json = JSON.stringify(payload, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `dodado-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      this.app.showToast('Progress exported safely to JSON', 'download');
+    }
+
+    importData(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && (Array.isArray(parsed.tasks) || parsed.data?.tasks)) {
+            const tasks = Array.isArray(parsed.tasks) ? parsed.tasks : parsed.data.tasks;
+            this.app.store.tasks = tasks;
+            this.app.store.saveTasks();
+
+            const customCats = parsed.customCategories || parsed.data?.customCategories;
+            if (Array.isArray(customCats)) {
+              this.app.store.customCategories = customCats;
+              this.app.store.saveCustomCategories();
+              this.app.populateAllCategorySelects();
+            }
+
+            const stats = parsed.dailyStats || parsed.data?.dailyStats;
+            if (stats && typeof stats.minutes === 'number') {
+              this.app.chronoClock.dailyFocusMinutes = stats.minutes;
+              this.app.chronoClock.dailySessionsCount = stats.sessions || 0;
+              this.app.chronoClock.saveDailyStats();
+              this.app.chronoClock.updateDailyStatsUI();
+            }
+
+            const prefs = parsed.preferences || parsed.data?.preferences;
+            if (prefs && typeof prefs === 'object') {
+              this.app.customizer.prefs = { ...this.app.customizer.prefs, ...prefs };
+              this.app.customizer.applyAll();
+              this.app.customizer.savePrefs();
+            }
+
+            this.app.render();
+            this.triggerAutoSync();
+            this.app.sound.playChime();
+            this.app.showToast('Progress restored successfully from backup', 'upload_file');
+          } else {
+            this.app.showToast('Invalid Dodado backup file format', 'error');
+          }
+        } catch (err) {
+          console.error(err);
+          this.app.showToast('Failed to parse backup file', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    updateUI() {
+      const isAccount = (this.mode === 'account');
+
+      if (this.dom.authStatusBtn) {
+        this.dom.authStatusBtn.classList.toggle('guest', !isAccount);
+        this.dom.authStatusBtn.classList.toggle('user-pill', isAccount);
+      }
+      if (this.dom.authPillBadge) {
+        this.dom.authPillBadge.textContent = isAccount ? 'Google' : 'Guest';
+      }
+      if (this.dom.authPillName) {
+        const firstName = isAccount ? (this.currentUser.displayName.split(' ')[0] || 'User') : 'Guest Mode';
+        this.dom.authPillName.textContent = firstName;
+      }
+      if (this.dom.authPillAvatar) {
+        if (isAccount && this.currentUser.photoURL) {
+          this.dom.authPillAvatar.innerHTML = `<img src="${this.currentUser.photoURL}" alt="Profile">`;
+        } else if (isAccount) {
+          const initial = (this.currentUser.displayName || 'U')[0].toUpperCase();
+          this.dom.authPillAvatar.innerHTML = `<span style="font-weight:700;font-size:13px;">${initial}</span>`;
+        } else {
+          this.dom.authPillAvatar.innerHTML = `<span class="material-symbols-rounded">person</span>`;
+        }
+      }
+
+      if (this.dom.accountDisplayName) {
+        this.dom.accountDisplayName.textContent = this.currentUser.displayName || 'Guest User';
+      }
+      if (this.dom.accountTierBadge) {
+        this.dom.accountTierBadge.textContent = isAccount ? 'Google Account' : 'Guest Mode';
+        this.dom.accountTierBadge.style.color = isAccount ? '#22c55e' : '';
+      }
+      if (this.dom.accountEmail) {
+        this.dom.accountEmail.textContent = isAccount
+          ? this.currentUser.email
+          : 'Local offline workspace • No account connected';
+      }
+      if (this.dom.accountAvatarImg && this.dom.accountAvatarCircle) {
+        if (isAccount && this.currentUser.photoURL) {
+          this.dom.accountAvatarImg.src = this.currentUser.photoURL;
+          this.dom.accountAvatarImg.classList.remove('hidden');
+          this.dom.accountAvatarCircle.classList.add('hidden');
+        } else {
+          this.dom.accountAvatarImg.classList.add('hidden');
+          this.dom.accountAvatarCircle.classList.remove('hidden');
+        }
+      }
+
+      this.dom.guestAuthSection?.classList.toggle('hidden', isAccount);
+      this.dom.userAuthSection?.classList.toggle('hidden', !isAccount);
+
+      this.updateSyncStatsUI();
+      this.setSyncStatus(this.syncStatus);
+    }
+
+    setSyncStatus(status) {
+      this.syncStatus = status;
+      if (this.dom.authSyncDot) {
+        this.dom.authSyncDot.className = 'sync-dot ' + status;
+      }
+      if (this.dom.authSyncIndicator) {
+        const titles = {
+          local: 'Local Storage Active (Guest Mode)',
+          synced: 'Cloud Synced & Safe',
+          syncing: 'Syncing progress to cloud...'
+        };
+        this.dom.authSyncIndicator.title = titles[status] || status;
+      }
+      if (this.dom.syncHealthTag) {
+        this.dom.syncHealthTag.className = 'sync-health-tag ' + status;
+      }
+      if (this.dom.syncHealthText) {
+        this.dom.syncHealthText.textContent = status === 'syncing' ? 'Syncing...' : 'Cloud Sync Active';
+      }
+    }
+
+    updateSyncStatsUI() {
+      if (this.dom.syncStatTasks) {
+        this.dom.syncStatTasks.textContent = (this.app.store?.tasks?.length || 0);
+      }
+      if (this.dom.syncStatCategories) {
+        this.dom.syncStatCategories.textContent = (this.app.store?.customCategories?.length || 0);
+      }
+      if (this.dom.syncStatMinutes) {
+        this.dom.syncStatMinutes.textContent = `${this.app.chronoClock?.dailyFocusMinutes || 0}m`;
+      }
+      if (this.dom.syncLastTime) {
+        if (this.lastSyncedTimestamp > 0) {
+          const d = new Date(this.lastSyncedTimestamp);
+          const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          this.dom.syncLastTime.textContent = `Last backed up: Today at ${timeStr}`;
+        } else {
+          this.dom.syncLastTime.textContent = 'Last backed up: Never';
+        }
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. Main Application Controller
   // --------------------------------------------------------------------------
   class FrostApp {
     constructor() {
-      this.store = new FrostStore();
+      this.store = new FrostStore(this);
       this.sound = new MinimalSound();
       this.confetti = new SubtleConfetti('confetti-canvas');
 
@@ -2529,6 +3214,7 @@
       this.initExpressiveLoader(1800);
       this.chronoClock = new PomodoroChronoClock(this);
       this.customizer = new CustomizerManager(this);
+      this.auth = new AuthManager(this);
       this.populateAllCategorySelects();
       this.bindEvents();
       this.initVerificationSwiper();

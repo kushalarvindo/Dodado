@@ -226,5 +226,36 @@ assert(css.includes('white-space: nowrap !important;'), 'Tooltip CSS enforces wh
 assert(css.includes('.dial-drag-tooltip {\n  position: absolute;'), 'Tooltip preserves previous absolute hover positioning');
 assert(css.includes('.dial-interaction-wrapper:hover .dial-drag-tooltip {\n  opacity: 1;'), 'Tooltip appears smoothly on dial hover');
 
+// -------------------------------------------------------------
+// Check 18: Guest Mode, Google Auth & Safe Cloud Backup
+// -------------------------------------------------------------
+console.log('\n--- 18. Guest Mode, Google Auth & Safe Cloud Backup ---');
+assert(html.includes('id="auth-status-btn"'), 'Auth status pill button (#auth-status-btn) exists in header');
+assert(html.includes('id="account-modal"'), 'Account & Cloud Backup modal (#account-modal) exists in HTML');
+assert(html.includes('id="google-signin-btn"'), 'Google Sign-In button (#google-signin-btn) exists in HTML');
+assert(html.includes('id="manual-sync-btn"'), 'Manual Sync button (#manual-sync-btn) exists in HTML');
+assert(html.includes('id="sign-out-btn"'), 'Sign Out button (#sign-out-btn) exists in HTML');
+assert(html.includes('id="account-export-data-btn"'), 'Account Export Backup button exists');
+assert(html.includes('id="account-import-data-btn"'), 'Account Import Backup button exists');
+assert(html.includes('id="auth-modal"'), 'Google Account in-app connection modal (#auth-modal) exists');
+assert(html.includes('id="merge-account-modal"'), 'Guest progress merge confirmation modal exists');
+assert(html.includes('firebase-app-compat.js') && html.includes('firebase-auth-compat.js'), 'Firebase Web Auth SDK scripts loaded');
+
+assert(css.includes('.m3-auth-pill'), 'CSS defines styles for .m3-auth-pill');
+assert(css.includes('.google-auth-button'), 'CSS defines official styling for .google-auth-button');
+assert(css.includes('.cloud-sync-status-card'), 'CSS defines styles for .cloud-sync-status-card');
+assert(css.includes('.sync-pulse-dot'), 'CSS defines pulsing live sync dot animation');
+assert(css.includes('body[data-pitch-black="true"] .m3-auth-pill'), 'Pitch black mode styles .m3-auth-pill');
+assert(css.includes('body[data-pitch-black="true"] .account-dialog'), 'Pitch black mode styles .account-dialog');
+
+assert(js.includes('class AuthManager'), 'AuthManager class defined in app.js');
+assert(js.includes('this.auth = new AuthManager(this)'), 'FrostApp instantiates AuthManager');
+assert(js.includes('syncToCloud('), 'AuthManager has syncToCloud method');
+assert(js.includes('triggerAutoSync()'), 'AuthManager has triggerAutoSync method');
+assert(js.includes('triggerGoogleSignInFlow()'), 'AuthManager has triggerGoogleSignInFlow method');
+assert(js.includes('completeSignIn('), 'AuthManager has completeSignIn method');
+assert(js.includes('signOut()'), 'AuthManager has signOut method');
+assert(js.includes('this.app?.auth?.triggerAutoSync()'), 'FrostStore mutations automatically trigger cloud auto-sync');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

@@ -5285,3 +5285,625 @@ select.m3-native-select {
 select.m3-native-select:hover {
   border-color: rgba(var(--primary-rgb), 0.5);
 }
+
+/* ==========================================================================
+   Account Mode, Guest Mode & Google Auth Cloud Backup Styles
+   ========================================================================== */
+
+/* Header Auth Pill */
+.m3-auth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 0.25rem 0.65rem 0.25rem 0.35rem;
+  border-radius: var(--md-shape-corner-full);
+  cursor: pointer;
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--font-family-base);
+  transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  user-select: none;
+}
+
+.m3-auth-pill:hover {
+  background: var(--md-sys-color-surface-container-high);
+  border-color: rgba(var(--primary-rgb), 0.5);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25), 0 0 10px rgba(var(--primary-rgb), 0.15);
+  transform: translateY(-1px);
+}
+
+.auth-pill-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(var(--primary-rgb), 0.14);
+  color: var(--md-sys-color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.auth-pill-avatar .material-symbols-rounded {
+  font-size: 17px;
+}
+
+.auth-pill-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.auth-pill-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.auth-pill-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--md-sys-color-primary);
+}
+
+.auth-pill-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+  white-space: nowrap;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sync Status Indicator Dot */
+.sync-status-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 0.15rem;
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: all 0.3s ease;
+}
+
+.sync-dot.local {
+  background: #64748b;
+  box-shadow: 0 0 4px rgba(100, 116, 139, 0.4);
+}
+
+.sync-dot.synced {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+  animation: syncPulse 2.5s infinite;
+}
+
+.sync-dot.syncing {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+  animation: syncSpin 0.9s linear infinite;
+}
+
+@keyframes syncPulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 12px rgba(34, 197, 94, 0.9); }
+  100% { transform: scale(1); opacity: 0.9; }
+}
+
+@keyframes syncSpin {
+  0% { transform: rotate(0deg) scale(0.9); }
+  50% { transform: rotate(180deg) scale(1.2); }
+  100% { transform: rotate(360deg) scale(0.9); }
+}
+
+/* Account Dialog Styles */
+.account-dialog {
+  max-width: 580px;
+  width: 95vw;
+  max-height: calc(100vh - 3rem);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.account-dialog-body {
+  padding: 1.5rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  overflow-y: auto;
+}
+
+/* Profile Overview Card */
+.account-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.2rem;
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-corner-xl);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.account-avatar-wrapper {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+}
+
+.account-avatar-circle {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(var(--primary-rgb), 0.18);
+  color: var(--md-sys-color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.account-avatar-circle .material-symbols-rounded {
+  font-size: 30px;
+}
+
+.account-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--md-sys-color-primary);
+}
+
+.account-info-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.25rem;
+}
+
+.account-display-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--md-shape-corner-full);
+  background: rgba(var(--primary-rgb), 0.16);
+  color: var(--md-sys-color-primary);
+  border: 1px solid rgba(var(--primary-rgb), 0.3);
+}
+
+.account-email {
+  font-size: 0.82rem;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Auth Action Box (Guest & Signed In) */
+.auth-action-box {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-corner-xl);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.auth-callout-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.auth-callout-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  flex-shrink: 0;
+}
+
+.auth-callout-text h5 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  margin: 0 0 0.2rem 0;
+}
+
+.auth-callout-text p {
+  font-size: 0.8rem;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* Official Google Auth Button */
+.google-auth-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  height: 44px;
+  width: 100%;
+  background: #ffffff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  border-radius: var(--md-shape-corner-full);
+  font-family: var(--font-family-base);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  user-select: none;
+}
+
+.google-auth-button:hover {
+  background: #f8f9fa;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  transform: translateY(-1px);
+}
+
+.google-auth-button:active {
+  transform: translateY(0);
+}
+
+.guest-safety-note {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.74rem;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.3;
+}
+
+.guest-safety-note .material-symbols-rounded {
+  font-size: 16px;
+  color: var(--md-sys-color-primary);
+  flex-shrink: 0;
+}
+
+/* Cloud Sync Status Card */
+.cloud-sync-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sync-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sync-health-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--md-shape-corner-full);
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.sync-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+}
+
+.sync-last-time {
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sync-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+
+.sync-stat-item {
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-corner-md);
+  padding: 0.65rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.sync-stat-number {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--md-sys-color-primary);
+  font-family: var(--font-family-mono);
+}
+
+.sync-stat-caption {
+  font-size: 0.68rem;
+  color: var(--md-sys-color-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sync-buttons-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 0.25rem;
+}
+
+/* Safe Progress Vault */
+.account-vault-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.vault-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--md-sys-color-primary);
+}
+
+.vault-section-title .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.vault-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+.vault-action-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-corner-lg);
+  padding: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  color: inherit;
+}
+
+.vault-action-card:hover {
+  background: var(--md-sys-color-surface-container-high);
+  border-color: rgba(var(--primary-rgb), 0.5);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transform: translateY(-1px);
+}
+
+.vault-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--md-sys-color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vault-card-icon .material-symbols-rounded {
+  font-size: 20px;
+}
+
+.vault-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.vault-card-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+}
+
+.vault-card-desc {
+  font-size: 0.7rem;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.25;
+}
+
+/* Cloud Config Collapsible */
+.account-config-collapse {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  padding-top: 0.75rem;
+}
+
+.config-collapse-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.35rem 0;
+  text-align: left;
+}
+
+.config-collapse-toggle:hover {
+  color: var(--md-sys-color-primary);
+}
+
+.collapse-arrow {
+  margin-left: auto;
+  transition: transform 0.25s ease;
+}
+
+.config-collapse-toggle.open .collapse-arrow {
+  transform: rotate(180deg);
+}
+
+.config-collapse-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0 0.25rem 0;
+}
+
+.config-hint {
+  font-size: 0.72rem;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.config-fields-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* In-App Auth Dialog */
+.auth-dialog {
+  max-width: 460px;
+  width: 92vw;
+  padding: 0;
+}
+
+.auth-dialog-body {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.auth-dialog-intro {
+  font-size: 0.84rem;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.auth-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.auth-security-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: rgba(var(--primary-rgb), 0.08);
+  border: 1px solid rgba(var(--primary-rgb), 0.2);
+  border-radius: var(--md-shape-corner-md);
+  padding: 0.65rem 0.85rem;
+}
+
+.sec-badge-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.74rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.sec-badge-item .material-symbols-rounded {
+  font-size: 16px;
+  color: #22c55e;
+}
+
+/* Pitch Black OLED Styles for Account Components */
+body[data-pitch-black="true"] .m3-auth-pill {
+  background: #05070a !important;
+  border-color: rgba(var(--primary-rgb), 0.28) !important;
+  color: #f1f5f9 !important;
+}
+
+body[data-pitch-black="true"] .m3-auth-pill:hover {
+  background: #0a0e14 !important;
+  border-color: var(--md-sys-color-primary) !important;
+  box-shadow: 0 0 16px rgba(var(--primary-rgb), 0.35) !important;
+}
+
+body[data-pitch-black="true"] .account-dialog,
+body[data-pitch-black="true"] .auth-dialog {
+  background: #050608 !important;
+  border: 1.5px solid rgba(var(--primary-rgb), 0.4) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.98), 0 0 32px rgba(var(--primary-rgb), 0.22) !important;
+}
+
+body[data-pitch-black="true"] .account-profile-card,
+body[data-pitch-black="true"] .auth-action-box,
+body[data-pitch-black="true"] .vault-action-card,
+body[data-pitch-black="true"] .sync-stat-item {
+  background: #080a0e !important;
+  border-color: rgba(var(--primary-rgb), 0.22) !important;
+}
+
+body[data-pitch-black="true"] .vault-action-card:hover {
+  background: #0e1218 !important;
+  border-color: var(--md-sys-color-primary) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.95), 0 0 14px rgba(var(--primary-rgb), 0.25) !important;
+}
+
+body[data-pitch-black="true"] .google-auth-button {
+  background: #ffffff !important;
+  color: #1f1f1f !important;
+}
