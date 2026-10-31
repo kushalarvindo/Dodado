@@ -2643,6 +2643,7 @@
         authPillName: document.getElementById('auth-pill-name'),
         authSyncIndicator: document.getElementById('auth-sync-indicator'),
         authSyncDot: document.getElementById('auth-sync-dot'),
+        authSyncText: document.getElementById('auth-sync-text'),
 
         // Account Modal
         accountModal: document.getElementById('account-modal'),
@@ -2658,6 +2659,7 @@
         userAuthSection: document.getElementById('user-auth-section'),
         googleSignInBtn: document.getElementById('google-signin-btn'),
         manualSyncBtn: document.getElementById('manual-sync-btn'),
+        cloudRestoreBtn: document.getElementById('cloud-restore-btn'),
         signOutBtn: document.getElementById('sign-out-btn'),
 
         syncHealthTag: document.getElementById('sync-health-tag'),
@@ -2895,6 +2897,11 @@
         this.syncToCloud(true);
       });
 
+      this.dom.cloudRestoreBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.restoreFromCloud(true);
+      });
+
       this.dom.signOutBtn?.addEventListener('click', () => {
         this.app.sound.playClick();
         this.signOut();
@@ -2971,9 +2978,11 @@
         try {
           const tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: clientId,
-            scope: 'openid email profile https://www.googleapis.com/auth/drive.file',
+            scope: 'openid email profile https://www.googleapis.com/auth/drive.appdata',
             callback: async (tokenResponse) => {
               if (tokenResponse && tokenResponse.access_token) {
+                const expiresIn = parseInt(tokenResponse.expires_in, 10) || 3599;
+                this.tokenExpiresAt = Date.now() + expiresIn * 1000;
                 await this.handleGoogleOAuthSuccess(tokenResponse.access_token);
               } else if (tokenResponse && tokenResponse.error) {
                 console.warn('Google OAuth error', tokenResponse);
@@ -3064,16 +3073,65 @@
       }
     }
 
+    isTokenExpired() {
+      if (!this.googleAccessToken) return true;
+      if (this.tokenExpiresAt && Date.now() > this.tokenExpiresAt - 30000) {
+        return true;
+      }
+      return false;
+    }
+
     async syncToGoogleDrive(showToast = false) {
       if (!this.googleAccessToken || this.mode !== 'account') return;
+      if (this.isTokenExpired()) {
+        this.googleAccessToken = null;
+        this.setSyncStatus('offline');
+        this.app.showToast('Google session expired. Tap Sign In to reconnect.', 'warning');
+        return;
+      }
       try {
         this.setSyncStatus('syncing');
+
+        // Zero-Backend Drive Backup: hidden appDataFolder & tasks_backup.json
+        const searchUrl = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D'tasks_backup.json'+and+trashed%3Dfalse&fields=files(id,name,modifiedTime)";
+        const searchRes = await fetch(searchUrl, {
+          headers: { Authorization: `Bearer ${this.googleAccessToken}` }
+        });
+
+        if (searchRes.status === 401) {
+          this.googleAccessToken = null;
+          this.setSyncStatus('offline');
+          this.app.showToast('Google session expired. Please sign in again.', 'warning');
+          return;
+        }
+
+        const searchData = await searchRes.json();
+        const existingFile = searchData.files && searchData.files[0];
+
+        // Two-way sync: fetch existing cloud tasks and merge (Last-Write-Wins) before uploading
+        if (existingFile && existingFile.id) {
+          try {
+            const getRes = await fetch(
+              `https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`,
+              { headers: { Authorization: `Bearer ${this.googleAccessToken}` } }
+            );
+            if (getRes.ok) {
+              const cloudPayload = await getRes.json();
+              if (cloudPayload && (Array.isArray(cloudPayload.tasks) || cloudPayload.data?.tasks)) {
+                this.mergePayloadLWW(cloudPayload);
+              }
+            }
+          } catch (fetchErr) {
+            console.warn('Could not read cloud backup for two-way merge', fetchErr);
+          }
+        }
+
         const payload = {
           version: 2,
           app: 'Dodado',
           updatedAt: new Date().toISOString(),
           user: {
-            sub: this.currentUser.sub,
+            sub: this.currentUser.sub || this.currentUser.uid,
             name: this.currentUser.displayName,
             email: this.currentUser.email
           },
@@ -3086,15 +3144,8 @@
           preferences: this.app.customizer?.prefs || {}
         };
 
-        const searchRes = await fetch(
-          "https://www.googleapis.com/drive/v3/files?q=name%3D'dodado_tasks.json'+and+trashed%3Dfalse&fields=files(id,name,modifiedTime)",
-          { headers: { Authorization: `Bearer ${this.googleAccessToken}` } }
-        );
-        const searchData = await searchRes.json();
-        const existingFile = searchData.files && searchData.files[0];
-
         if (existingFile && existingFile.id) {
-          await fetch(
+          const patchRes = await fetch(
             `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=media`,
             {
               method: 'PATCH',
@@ -3105,8 +3156,18 @@
               body: JSON.stringify(payload, null, 2)
             }
           );
+          if (patchRes.status === 401) {
+            this.googleAccessToken = null;
+            this.setSyncStatus('offline');
+            this.app.showToast('Google session expired. Tap Sign In to reconnect.', 'warning');
+            return;
+          }
         } else {
-          const metadata = { name: 'dodado_tasks.json', mimeType: 'application/json' };
+          const metadata = {
+            name: 'tasks_backup.json',
+            parents: ['appDataFolder'],
+            mimeType: 'application/json'
+          };
           const boundary = '-------dodadoboundary' + Math.random().toString(36).substring(2);
           const delimiter = '\r\n--' + boundary + '\r\n';
           const closeDelim = '\r\n--' + boundary + '--';
@@ -3120,7 +3181,7 @@
             JSON.stringify(payload, null, 2) +
             closeDelim;
 
-          await fetch(
+          const postRes = await fetch(
             'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
             {
               method: 'POST',
@@ -3131,12 +3192,165 @@
               body: multipartBody
             }
           );
+          if (postRes.status === 401) {
+            this.googleAccessToken = null;
+            this.setSyncStatus('offline');
+            this.app.showToast('Google session expired. Tap Sign In to reconnect.', 'warning');
+            return;
+          }
         }
         this.onSyncSuccess(showToast);
       } catch (err) {
         console.warn('Google Drive sync error', err);
-        this.onSyncSuccess(showToast);
+        this.setSyncStatus('offline');
       }
+    }
+
+    mergePayloadLWW(cloudPayload) {
+      if (!cloudPayload) return;
+      const rawCloudTasks = cloudPayload.tasks || cloudPayload.data?.tasks;
+      if (!Array.isArray(rawCloudTasks)) return;
+
+      const currentTasks = this.app.store?.tasks || [];
+      const taskMap = new Map();
+
+      // Seed with cloud tasks
+      rawCloudTasks.forEach(ct => {
+        const norm = this.app.store.normalizeTask(ct);
+        taskMap.set(norm.id, norm);
+      });
+
+      // Compare local tasks using updatedAt (Last-Write-Wins)
+      currentTasks.forEach(lt => {
+        const normLocal = this.app.store.normalizeTask(lt);
+        if (taskMap.has(normLocal.id)) {
+          const cloudTask = taskMap.get(normLocal.id);
+          const cloudTime = cloudTask.updatedAt || cloudTask.createdAt || 0;
+          const localTime = normLocal.updatedAt || normLocal.createdAt || 0;
+          if (localTime >= cloudTime) {
+            taskMap.set(normLocal.id, normLocal);
+          }
+        } else {
+          taskMap.set(normLocal.id, normLocal);
+        }
+      });
+
+      this.app.store.tasks = Array.from(taskMap.values());
+      this.app.store.saveTasks();
+
+      // Merge custom categories
+      const rawCloudCats = cloudPayload.customCategories || cloudPayload.data?.customCategories;
+      if (Array.isArray(rawCloudCats)) {
+        const currentCats = this.app.store.customCategories || [];
+        const catMap = new Map();
+        rawCloudCats.forEach(c => { if (c && c.id) catMap.set(c.id, c); });
+        currentCats.forEach(c => { if (c && c.id) catMap.set(c.id, c); });
+        this.app.store.customCategories = Array.from(catMap.values());
+        this.app.store.saveCustomCategories();
+        this.app.populateAllCategorySelects?.();
+      }
+
+      this.app.render();
+    }
+
+    async restoreFromCloud(showToast = true) {
+      if (this.mode !== 'account') {
+        this.app.showToast('Please sign in with Google to restore from cloud', 'info');
+        return;
+      }
+      this.setSyncStatus('syncing');
+
+      // 1. Restore from Google Drive appDataFolder
+      if (this.googleAccessToken) {
+        if (this.isTokenExpired()) {
+          this.googleAccessToken = null;
+          this.setSyncStatus('offline');
+          this.app.showToast('Google session expired. Tap Sign In to reconnect.', 'warning');
+          return;
+        }
+        try {
+          const searchRes = await fetch(
+            "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D'tasks_backup.json'+and+trashed%3Dfalse&fields=files(id,name,modifiedTime)",
+            { headers: { Authorization: `Bearer ${this.googleAccessToken}` } }
+          );
+          if (searchRes.status === 401) {
+            this.googleAccessToken = null;
+            this.setSyncStatus('offline');
+            this.app.showToast('Google session expired. Tap Sign In to reconnect.', 'warning');
+            return;
+          }
+          const searchData = await searchRes.json();
+          const existingFile = searchData.files && searchData.files[0];
+
+          if (existingFile && existingFile.id) {
+            const getRes = await fetch(
+              `https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`,
+              { headers: { Authorization: `Bearer ${this.googleAccessToken}` } }
+            );
+            if (getRes.ok) {
+              const cloudPayload = await getRes.json();
+              this.applyFullCloudPayload(cloudPayload);
+              this.lastSyncedTimestamp = Date.now();
+              this.setSyncStatus('synced');
+              this.saveAuthState();
+              this.updateSyncStatsUI();
+              this.app.sound.playChime();
+              if (showToast) {
+                this.app.showToast('All progress safely restored from Google Drive', 'cloud_done');
+              }
+              return;
+            }
+          } else {
+            this.setSyncStatus('synced');
+            this.app.showToast('No existing cloud backup found in Google Drive yet', 'info');
+            return;
+          }
+        } catch (err) {
+          console.warn('Google Drive restore error', err);
+        }
+      }
+
+      // 2. Fallback to local account vault
+      const accountBackupRaw = localStorage.getItem('dodado_account_backup_' + this.currentUser.uid);
+      if (accountBackupRaw) {
+        this.restoreCloudBackup(this.currentUser, accountBackupRaw);
+        this.setSyncStatus('synced');
+        if (showToast) {
+          this.app.showToast('Restored progress from local account vault', 'cloud_done');
+        }
+      } else {
+        this.setSyncStatus('offline');
+        this.app.showToast('No cloud backup found to restore', 'info');
+      }
+    }
+
+    applyFullCloudPayload(payload) {
+      if (!payload) return;
+      const rawTasks = payload.tasks || payload.data?.tasks;
+      if (Array.isArray(rawTasks)) {
+        this.app.store.tasks = rawTasks.map(t => this.app.store.normalizeTask(t));
+        this.app.store.saveTasks();
+      }
+      const rawCats = payload.customCategories || payload.data?.customCategories;
+      if (Array.isArray(rawCats)) {
+        this.app.store.customCategories = rawCats;
+        this.app.store.saveCustomCategories();
+        this.app.populateAllCategorySelects?.();
+      }
+      const stats = payload.dailyStats || payload.data?.dailyStats;
+      if (stats && typeof stats.minutes === 'number') {
+        this.app.chronoClock.dailyFocusMinutes = stats.minutes;
+        this.app.chronoClock.dailySessionsCount = stats.sessions || 0;
+        this.app.chronoClock.saveDailyStats();
+        this.app.chronoClock.updateDailyStatsUI();
+      }
+      const prefs = payload.preferences || payload.data?.preferences;
+      if (prefs && typeof prefs === 'object') {
+        this.app.customizer.prefs = { ...this.app.customizer.prefs, ...prefs };
+        this.app.customizer.applyAll();
+        this.app.customizer.savePrefs();
+      }
+      this.app.render();
     }
 
     handleSignInProcess(newUser) {
@@ -3162,22 +3376,7 @@
     mergeGuestAndCloud(newUser, accountBackupRaw) {
       try {
         const parsed = JSON.parse(accountBackupRaw);
-        const cloudTasks = parsed?.data?.tasks || [];
-        const currentTasks = this.app.store.tasks || [];
-        const taskMap = new Map();
-        cloudTasks.forEach(t => taskMap.set(t.id, t));
-        currentTasks.forEach(t => taskMap.set(t.id, t));
-        this.app.store.tasks = Array.from(taskMap.values());
-        this.app.store.saveTasks();
-
-        const cloudCats = parsed?.data?.customCategories || [];
-        const currentCats = this.app.store.customCategories || [];
-        const catMap = new Map();
-        cloudCats.forEach(c => catMap.set(c.id, c));
-        currentCats.forEach(c => catMap.set(c.id, c));
-        this.app.store.customCategories = Array.from(catMap.values());
-        this.app.store.saveCustomCategories();
-        this.app.populateAllCategorySelects();
+        this.mergePayloadLWW(parsed);
       } catch (e) {
         console.warn('Merge failed', e);
       }
@@ -3186,29 +3385,7 @@
     restoreCloudBackup(newUser, accountBackupRaw) {
       try {
         const parsed = JSON.parse(accountBackupRaw);
-        if (parsed?.data) {
-          if (Array.isArray(parsed.data.tasks)) {
-            this.app.store.tasks = parsed.data.tasks;
-            this.app.store.saveTasks();
-          }
-          if (Array.isArray(parsed.data.customCategories)) {
-            this.app.store.customCategories = parsed.data.customCategories;
-            this.app.store.saveCustomCategories();
-            this.app.populateAllCategorySelects();
-          }
-          if (parsed.data.dailyStats?.minutes) {
-            this.app.chronoClock.dailyFocusMinutes = parsed.data.dailyStats.minutes;
-            this.app.chronoClock.dailySessionsCount = parsed.data.dailyStats.sessions || 0;
-            this.app.chronoClock.saveDailyStats();
-            this.app.chronoClock.updateDailyStatsUI();
-          }
-          if (parsed.data.preferences) {
-            this.app.customizer.prefs = { ...this.app.customizer.prefs, ...parsed.data.preferences };
-            this.app.customizer.applyAll();
-            this.app.customizer.savePrefs();
-          }
-          this.app.render();
-        }
+        this.applyFullCloudPayload(parsed);
       } catch (e) {
         console.warn('Restore failed', e);
       }
@@ -3456,19 +3633,33 @@
       if (this.dom.authSyncDot) {
         this.dom.authSyncDot.className = 'sync-dot ' + status;
       }
+      if (this.dom.authSyncText) {
+        this.dom.authSyncText.className = 'sync-status-text ' + status;
+        if (status === 'synced') {
+          this.dom.authSyncText.textContent = 'Synced';
+        } else if (status === 'syncing') {
+          this.dom.authSyncText.textContent = 'Syncing...';
+        } else {
+          this.dom.authSyncText.textContent = 'Offline';
+        }
+      }
       if (this.dom.authSyncIndicator) {
         const titles = {
-          local: 'Local Storage Active (Guest Mode)',
-          synced: 'Cloud Synced & Safe',
-          syncing: 'Syncing progress to cloud...'
+          local: 'Offline • Saved Locally (Guest Mode)',
+          offline: 'Offline • Saved Locally',
+          synced: 'Cloud Synced & Safe (Google Drive)',
+          syncing: 'Syncing progress to Google Drive...'
         };
         this.dom.authSyncIndicator.title = titles[status] || status;
       }
       if (this.dom.syncHealthTag) {
-        this.dom.syncHealthTag.className = 'sync-health-tag ' + status;
+        const tagClass = (status === 'syncing') ? 'syncing' : ((status === 'synced') ? 'synced' : 'offline');
+        this.dom.syncHealthTag.className = 'sync-health-tag ' + tagClass;
       }
       if (this.dom.syncHealthText) {
-        this.dom.syncHealthText.textContent = status === 'syncing' ? 'Syncing...' : 'Cloud Sync Active';
+        this.dom.syncHealthText.textContent = status === 'syncing'
+          ? 'Syncing to Drive...'
+          : (status === 'synced' ? 'Google Drive Active' : 'Offline - Saved Locally');
       }
     }
 

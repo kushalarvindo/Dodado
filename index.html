@@ -95,6 +95,7 @@
           </div>
           <span class="sync-status-indicator" id="auth-sync-indicator" title="Local Storage Active">
             <span class="sync-dot local" id="auth-sync-dot"></span>
+            <span class="sync-status-text" id="auth-sync-text">Offline</span>
           </span>
         </button>
 
@@ -1487,11 +1488,15 @@
             </div>
 
             <div class="sync-buttons-row">
-              <button type="button" id="manual-sync-btn" class="m3-tonal-button">
+              <button type="button" id="manual-sync-btn" class="m3-tonal-button" title="Sync local changes with Google Drive">
                 <span class="material-symbols-rounded">cloud_sync</span>
-                <span>Sync to Google Drive</span>
+                <span>Sync Now</span>
               </button>
-              <button type="button" id="sign-out-btn" class="m3-text-button text-error">
+              <button type="button" id="cloud-restore-btn" class="m3-tonal-button" title="Download & restore progress from Google Drive" style="background: var(--md-sys-color-surface-container-highest);">
+                <span class="material-symbols-rounded">cloud_download</span>
+                <span>Restore Cloud</span>
+              </button>
+              <button type="button" id="sign-out-btn" class="m3-text-button text-error" title="Sign out to Guest Mode">
                 <span class="material-symbols-rounded">logout</span>
                 <span>Sign Out</span>
               </button>

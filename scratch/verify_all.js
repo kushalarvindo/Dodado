@@ -357,5 +357,20 @@ assert(js.includes('deleteTask('), 'FrostStore has deleteTask method');
 assert(js.includes('updatedAt: Date.now() - 36 * 3600 * 1000'), 'INITIAL_TASKS includes updatedAt timestamps');
 assert(js.includes('rem > 72 * 3600 * 1000'), 'Timeline horizon step 4 correctly filters for >72h horizon');
 
+// -------------------------------------------------------------
+// Check 23: Google Identity Services, appDataFolder & LWW Sync
+// -------------------------------------------------------------
+console.log('\n--- 23. Google Sync Architect & appDataFolder LWW Sync ---');
+assert(html.includes('id="auth-sync-text"'), 'Honest sync status text (#auth-sync-text) present in header');
+assert(html.includes('id="cloud-restore-btn"'), 'Manual "Restore Cloud" button (#cloud-restore-btn) present in account modal');
+assert(css.includes('.sync-status-text'), 'CSS defines styles for .sync-status-text indicator pill');
+assert(css.includes('.sync-status-indicator'), 'CSS defines styles for .sync-status-indicator');
+assert(js.includes('https://www.googleapis.com/auth/drive.appdata'), 'OAuth scope uses hidden appdata folder');
+assert(js.includes("tasks_backup.json"), 'Drive backup file is named tasks_backup.json');
+assert(js.includes("spaces=appDataFolder"), 'Drive search scopes specifically to appDataFolder');
+assert(js.includes('mergePayloadLWW('), 'AuthManager implements Last-Write-Wins timestamp merge');
+assert(js.includes('restoreFromCloud('), 'AuthManager implements restoreFromCloud method');
+assert(js.includes('isTokenExpired()'), 'AuthManager implements token expiry check');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);
