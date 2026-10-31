@@ -1975,8 +1975,9 @@ body[data-pitch-black="true"] .dial-drag-tooltip {
 }
 
 .m3-filter-chip.active {
-  background: var(--md-sys-color-surface-container-highest);
-  color: #ffffff;
+  background: rgba(var(--primary-rgb), 0.18);
+  color: var(--md-sys-color-primary);
+  font-weight: 700;
 }
 
 /* Clear Completed Tasks Toolbar Button */
@@ -2189,24 +2190,25 @@ body[data-pitch-black="true"] .dial-drag-tooltip {
    Material You Card Design
    -------------------------------------------------------------------------- */
 .m3-task-card {
-  background: rgba(29, 32, 37, 0.75);
+  background: var(--md-sys-color-surface-container);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--md-shape-corner-xl);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  transition: transform 0.2s var(--md-motion-easing-standard), border-color 0.2s var(--md-motion-easing-standard);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  transition: transform 0.2s var(--md-motion-easing-standard), border-color 0.2s var(--md-motion-easing-standard), background 0.2s ease, opacity 0.25s ease;
 }
 
 .m3-task-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.18);
+  background: var(--md-sys-color-surface-container-high);
+  border-color: rgba(var(--primary-rgb), 0.28);
 }
 
 .card-crack-layer {
@@ -2256,10 +2258,13 @@ body[data-pitch-black="true"] .dial-drag-tooltip {
 }
 
 .m3-task-card.task-completed {
-  opacity: 0.65;
+  opacity: 0.55;
+  background: var(--md-sys-color-surface-container-low);
+  border-color: rgba(255, 255, 255, 0.03);
 }
 .m3-task-card.task-completed .card-headline {
   text-decoration: line-through;
+  text-decoration-color: rgba(var(--primary-rgb), 0.45);
   color: var(--md-sys-color-outline);
 }
 

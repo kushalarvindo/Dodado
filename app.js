@@ -5183,7 +5183,14 @@
         });
       }
 
-      if (this.store.activeFilter === 'active') {
+      if (this.store.activeFilter === 'today') {
+        const startOfDay = new Date(now).setHours(0, 0, 0, 0);
+        const endOfDay = new Date(now).setHours(23, 59, 59, 999);
+        list = list.filter(t => {
+          const d = new Date(t.deadline).getTime();
+          return !t.completed && d >= startOfDay && d <= endOfDay;
+        });
+      } else if (this.store.activeFilter === 'pending' || this.store.activeFilter === 'active') {
         list = list.filter(t => !t.completed);
       } else if (this.store.activeFilter === 'urgent') {
         list = list.filter(t => !t.completed && this.getDecay(t).level >= 2);
@@ -5498,7 +5505,7 @@
           ` : `
             <button class="m3-tonal-button" data-action="verify">
               <span class="material-symbols-rounded">check_circle</span>
-              <span>Verify &amp; Complete</span>
+              <span>Mark Done</span>
             </button>
           `}
         </div>
@@ -5566,13 +5573,13 @@
         this.dom.boxTasksOverdue.innerHTML = '<p class="matrix-empty-msg">No overdue tasks. Clean slate.</p>';
       }
       if (cCracking === 0) {
-        this.dom.boxTasksCracking.innerHTML = '<p class="matrix-empty-msg">No urgent cracking tasks.</p>';
+        this.dom.boxTasksCracking.innerHTML = '<p class="matrix-empty-msg">Nothing pressing right now.</p>';
       }
       if (cPristine === 0) {
-        this.dom.boxTasksPristine.innerHTML = '<p class="matrix-empty-msg">No active healthy tasks.</p>';
+        this.dom.boxTasksPristine.innerHTML = '<p class="matrix-empty-msg">No open tasks here.</p>';
       }
       if (cCompleted === 0) {
-        this.dom.boxTasksCompleted.innerHTML = '<p class="matrix-empty-msg">No tasks completed in this view.</p>';
+        this.dom.boxTasksCompleted.innerHTML = '<p class="matrix-empty-msg">Finished tasks will show up here.</p>';
       }
     }
 

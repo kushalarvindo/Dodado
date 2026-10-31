@@ -99,9 +99,9 @@
           </span>
         </button>
 
-        <div class="m3-discipline-pill" title="Discipline Index based on completion punctuality">
+        <div class="m3-discipline-pill" title="Completion rate based on on-time tasks">
           <span class="material-symbols-rounded pill-icon">shield</span>
-          <span class="pill-label">Discipline</span>
+          <span class="pill-label">On-Time</span>
           <span class="pill-score" id="discipline-val">94%</span>
           <div class="pill-track">
             <div class="pill-fill" id="discipline-bar" style="width: 94%;"></div>
@@ -147,15 +147,15 @@
             <div class="headline-with-icon">
               <span class="material-symbols-rounded accent-icon">tune</span>
               <div class="headline-texts">
-                <h3>Urgency Timeline</h3>
+                <h3>Timeline</h3>
                 <span class="headline-caption" id="timeline-status-badge">All Horizons</span>
               </div>
             </div>
 
             <!-- Time Acceleration Scrubber -->
-            <div class="m3-decay-scrubber-pill" title="Fast-forward time to inspect procedural decay">
+            <div class="m3-decay-scrubber-pill" title="Preview tasks over time">
               <span class="material-symbols-rounded">hourglass_top</span>
-              <span class="scrubber-caption">Simulate Decay:</span>
+              <span class="scrubber-caption">Simulate:</span>
               <input type="range" id="time-warp-slider" min="0" max="72" value="0" step="6" aria-label="Decay Simulation Offset">
               <span class="scrubber-tag" id="warp-label">Now</span>
             </div>
@@ -207,7 +207,7 @@
           <!-- M3 Search Field -->
           <div class="m3-search-bar">
             <span class="material-symbols-rounded search-leading-icon">search</span>
-            <input type="text" id="search-input" placeholder="Search tasks, deliverables, tags..." autocomplete="off">
+            <input type="text" id="search-input" placeholder="Search tasks or tags..." autocomplete="off">
             <button id="clear-search-btn" class="m3-icon-button-sm hidden" aria-label="Clear search">
               <span class="material-symbols-rounded">close</span>
             </button>
@@ -216,16 +216,14 @@
           <!-- M3 Filter Chips Group -->
           <div class="m3-status-filter-group" role="tablist">
             <button class="m3-filter-chip active" data-filter="all" role="tab">All</button>
-            <button class="m3-filter-chip" data-filter="active" role="tab">In Progress</button>
-            <button class="m3-filter-chip chip-decay" data-filter="urgent" role="tab">
-              <span class="chip-status-dot"></span> Decaying
-            </button>
+            <button class="m3-filter-chip" data-filter="today" role="tab">Today</button>
+            <button class="m3-filter-chip" data-filter="pending" role="tab">Pending</button>
             <button class="m3-filter-chip" data-filter="completed" role="tab">Completed</button>
             
             <!-- Clear Completed Tasks Button -->
-            <button id="clear-completed-btn" class="m3-clear-completed-btn hidden" title="Permanently delete all completed tasks">
+            <button id="clear-completed-btn" class="m3-clear-completed-btn hidden" title="Clear all finished tasks">
               <span class="material-symbols-rounded">delete_sweep</span>
-              <span>Clear Completed (<span id="clear-completed-count">0</span>)</span>
+              <span>Clear Done (<span id="clear-completed-count">0</span>)</span>
             </button>
           </div>
 
@@ -323,8 +321,8 @@
             <div class="empty-icon-wrap">
               <span class="material-symbols-rounded">done_all</span>
             </div>
-            <h4>All Clear</h4>
-            <p>No tasks matching this timeline horizon or filter. You are completely caught up.</p>
+            <h4>Nothing left to do</h4>
+            <p>Go touch grass or grab a coffee. You're completely caught up.</p>
           </div>
         </main>
 
@@ -354,12 +352,12 @@
           <div class="clock-task-binding" id="clock-task-binding">
             <div class="binding-left">
               <div class="binding-header-row">
-                <span class="binding-label">Active Focus Target</span>
+                <span class="binding-label">Current Focus Task</span>
               </div>
               <div class="binding-select-wrapper">
                 <span class="material-symbols-rounded binding-icon">target</span>
                 <select id="clock-task-select" class="clock-task-dropdown" aria-label="Select task to focus on">
-                  <option value="">General Deep Focus</option>
+                  <option value="">General Focus</option>
                   <!-- Dynamically populated with active tasks -->
                 </select>
               </div>
@@ -739,8 +737,8 @@
           <span class="material-symbols-rounded">verified_user</span>
         </div>
         <div class="dialog-titles">
-          <span class="dialog-overhead">Strict Friction Verification</span>
-          <h3>Verify Genuine Completion</h3>
+          <span class="dialog-overhead">Task Check</span>
+          <h3>Ready to mark this done?</h3>
         </div>
         <button id="close-verif-btn" class="m3-icon-button-sm" aria-label="Close dialog">
           <span class="material-symbols-rounded">close</span>
@@ -756,7 +754,7 @@
       </div>
 
       <div class="m3-swiper-container">
-        <p class="swiper-prompt">Slide the indicator across to certify real completion:</p>
+        <p class="swiper-prompt">Slide across to finish this task:</p>
         
         <!-- Tactile Material You Friction Swiper -->
         <div class="m3-swiper-track" id="slider-track">
@@ -782,7 +780,7 @@
   <div id="task-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
     <div class="m3-dialog-card form-dialog">
       <div class="dialog-header">
-        <h3 id="task-modal-heading" class="dialog-heading">New Task Protocol</h3>
+        <h3 id="task-modal-heading" class="dialog-heading">New Task</h3>
         <button id="close-task-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
         </button>
@@ -793,12 +791,12 @@
 
         <div class="m3-input-field">
           <label for="task-title-input">Task Title</label>
-          <input type="text" id="task-title-input" class="m3-text-input" placeholder="What needs genuine focus?" required autofocus>
+          <input type="text" id="task-title-input" class="m3-text-input" placeholder="What are you working on?" required autofocus>
         </div>
 
         <div class="m3-input-field">
-          <label for="task-desc-input">Deliverable Specs (Optional)</label>
-          <textarea id="task-desc-input" class="m3-text-area" rows="2" placeholder="Define concrete completion criteria..."></textarea>
+          <label for="task-desc-input">Notes (Optional)</label>
+          <textarea id="task-desc-input" class="m3-text-area" rows="2" placeholder="Add any details, links, or notes..."></textarea>
         </div>
 
         <div class="m3-form-row">
@@ -811,20 +809,20 @@
               </button>
             </div>
             <select id="task-category-select" class="m3-native-select full-width" title="Scroll with mouse wheel to change category">
-              <option value="academic">Academic / Study</option>
-              <option value="engineering">Engineering / Code</option>
-              <option value="work">Career / Work</option>
-              <option value="personal">Personal Growth</option>
+              <option value="academic">Academic</option>
+              <option value="engineering">Engineering</option>
+              <option value="work">Work</option>
+              <option value="personal">Personal</option>
             </select>
           </div>
 
           <div class="m3-input-field flex-1">
-            <label for="task-priority-select">Urgency Priority</label>
+            <label for="task-priority-select">Priority</label>
             <select id="task-priority-select" class="m3-native-select full-width" title="Scroll with mouse wheel to change priority">
-              <option value="critical">Critical (P1)</option>
-              <option value="high" selected>High (P2)</option>
-              <option value="medium">Medium (P3)</option>
-              <option value="low">Low (P4)</option>
+              <option value="critical">Critical</option>
+              <option value="high" selected>High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
             </select>
           </div>
         </div>
@@ -856,12 +854,12 @@
 
         <div class="m3-form-row">
           <div class="m3-input-field flex-1">
-            <label for="task-deadline-input">Target Deadline</label>
+            <label for="task-deadline-input">Deadline</label>
             <input type="datetime-local" id="task-deadline-input" class="m3-text-input" required>
           </div>
 
           <div class="m3-input-field flex-1">
-            <label>Focus Duration (Hours : Minutes : Seconds)</label>
+            <label>Estimated Duration (H : M : S)</label>
             <div class="m3-hms-row">
               <div class="hms-box">
                 <input type="number" id="task-est-hours" class="m3-hms-input" min="0" max="23" value="0" placeholder="00" aria-label="Hours">
@@ -923,9 +921,9 @@
 
         <!-- Subtasks Milestone List -->
         <div class="m3-input-field">
-          <label>Micro-Milestones</label>
+          <label>Subtasks</label>
           <div class="m3-subtask-creator">
-            <input type="text" id="new-subtask-input" class="m3-text-input" placeholder="Add milestone...">
+            <input type="text" id="new-subtask-input" class="m3-text-input" placeholder="Add a step...">
             <button type="button" id="add-subtask-btn" class="m3-tonal-button btn-sm">+ Add</button>
           </div>
           <ul id="subtasks-preview" class="m3-subtasks-preview"></ul>
@@ -1409,9 +1407,9 @@
         <!-- Guest Mode View (Clean, uncluttered, centered) -->
         <div class="account-clean-container" id="guest-auth-section">
           <div class="account-welcome-box">
-            <span class="account-status-pill guest-pill">Guest Mode (Local Offline)</span>
+            <span class="account-status-pill guest-pill">Guest Mode</span>
             <h4 class="account-welcome-title">Sync with Google Account</h4>
-            <p class="account-welcome-sub">Back up tasks, categories, and focus timer streaks securely to your personal Google Cloud &amp; Drive.</p>
+            <p class="account-welcome-sub">Keep your tasks, categories, and timer progress backed up in your personal Google Drive.</p>
           </div>
 
           <!-- Official Google Sign-In Button -->
@@ -1426,7 +1424,7 @@
               <span>Continue with Google</span>
             </button>
             <div id="google-gis-btn-container" class="google-gis-container"></div>
-            <span class="auth-security-subtext">Zero breach • Authenticated via Google Identity Services</span>
+            <span class="auth-security-subtext">Signed in securely via Google Identity Services</span>
           </div>
 
           <!-- Symmetrical 2-Column Backup Vault -->
