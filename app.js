@@ -533,6 +533,7 @@
       category: 'academic',
       priority: 'critical',
       createdAt: Date.now() - 36 * 3600 * 1000,
+      updatedAt: Date.now() - 36 * 3600 * 1000,
       deadline: Date.now() + 5 * 3600 * 1000, // Imminent & Cracking
       estimatedMinutes: 45,
       completed: false,
@@ -548,6 +549,7 @@
       category: 'engineering',
       priority: 'high',
       createdAt: Date.now() - 48 * 3600 * 1000,
+      updatedAt: Date.now() - 48 * 3600 * 1000,
       deadline: Date.now() - 3 * 3600 * 1000, // Overdue & Shattered
       estimatedMinutes: 30,
       completed: false,
@@ -562,6 +564,7 @@
       category: 'academic',
       priority: 'medium',
       createdAt: Date.now() - 12 * 3600 * 1000,
+      updatedAt: Date.now() - 12 * 3600 * 1000,
       deadline: Date.now() + 32 * 3600 * 1000, // Healthy & Strategic
       estimatedMinutes: 50,
       completed: false,
@@ -577,6 +580,7 @@
       category: 'personal',
       priority: 'low',
       createdAt: Date.now() - 2 * 3600 * 1000,
+      updatedAt: Date.now() - 2 * 3600 * 1000,
       deadline: Date.now() + 74 * 3600 * 1000, // Future (72h+)
       estimatedMinutes: 25,
       completed: false,
@@ -589,6 +593,7 @@
       category: 'work',
       priority: 'high',
       createdAt: Date.now() - 60 * 3600 * 1000,
+      updatedAt: Date.now() - 60 * 3600 * 1000,
       deadline: Date.now() - 10 * 3600 * 1000,
       estimatedMinutes: 45,
       completed: true,
@@ -668,12 +673,14 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.map(t => this.normalizeTask(t)).filter(Boolean);
+          }
         }
       } catch (e) {
         console.warn('Storage read fallback', e);
       }
-      return INITIAL_TASKS;
+      return INITIAL_TASKS.map(t => this.normalizeTask(t)).filter(Boolean);
     }
 
     saveTasks() {
@@ -683,6 +690,85 @@
       } catch (e) {
         console.warn('Storage write failure', e);
       }
+    }
+
+    normalizeTask(t) {
+      if (!t || typeof t !== 'object') return null;
+      const now = this.getEffectiveTime();
+      const id = t.id ? String(t.id) : (`task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+      const createdAt = typeof t.createdAt === 'number' ? t.createdAt : (t.createdAt ? new Date(t.createdAt).getTime() || now : now);
+      const updatedAt = typeof t.updatedAt === 'number' ? t.updatedAt : (t.updatedAt ? new Date(t.updatedAt).getTime() || createdAt : createdAt);
+      const deadline = typeof t.deadline === 'number' ? t.deadline : (t.deadline ? new Date(t.deadline).getTime() || (now + 24 * 3600 * 1000) : (now + 24 * 3600 * 1000));
+      const estMin = Math.max(1, parseInt(t.estimatedMinutes, 10) || 25);
+      const estSec = Math.max(60, parseInt(t.estimatedDurationSec, 10) || (estMin * 60));
+
+      return {
+        id,
+        title: (t.title || 'Untitled Task').trim(),
+        description: (t.description || '').trim(),
+        category: t.category || 'academic',
+        priority: ['critical', 'high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
+        createdAt,
+        updatedAt,
+        deadline,
+        estimatedDurationSec: estSec,
+        estimatedMinutes: estMin,
+        link: t.link || '',
+        location: t.location || '',
+        attachments: Array.isArray(t.attachments) ? t.attachments : [],
+        completed: Boolean(t.completed),
+        pinned: Boolean(t.pinned),
+        subtasks: Array.isArray(t.subtasks)
+          ? t.subtasks.map((s, idx) => ({
+              id: s.id || `sub-${id}-${idx}`,
+              text: (s.text || '').trim(),
+              completed: Boolean(s.completed)
+            }))
+          : []
+      };
+    }
+
+    addTask(taskData) {
+      const task = this.normalizeTask(taskData);
+      if (!task) return null;
+      task.updatedAt = Date.now();
+      this.tasks.unshift(task);
+      this.saveTasks();
+      return task;
+    }
+
+    updateTask(id, updates) {
+      const task = this.tasks.find(t => t.id === id);
+      if (!task) return null;
+      Object.assign(task, updates);
+      task.updatedAt = Date.now();
+      this.saveTasks();
+      return task;
+    }
+
+    toggleTask(id, forcedState = null) {
+      const task = this.tasks.find(t => t.id === id);
+      if (!task) return null;
+      task.completed = forcedState !== null ? Boolean(forcedState) : !task.completed;
+      task.updatedAt = Date.now();
+      if (task.completed && Array.isArray(task.subtasks)) {
+        task.subtasks.forEach(s => s.completed = true);
+      }
+      this.saveTasks();
+      return task;
+    }
+
+    deleteTask(id) {
+      const idx = this.tasks.findIndex(t => t.id === id);
+      if (idx !== -1) {
+        const removed = this.tasks.splice(idx, 1)[0];
+        this.saveTasks();
+        if (this.boundTask && this.boundTask.id === id) {
+          this.boundTask = null;
+        }
+        return removed;
+      }
+      return null;
     }
 
     clearCompletedTasks() {
@@ -3787,6 +3873,7 @@
           category: norm.category,
           priority: norm.priority,
           createdAt: now,
+          updatedAt: Date.now(),
           deadline: now + 24 * 3600 * 1000,
           estimatedDurationSec: totalSec,
           estimatedMinutes: norm.estimatedMinutes,
@@ -4559,6 +4646,7 @@
             `;
             li.querySelector('input').addEventListener('change', (e) => {
               s.completed = e.target.checked;
+              task.updatedAt = Date.now();
               li.classList.toggle('done', s.completed);
               this.sound.playClick();
               this.store.saveTasks();
@@ -4829,9 +4917,7 @@
     }
 
     completeTask(task) {
-      task.completed = true;
-      if (task.subtasks) task.subtasks.forEach(s => s.completed = true);
-      this.store.saveTasks();
+      this.store.toggleTask(task.id, true);
 
       // If this was the bound task, clear binding
       if (this.store.boundTask && this.store.boundTask.id === task.id) {
@@ -4902,7 +4988,7 @@
       } else if (this.store.timelineHorizonStep === 4) {
         list = list.filter(t => {
           const rem = new Date(t.deadline).getTime() - now;
-          return !t.completed && rem > 24 * 3600 * 1000;
+          return !t.completed && rem > 72 * 3600 * 1000;
         });
       }
 
@@ -4915,19 +5001,20 @@
       }
 
       if (this.store.categoryFilter !== 'all') {
-        list = list.filter(t => t.category === this.store.categoryFilter);
+        list = list.filter(t => (t.category || 'academic') === this.store.categoryFilter);
       }
 
       if (this.store.searchQuery) {
+        const q = this.store.searchQuery.toLowerCase();
         list = list.filter(t =>
-          t.title.toLowerCase().includes(this.store.searchQuery) ||
-          t.description.toLowerCase().includes(this.store.searchQuery)
+          (t.title || '').toLowerCase().includes(q) ||
+          (t.description || '').toLowerCase().includes(q)
         );
       }
 
       list.sort((a, b) => {
         if (a.completed !== b.completed) return a.completed ? 1 : -1;
-        if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
         if (this.store.sortFilter === 'urgency') {
           return this.getDecay(b).level - this.getDecay(a).level;
         }
@@ -4936,7 +5023,7 @@
         }
         if (this.store.sortFilter === 'priority') {
           const weights = { critical: 4, high: 3, medium: 2, low: 1 };
-          return weights[b.priority] - weights[a.priority];
+          return (weights[b.priority] || 1) - (weights[a.priority] || 1);
         }
         return 0;
       });
@@ -5306,6 +5393,7 @@
           const sub = task.subtasks.find(s => s.id === subId);
           if (sub) {
             sub.completed = e.target.checked;
+            task.updatedAt = Date.now();
             this.store.saveTasks();
             this.render();
           }
@@ -5371,8 +5459,7 @@
       });
 
       card.querySelector('[data-action="reopen"]')?.addEventListener('click', () => {
-        task.completed = false;
-        this.store.saveTasks();
+        this.store.toggleTask(task.id, false);
         this.render();
       });
 
@@ -5384,8 +5471,7 @@
       card.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
         if (confirm(`Remove "${task.title}"?`)) {
           this.sound.playClick();
-          this.store.tasks = this.store.tasks.filter(t => t.id !== task.id);
-          this.store.saveTasks();
+          this.store.deleteTask(task.id);
           if (this.store.boundTask && this.store.boundTask.id === task.id) {
             this.chronoClock.unbindTask();
           }
@@ -5396,19 +5482,22 @@
 
     togglePinTask(task) {
       task.pinned = !task.pinned;
+      task.updatedAt = Date.now();
       this.store.saveTasks();
       this.showToast(task.pinned ? `Pinned "${task.title}" to top` : `Unpinned "${task.title}"`);
       this.render();
     }
 
     duplicateTask(task) {
+      const now = Date.now();
       const clonedTask = {
         ...JSON.parse(JSON.stringify(task)),
-        id: 'task_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+        id: 'task_' + now + '_' + Math.random().toString(36).slice(2, 7),
         title: `${task.title} (Copy)`,
         completed: false,
         pinned: false,
-        createdAt: new Date().toISOString()
+        createdAt: now,
+        updatedAt: now
       };
       this.store.tasks.unshift(clonedTask);
       this.store.saveTasks();
@@ -5615,28 +5704,25 @@
       }
 
       if (id) {
-        const task = this.store.tasks.find(t => t.id === id);
-        if (task) {
-          task.title = title;
-          task.description = description;
-          task.category = category;
-          task.priority = priority;
-          task.deadline = deadline;
-          task.estimatedDurationSec = totalSec;
-          task.estimatedMinutes = estimatedMinutes;
-          task.link = link;
-          task.location = location;
-          task.attachments = attachments;
-          task.subtasks = this.pendingSubtasks;
-        }
-      } else {
-        const newTask = {
-          id: `task-${Date.now()}`,
+        this.store.updateTask(id, {
           title,
           description,
           category,
           priority,
-          createdAt: this.store.getEffectiveTime(),
+          deadline,
+          estimatedDurationSec: totalSec,
+          estimatedMinutes,
+          link,
+          location,
+          attachments,
+          subtasks: this.pendingSubtasks
+        });
+      } else {
+        this.store.addTask({
+          title,
+          description,
+          category,
+          priority,
           deadline,
           estimatedDurationSec: totalSec,
           estimatedMinutes,
@@ -5645,13 +5731,11 @@
           attachments,
           completed: false,
           subtasks: this.pendingSubtasks
-        };
-        this.store.tasks.unshift(newTask);
+        });
       }
 
       this.sound.playChime();
-      this.store.saveTasks();
-      this.showToast(id ? 'Task protocol updated' : 'New task protocol recorded', 'check_circle');
+      this.showToast(id ? 'Task updated' : 'New task recorded', 'check_circle');
       this.closeTaskModal();
       this.render();
       if (document.body.classList.contains('zen-mode-active')) {

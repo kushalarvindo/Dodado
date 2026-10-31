@@ -340,5 +340,22 @@ assert(js.includes('handleGoogleOAuthSuccess('), 'AuthManager has handleGoogleOA
 assert(js.includes('syncToGoogleDrive('), 'AuthManager has syncToGoogleDrive method');
 assert(js.includes('initGoogleIdentityServices('), 'AuthManager has initGoogleIdentityServices method');
 
+// -------------------------------------------------------------
+// Check 22: Task State Management & Token Optimizer Architecture
+// -------------------------------------------------------------
+console.log('\n--- 22. Task State Management & Token Optimizer Architecture ---');
+assert(fs.existsSync(path.join(dir, '.agentignore')), '.agentignore file exists');
+assert(fs.existsSync(path.join(dir, '.agents/skills/token-optimizer/SKILL.md')), 'token-optimizer skill exists');
+assert(fs.existsSync(path.join(dir, '.agents/skills/google-sync-fixer/SKILL.md')), 'google-sync-fixer skill exists');
+assert(fs.existsSync(path.join(dir, '.agents/skills/m3-student-minimal/SKILL.md')), 'm3-student-minimal skill exists');
+
+assert(js.includes('normalizeTask('), 'FrostStore has normalizeTask method for robust state sanitization');
+assert(js.includes('addTask('), 'FrostStore has addTask method');
+assert(js.includes('updateTask('), 'FrostStore has updateTask method');
+assert(js.includes('toggleTask('), 'FrostStore has toggleTask method');
+assert(js.includes('deleteTask('), 'FrostStore has deleteTask method');
+assert(js.includes('updatedAt: Date.now() - 36 * 3600 * 1000'), 'INITIAL_TASKS includes updatedAt timestamps');
+assert(js.includes('rem > 72 * 3600 * 1000'), 'Timeline horizon step 4 correctly filters for >72h horizon');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

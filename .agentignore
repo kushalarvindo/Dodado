@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.next/
+.git/
+*.lock
+package-lock.json
+pnpm-lock.yaml
+*.svg
+*.png
+*.jpg
