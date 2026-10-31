@@ -4210,6 +4210,11 @@
       this.customizer = new CustomizerManager(this);
       this.auth = new AuthManager(this);
       this.aiBridge = new AIAgentBridge(this);
+      this.quickAddState = {
+        due: 'today',
+        priority: 'high',
+        category: 'academic'
+      };
       this.populateAllCategorySelects();
       this.bindEvents();
       this.initVerificationSwiper();
@@ -4248,6 +4253,16 @@
         filterChips: document.querySelectorAll('.m3-filter-chip'),
         categoryFilter: document.getElementById('category-filter'),
         sortSelect: document.getElementById('sort-select'),
+
+        // Effortless Quick-Add Bar
+        quickAddForm: document.getElementById('quick-add-form'),
+        quickAddInput: document.getElementById('quick-add-input'),
+        quickDueBtn: document.getElementById('quick-due-btn'),
+        quickDueLabel: document.getElementById('quick-due-label'),
+        quickPrioBtn: document.getElementById('quick-prio-btn'),
+        quickPrioLabel: document.getElementById('quick-prio-label'),
+        quickCatBtn: document.getElementById('quick-cat-btn'),
+        quickCatLabel: document.getElementById('quick-cat-label'),
 
         // Views
         tasksGrid: document.getElementById('tasks-grid'),
@@ -4444,6 +4459,84 @@
         this.dom.searchInput.value = '';
         this.store.searchQuery = '';
         this.dom.clearSearchBtn.classList.add('hidden');
+        this.render();
+      });
+
+      // Effortless M3 Quick-Add Bar Listeners
+      const dueOptions = [
+        { id: 'today', label: 'Today' },
+        { id: 'tomorrow', label: 'Tomorrow' },
+        { id: 'weekend', label: 'Weekend' },
+        { id: 'nextweek', label: 'Next Week' }
+      ];
+      const prioOptions = [
+        { id: 'high', label: 'High' },
+        { id: 'critical', label: 'Critical' },
+        { id: 'low', label: 'Low' },
+        { id: 'medium', label: 'Med' }
+      ];
+
+      this.dom.quickDueBtn?.addEventListener('click', () => {
+        this.sound.playClick();
+        const curIdx = dueOptions.findIndex(o => o.id === this.quickAddState.due);
+        const next = dueOptions[(curIdx + 1) % dueOptions.length];
+        this.quickAddState.due = next.id;
+        if (this.dom.quickDueLabel) this.dom.quickDueLabel.textContent = next.label;
+      });
+
+      this.dom.quickPrioBtn?.addEventListener('click', () => {
+        this.sound.playClick();
+        const curIdx = prioOptions.findIndex(o => o.id === this.quickAddState.priority);
+        const next = prioOptions[(curIdx + 1) % prioOptions.length];
+        this.quickAddState.priority = next.id;
+        if (this.dom.quickPrioLabel) this.dom.quickPrioLabel.textContent = next.label;
+      });
+
+      this.dom.quickCatBtn?.addEventListener('click', () => {
+        this.sound.playClick();
+        const cats = this.store.customCategories && this.store.customCategories.length > 0
+          ? this.store.customCategories
+          : [{ id: 'academic', name: 'Academic' }, { id: 'engineering', name: 'Engineering' }, { id: 'work', name: 'Work' }, { id: 'personal', name: 'Personal' }];
+        const curIdx = cats.findIndex(c => c.id === this.quickAddState.category);
+        const next = cats[(curIdx + 1) % cats.length];
+        this.quickAddState.category = next.id;
+        if (this.dom.quickCatLabel) this.dom.quickCatLabel.textContent = next.name;
+      });
+
+      this.dom.quickAddForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = (this.dom.quickAddInput?.value || '').trim();
+        if (!title) return;
+
+        let deadline = Date.now() + 8 * 3600 * 1000;
+        const now = this.store.getEffectiveTime();
+        if (this.quickAddState.due === 'today') {
+          deadline = new Date(now).setHours(23, 59, 0, 0);
+        } else if (this.quickAddState.due === 'tomorrow') {
+          deadline = new Date(now + 24 * 3600 * 1000).setHours(23, 59, 0, 0);
+        } else if (this.quickAddState.due === 'weekend') {
+          const d = new Date(now);
+          const day = d.getDay();
+          const diff = (6 - day + 7) % 7 || 7;
+          deadline = new Date(d.setDate(d.getDate() + diff)).setHours(23, 59, 0, 0);
+        } else if (this.quickAddState.due === 'nextweek') {
+          deadline = now + 7 * 24 * 3600 * 1000;
+        }
+
+        this.store.addTask({
+          title,
+          description: '',
+          category: this.quickAddState.category,
+          priority: this.quickAddState.priority,
+          deadline,
+          estimatedMinutes: 30,
+          completed: false,
+          subtasks: []
+        });
+
+        if (this.dom.quickAddInput) this.dom.quickAddInput.value = '';
+        this.sound.playChime();
+        this.showToast('Task added! Press / to add another', 'check_circle');
         this.render();
       });
 
@@ -4676,6 +4769,10 @@
         const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
 
         if (e.key === 'Escape') {
+          if (document.activeElement === this.dom.quickAddInput) {
+            this.dom.quickAddInput.blur();
+            return;
+          }
           if (this.dom.shortcutsModal && !this.dom.shortcutsModal.classList.contains('hidden')) {
             this.toggleShortcutsModal(false);
           } else if (this.customizer && !this.customizer.modal?.classList.contains('hidden')) {
@@ -4691,14 +4788,25 @@
           if (e.key === 'n' || e.key === 'N') {
             e.preventDefault();
             this.sound.playClick();
-            this.openCreateTaskModal();
+            if (this.dom.quickAddInput) {
+              this.dom.quickAddInput.focus();
+              this.dom.quickAddInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+              this.openCreateTaskModal();
+            }
           } else if (e.key === 't' || e.key === 'T') {
             e.preventDefault();
             this.customizer?.toggleModal();
           } else if (e.key === '/') {
             e.preventDefault();
-            this.dom.searchInput.focus();
-            this.dom.searchInput.select();
+            if (this.dom.quickAddInput) {
+              this.dom.quickAddInput.focus();
+              this.dom.quickAddInput.select();
+              this.dom.quickAddInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+              this.dom.searchInput.focus();
+              this.dom.searchInput.select();
+            }
           } else if (e.key === ' ') {
             e.preventDefault();
             this.chronoClock.toggleTimer();

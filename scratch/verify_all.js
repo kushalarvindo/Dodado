@@ -372,5 +372,23 @@ assert(js.includes('mergePayloadLWW('), 'AuthManager implements Last-Write-Wins 
 assert(js.includes('restoreFromCloud('), 'AuthManager implements restoreFromCloud method');
 assert(js.includes('isTokenExpired()'), 'AuthManager implements token expiry check');
 
+// -------------------------------------------------------------
+// Check 24: Effortless Quick-Add, Spring Checkbox & L-to-R Strikethrough
+// -------------------------------------------------------------
+console.log('\n--- 24. Effortless Quick-Add, Spring Checkbox & L-to-R Strikethrough ---');
+assert(html.includes('id="quick-add-form"'), 'Quick-add form (#quick-add-form) present in HTML');
+assert(html.includes('id="quick-add-input"'), 'Quick-add text input (#quick-add-input) present in HTML');
+assert(html.includes('id="quick-due-btn"'), 'Quick-add inline due date pill (#quick-due-btn) present in HTML');
+assert(html.includes('id="quick-prio-btn"'), 'Quick-add inline priority pill (#quick-prio-btn) present in HTML');
+assert(html.includes('id="quick-cat-btn"'), 'Quick-add inline category pill (#quick-cat-btn) present in HTML');
+
+assert(css.includes('.m3-quick-add-bar'), 'CSS defines styles for .m3-quick-add-bar');
+assert(css.includes('@keyframes m3CheckboxSpring'), 'CSS defines @keyframes m3CheckboxSpring physics animation');
+assert(css.includes('.card-headline::after'), 'CSS defines smooth left-to-right strikethrough transition on .card-headline');
+assert(css.includes('.subtask-text::after'), 'CSS defines smooth left-to-right strikethrough transition on .subtask-text');
+
+assert(js.includes('quickAddState'), 'FrostApp manages quickAddState with due, priority, category');
+assert(js.includes('quickAddForm?.addEventListener'), 'FrostApp binds quickAddForm submit event');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

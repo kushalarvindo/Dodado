@@ -252,6 +252,31 @@
         <!-- Dynamic Workspace Views -->
         <main class="m3-workspace-container">
           
+          <!-- Effortless Student-Minimal Quick-Add Bar -->
+          <div class="m3-quick-add-wrapper">
+            <form id="quick-add-form" class="m3-quick-add-bar">
+              <span class="material-symbols-rounded quick-add-icon">add_task</span>
+              <input type="text" id="quick-add-input" class="quick-add-input" placeholder="Quick add task... (Enter to save, / to focus)" autocomplete="off">
+              <div class="quick-add-pills">
+                <button type="button" class="quick-pill-btn" id="quick-due-btn" title="Due date: Click to cycle (Today, Tomorrow, Weekend, Next Week)">
+                  <span class="material-symbols-rounded pill-icon">event</span>
+                  <span id="quick-due-label">Today</span>
+                </button>
+                <button type="button" class="quick-pill-btn" id="quick-prio-btn" title="Priority: Click to cycle (Low, Med, High, Critical)">
+                  <span class="material-symbols-rounded pill-icon">flag</span>
+                  <span id="quick-prio-label">High</span>
+                </button>
+                <button type="button" class="quick-pill-btn" id="quick-cat-btn" title="Category: Click to cycle">
+                  <span class="material-symbols-rounded pill-icon">folder</span>
+                  <span id="quick-cat-label">Academic</span>
+                </button>
+              </div>
+              <button type="submit" class="quick-add-submit-btn" id="quick-add-submit-btn" title="Add task (Enter)">
+                <span class="material-symbols-rounded">arrow_upward</span>
+              </button>
+            </form>
+          </div>
+
           <!-- VIEW 1: Material You Responsive Grid View -->
           <div id="tasks-grid" class="m3-tasks-grid">
             <!-- Injected dynamically via app.js -->
