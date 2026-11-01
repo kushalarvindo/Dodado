@@ -734,6 +734,7 @@
       task.updatedAt = Date.now();
       this.tasks.unshift(task);
       this.saveTasks();
+      this.app?.auth?.syncTaskToFirestore(task);
       return task;
     }
 
@@ -743,6 +744,7 @@
       Object.assign(task, updates);
       task.updatedAt = Date.now();
       this.saveTasks();
+      this.app?.auth?.syncTaskToFirestore(task);
       return task;
     }
 
@@ -755,6 +757,7 @@
         task.subtasks.forEach(s => s.completed = true);
       }
       this.saveTasks();
+      this.app?.auth?.syncTaskToFirestore(task);
       return task;
     }
 
@@ -766,6 +769,7 @@
         if (this.boundTask && this.boundTask.id === id) {
           this.boundTask = null;
         }
+        this.app?.auth?.deleteTaskFromFirestore(id);
         return removed;
       }
       return null;
@@ -2603,6 +2607,30 @@
   const AUTH_STATE_KEY = 'dodado_auth_state';
   const FIREBASE_CONFIG_KEY = 'dodado_firebase_config';
 
+  const DEFAULT_FIREBASE_CONFIG = {
+    apiKey: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_API_KEY) ||
+            (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_API_KEY) ||
+            'AIzaSyAvYHkzulY_QE2rAg6p5i4SmOW8tHIVpS8',
+    authDomain: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN) ||
+                (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_AUTH_DOMAIN) ||
+                'dodado-67804.firebaseapp.com',
+    projectId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_PROJECT_ID) ||
+               (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_PROJECT_ID) ||
+               'dodado-67804',
+    storageBucket: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET) ||
+                   (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_STORAGE_BUCKET) ||
+                   'dodado-67804.firebasestorage.app',
+    messagingSenderId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
+                       (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
+                       '505160305560',
+    appId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_APP_ID) ||
+            (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_APP_ID) ||
+            '1:505160305560:web:c55fb2b2129f6b862439ed',
+    measurementId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_MEASUREMENT_ID) ||
+                   (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_MEASUREMENT_ID) ||
+                   'G-TXY1B2GTHP'
+  };
+
   class AuthManager {
     constructor(app) {
       this.app = app;
@@ -2622,10 +2650,12 @@
       this.firestore = null;
       this.authService = null;
       this.pendingMergeCallback = null;
+      this.firestoreUnsubscribe = null;
+      this.isApplyingRemoteSnapshot = false;
 
       this.cacheDOM();
       this.loadAuthState();
-      this.initFirebaseIfConfigured();
+      this.initFirebase();
       this.bindEvents();
       this.updateUI();
 
@@ -2672,16 +2702,6 @@
         accountExportDataBtn: document.getElementById('account-export-data-btn'),
         accountImportDataBtn: document.getElementById('account-import-data-btn'),
         accountImportFileInput: document.getElementById('account-import-file-input'),
-
-        toggleCloudConfigBtn: document.getElementById('toggle-cloud-config-btn'),
-        cloudConfigBody: document.getElementById('cloud-config-body'),
-        collapseArrowIcon: document.getElementById('collapse-arrow-icon'),
-        cfgGoogleClientId: document.getElementById('cfg-google-client-id'),
-        googleGisContainer: document.getElementById('google-gis-btn-container'),
-        cfgApiKey: document.getElementById('cfg-firebase-api-key'),
-        cfgProjectId: document.getElementById('cfg-firebase-project-id'),
-        cfgAuthDomain: document.getElementById('cfg-firebase-auth-domain'),
-        saveCloudConfigBtn: document.getElementById('save-cloud-config-btn'),
 
         // In-App Auth Dialog
         authModal: document.getElementById('auth-modal'),
@@ -2790,62 +2810,37 @@
       }
     }
 
-    initFirebaseIfConfigured() {
+    initFirebase() {
       try {
-        const rawConfig = localStorage.getItem(FIREBASE_CONFIG_KEY);
-        if (rawConfig && window.firebase) {
-          const cfg = JSON.parse(rawConfig);
-          if (cfg && cfg.apiKey && cfg.projectId) {
-            if (!firebase.apps || !firebase.apps.length) {
-              this.firebaseApp = firebase.initializeApp(cfg);
-            } else {
-              this.firebaseApp = firebase.app();
-            }
-            this.authService = firebase.auth();
-            this.firestore = firebase.firestore();
-
-            if (this.dom.cfgApiKey) this.dom.cfgApiKey.value = cfg.apiKey || '';
-            if (this.dom.cfgProjectId) this.dom.cfgProjectId.value = cfg.projectId || '';
-            if (this.dom.cfgAuthDomain) this.dom.cfgAuthDomain.value = cfg.authDomain || '';
-
-            this.authService.onAuthStateChanged((fbUser) => {
-              if (fbUser && this.mode !== 'account') {
-                this.completeSignIn({
-                  uid: fbUser.uid,
-                  displayName: fbUser.displayName || 'Google User',
-                  email: fbUser.email || '',
-                  photoURL: fbUser.photoURL || null,
-                  isAnonymous: false,
-                  provider: 'google.com'
-                });
-              }
-            });
+        if (window.firebase) {
+          if (!firebase.apps || !firebase.apps.length) {
+            this.firebaseApp = firebase.initializeApp(DEFAULT_FIREBASE_CONFIG);
+          } else {
+            this.firebaseApp = firebase.app();
           }
+          this.authService = firebase.auth();
+          this.firestore = firebase.firestore();
+
+          this.authService.onAuthStateChanged((fbUser) => {
+            if (fbUser && this.mode !== 'account') {
+              this.completeSignIn({
+                uid: fbUser.uid,
+                displayName: fbUser.displayName || 'Google User',
+                email: fbUser.email || '',
+                photoURL: fbUser.photoURL || null,
+                isAnonymous: false,
+                provider: 'google.com'
+              });
+            }
+          });
         }
       } catch (e) {
         console.warn('Firebase init error', e);
       }
     }
 
-    saveFirebaseConfig() {
-      const clientId = (this.dom.cfgGoogleClientId?.value || '').trim();
-      const apiKey = (this.dom.cfgApiKey?.value || '').trim();
-      const projectId = (this.dom.cfgProjectId?.value || '').trim();
-      const authDomain = (this.dom.cfgAuthDomain?.value || '').trim();
-
-      if (clientId) {
-        localStorage.setItem('dodado_google_client_id', clientId);
-      }
-
-      if (apiKey && projectId) {
-        const cfg = { apiKey, projectId, authDomain: authDomain || `${projectId}.firebaseapp.com` };
-        localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(cfg));
-        this.initFirebaseIfConfigured();
-      }
-
-      this.initGoogleIdentityServices();
-      this.app.sound.playChime();
-      this.app.showToast('Credentials saved successfully', 'check_circle');
+    initFirebaseIfConfigured() {
+      this.initFirebase();
     }
 
     bindEvents() {
@@ -2925,16 +2920,6 @@
         }
       });
 
-      this.dom.toggleCloudConfigBtn?.addEventListener('click', () => {
-        const isClosed = this.dom.cloudConfigBody?.classList.contains('hidden');
-        this.dom.cloudConfigBody?.classList.toggle('hidden', !isClosed);
-        this.dom.toggleCloudConfigBtn?.classList.toggle('open', isClosed);
-      });
-
-      this.dom.saveCloudConfigBtn?.addEventListener('click', () => {
-        this.saveFirebaseConfig();
-      });
-
       this.dom.mergeConfirmBtn?.addEventListener('click', () => {
         if (this.pendingMergeCallback) {
           this.pendingMergeCallback(true);
@@ -2971,9 +2956,34 @@
     }
 
     triggerGoogleSignInFlow() {
-      const clientId = this.getGoogleClientId();
+      if (this.authService) {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        this.setSyncStatus('syncing');
+        this.authService.signInWithPopup(provider)
+          .then((result) => {
+            const user = {
+              uid: result.user.uid,
+              displayName: result.user.displayName || 'Google User',
+              email: result.user.email || '',
+              photoURL: result.user.photoURL || null,
+              isAnonymous: false,
+              provider: 'google.com'
+            };
+            this.handleSignInProcess(user);
+          })
+          .catch((err) => {
+            console.warn('Google Auth popup error', err);
+            this.setSyncStatus(this.mode === 'account' ? 'synced' : 'local');
+            if (err.code !== 'auth/popup-closed-by-user') {
+              this.app.showToast('Google Sign-In failed: ' + (err.message || 'Please check popup settings'), 'warning');
+            }
+          });
+        return;
+      }
 
-      // 1. Official Google Identity Services OAuth 2.0 (token client)
+      // GIS token client fallback
+      const clientId = this.getGoogleClientId();
       if (window.google?.accounts?.oauth2 && clientId) {
         try {
           const tokenClient = google.accounts.oauth2.initTokenClient({
@@ -2985,8 +2995,7 @@
                 this.tokenExpiresAt = Date.now() + expiresIn * 1000;
                 await this.handleGoogleOAuthSuccess(tokenResponse.access_token);
               } else if (tokenResponse && tokenResponse.error) {
-                console.warn('Google OAuth error', tokenResponse);
-                this.app.showToast('Google Sign-In was cancelled or encountered an error', 'warning');
+                this.app.showToast('Google Sign-In was cancelled', 'warning');
               }
             }
           });
@@ -2997,51 +3006,7 @@
         }
       }
 
-      // 2. Official Google Identity Services One Tap / Credential prompt
-      if (window.google?.accounts?.id && clientId) {
-        try {
-          google.accounts.id.initialize({
-            client_id: clientId,
-            callback: (res) => this.handleGoogleCredentialResponse(res)
-          });
-          google.accounts.id.prompt();
-          return;
-        } catch (e) {
-          console.warn('Google prompt error', e);
-        }
-      }
-
-      // 3. Firebase Auth popup if configured
-      if (this.authService && window.location.protocol.startsWith('http')) {
-        const provider = new firebase.auth.GoogleAuthProvider();
-        this.authService.signInWithPopup(provider)
-          .then((result) => {
-            const user = result.user;
-            this.handleSignInProcess({
-              uid: user.uid,
-              displayName: user.displayName || 'Google User',
-              email: user.email || '',
-              photoURL: user.photoURL || null,
-              isAnonymous: false,
-              provider: 'google.com'
-            });
-          })
-          .catch((err) => {
-            console.warn('Firebase Google Auth popup error', err);
-            this.promptGoogleClientIdConfig();
-          });
-        return;
-      }
-
-      // 4. Prompt user to paste their Google Cloud Client ID (or test on GitHub Pages)
-      this.promptGoogleClientIdConfig();
-    }
-
-    promptGoogleClientIdConfig() {
-      this.dom.cloudConfigBody?.classList.remove('hidden');
-      this.dom.toggleCloudConfigBtn?.classList.add('open');
-      this.dom.cfgGoogleClientId?.focus();
-      this.app.showToast('Please paste your Google Cloud Web Client ID below to connect', 'info');
+      this.app.showToast('Authentication service is initializing. Please try again.', 'info');
     }
 
     async handleGoogleOAuthSuccess(accessToken) {
@@ -3398,14 +3363,160 @@
       this.syncStatus = 'synced';
       this.saveAuthState();
 
+      this.syncInitialOnSignIn(user.uid);
       this.syncToCloud(false);
       this.updateUI();
 
       this.app.sound.playChime();
-      this.app.showToast(`Signed in as ${user.displayName} • Progress backed up to cloud`, 'cloud_done');
+      this.app.showToast(`Signed in as ${user.displayName} • Synced to cloud`, 'cloud_done');
+    }
+
+    async syncInitialOnSignIn(uid) {
+      if (!this.firestore) return;
+      try {
+        this.setSyncStatus('syncing');
+        const snapshot = await this.firestore.collection('users').doc(uid).collection('tasks').get();
+        const cloudTasksMap = new Map();
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          if (data && data.id) {
+            cloudTasksMap.set(data.id, data);
+          }
+        });
+
+        const localTasks = this.app.store?.tasks || [];
+        const batch = this.firestore.batch();
+        let batchOperationsCount = 0;
+
+        const mergedTasksMap = new Map(cloudTasksMap);
+
+        localTasks.forEach(localTask => {
+          const normLocal = this.app.store.normalizeTask(localTask);
+          if (!normLocal) return;
+          if (cloudTasksMap.has(normLocal.id)) {
+            const cloudTask = cloudTasksMap.get(normLocal.id);
+            const cloudTime = cloudTask.updatedAt || cloudTask.createdAt || 0;
+            const localTime = normLocal.updatedAt || normLocal.createdAt || 0;
+            if (localTime >= cloudTime) {
+              mergedTasksMap.set(normLocal.id, normLocal);
+              const docRef = this.firestore.collection('users').doc(uid).collection('tasks').doc(normLocal.id);
+              batch.set(docRef, normLocal, { merge: true });
+              batchOperationsCount++;
+            }
+          } else {
+            mergedTasksMap.set(normLocal.id, normLocal);
+            const docRef = this.firestore.collection('users').doc(uid).collection('tasks').doc(normLocal.id);
+            batch.set(docRef, normLocal);
+            batchOperationsCount++;
+          }
+        });
+
+        if (batchOperationsCount > 0) {
+          await batch.commit();
+        }
+
+        this.app.store.tasks = Array.from(mergedTasksMap.values());
+        this.app.store.saveTasks();
+        this.app.render();
+
+        this.subscribeToFirestore(uid);
+        this.onSyncSuccess(false);
+      } catch (err) {
+        console.warn('Firestore initial sync error', err);
+        this.setSyncStatus('offline');
+      }
+    }
+
+    subscribeToFirestore(uid) {
+      if (this.firestoreUnsubscribe) {
+        this.firestoreUnsubscribe();
+        this.firestoreUnsubscribe = null;
+      }
+      if (!this.firestore) return;
+
+      this.isApplyingRemoteSnapshot = false;
+      this.firestoreUnsubscribe = this.firestore.collection('users').doc(uid).collection('tasks')
+        .onSnapshot((snapshot) => {
+          const tasksMap = new Map();
+          (this.app.store?.tasks || []).forEach(t => tasksMap.set(t.id, t));
+
+          let hasChanges = false;
+          snapshot.docChanges().forEach((change) => {
+            const taskData = change.doc.data();
+            if (change.type === 'added' || change.type === 'modified') {
+              const existing = tasksMap.get(taskData.id);
+              const remoteTime = taskData.updatedAt || taskData.createdAt || 0;
+              const localTime = existing ? (existing.updatedAt || existing.createdAt || 0) : 0;
+              if (!existing || remoteTime >= localTime) {
+                tasksMap.set(taskData.id, this.app.store.normalizeTask(taskData));
+                hasChanges = true;
+              }
+            } else if (change.type === 'removed') {
+              if (tasksMap.has(change.doc.id)) {
+                tasksMap.delete(change.doc.id);
+                hasChanges = true;
+              }
+            }
+          });
+
+          if (hasChanges) {
+            this.isApplyingRemoteSnapshot = true;
+            this.app.store.tasks = Array.from(tasksMap.values());
+            this.app.store.saveTasks();
+            this.app.render();
+            this.isApplyingRemoteSnapshot = false;
+            this.updateSyncStatsUI();
+          }
+          this.setSyncStatus('synced');
+        }, (error) => {
+          console.warn('Firestore onSnapshot listener error', error);
+          this.setSyncStatus('offline');
+        });
+    }
+
+    syncTaskToFirestore(task) {
+      if (this.mode !== 'account' || !this.firestore || !this.currentUser.uid || this.isApplyingRemoteSnapshot) return;
+      try {
+        this.firestore.collection('users').doc(this.currentUser.uid).collection('tasks').doc(task.id)
+          .set(task, { merge: true })
+          .then(() => {
+            this.lastSyncedTimestamp = Date.now();
+            this.setSyncStatus('synced');
+            this.saveAuthState();
+            this.updateSyncStatsUI();
+          })
+          .catch((e) => {
+            console.warn('Task sync error', e);
+          });
+      } catch (e) {
+        console.warn('Task sync error', e);
+      }
+    }
+
+    deleteTaskFromFirestore(taskId) {
+      if (this.mode !== 'account' || !this.firestore || !this.currentUser.uid || this.isApplyingRemoteSnapshot) return;
+      try {
+        this.firestore.collection('users').doc(this.currentUser.uid).collection('tasks').doc(taskId)
+          .delete()
+          .then(() => {
+            this.lastSyncedTimestamp = Date.now();
+            this.setSyncStatus('synced');
+            this.saveAuthState();
+            this.updateSyncStatsUI();
+          })
+          .catch((e) => {
+            console.warn('Task delete sync error', e);
+          });
+      } catch (e) {
+        console.warn('Task delete error', e);
+      }
     }
 
     signOut() {
+      if (this.firestoreUnsubscribe) {
+        this.firestoreUnsubscribe();
+        this.firestoreUnsubscribe = null;
+      }
       this.syncToCloud(false);
 
       if (this.authService) {

@@ -7,3 +7,9 @@ desktop.ini
 *.log
 .vscode/
 .idea/
+
+# Environment & Local Secrets
+.env
+.env.local
+.env.*.local
+*.local

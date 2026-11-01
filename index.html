@@ -1421,7 +1421,7 @@
         </div>
         <div class="dialog-header-text">
           <h3 id="account-modal-heading" class="dialog-heading">Google Account &amp; Sync</h3>
-          <span class="dialog-subheading">Personal Workspace • Google Drive Sync</span>
+          <span class="dialog-subheading">Personal Workspace • Cloud Sync</span>
         </div>
         <button type="button" id="close-account-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -1434,7 +1434,7 @@
           <div class="account-welcome-box">
             <span class="account-status-pill guest-pill">Guest Mode</span>
             <h4 class="account-welcome-title">Sync with Google Account</h4>
-            <p class="account-welcome-sub">Keep your tasks, categories, and timer progress backed up in your personal Google Drive.</p>
+            <p class="account-welcome-sub">Keep your tasks, categories, and timer progress synced across devices in real time.</p>
           </div>
 
           <!-- Official Google Sign-In Button -->
@@ -1448,8 +1448,7 @@
               </svg>
               <span>Continue with Google</span>
             </button>
-            <div id="google-gis-btn-container" class="google-gis-container"></div>
-            <span class="auth-security-subtext">Signed in securely via Google Identity Services</span>
+            <span class="auth-security-subtext">Signed in securely via Google Identity &amp; Cloud Firestore</span>
           </div>
 
           <!-- Symmetrical 2-Column Backup Vault -->
@@ -1524,28 +1523,6 @@
                 <span>Sign Out</span>
               </button>
             </div>
-          </div>
-        </div>
-
-        <!-- Optional Google Cloud OAuth Client ID Configuration -->
-        <div class="account-config-collapse">
-          <button type="button" id="toggle-cloud-config-btn" class="config-collapse-toggle">
-            <span class="material-symbols-rounded">settings</span>
-            <span>Google Cloud OAuth Client ID (Optional)</span>
-            <span class="material-symbols-rounded collapse-arrow" id="collapse-arrow-icon">expand_more</span>
-          </button>
-          <div class="config-collapse-body hidden" id="cloud-config-body">
-            <p class="config-hint">Enter your Google Cloud Web Client ID (from console.cloud.google.com) to authenticate directly with your custom Google API credentials and Google Drive scope.</p>
-            <div class="config-fields-grid">
-              <input type="text" id="cfg-google-client-id" class="m3-text-input" placeholder="Google OAuth Client ID (e.g. 12345...apps.googleusercontent.com)">
-              <input type="text" id="cfg-firebase-api-key" class="m3-text-input" placeholder="Firebase apiKey (Optional)">
-              <input type="text" id="cfg-firebase-project-id" class="m3-text-input" placeholder="Firebase projectId (Optional)">
-              <input type="text" id="cfg-firebase-auth-domain" class="m3-text-input" placeholder="authDomain (Optional)">
-            </div>
-            <button type="button" id="save-cloud-config-btn" class="m3-btn-tonal-sm" style="margin-top: 0.4rem; align-self: flex-start;">
-              <span class="material-symbols-rounded">save</span>
-              <span>Save Credentials</span>
-            </button>
           </div>
         </div>
       </div>

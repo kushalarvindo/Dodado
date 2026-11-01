@@ -268,7 +268,7 @@ assert(css.includes('.account-dialog-body::-webkit-scrollbar'), 'CSS defines ded
 assert(css.includes('.ai-dialog-body'), 'CSS defines styles for AI bridge dialog body');
 assert(!html.includes('class="auth-callout-icon"'), 'Redundant duplicate Google icon removed from account dialog');
 assert(html.includes('Continue with Google'), 'Friendly "Continue with Google" sign-in label in place');
-assert(html.includes('id="toggle-cloud-config-btn"'), 'Firebase backend configuration is neatly collapsed by default');
+assert(!html.includes('id="toggle-cloud-config-btn"'), 'Manual cloud config input collapse cleanly removed');
 
 // -------------------------------------------------------------
 // Check 20: Gemini, ChatGPT & AI Agent Integration Bridge
@@ -320,9 +320,9 @@ assert(parsedSample[1].priority === 'high', `Second task marked high priority (g
 assert(parsedSample[1].estimatedMinutes === 60, `Second task duration parsed as 60m (got ${parsedSample[1].estimatedMinutes})`);
 
 // -------------------------------------------------------------
-// Check 21: UI/UX Pro Maxx & Real Google APIs (GIS + Drive Sync)
+// Check 21: UI/UX Pro Maxx & Real Google APIs (GIS + Firebase Auth + Firestore Sync)
 // -------------------------------------------------------------
-console.log('\n--- 21. Senior Executive UI/UX & Real Google APIs (GIS + Drive) ---');
+console.log('\n--- 21. Senior Executive UI/UX & Real Google APIs (Firebase + GIS) ---');
 assert(css.includes('color-scheme: dark;'), 'Universal color-scheme: dark defined in CSS (prevents white scrollbars)');
 assert(css.includes('.dialog-header {\n  padding: 1.4rem 1.75rem 1.15rem 1.75rem;'), 'dialog-header has standard inset padding (prevents icon badge sticking to corner)');
 assert(css.includes('.account-clean-container'), 'CSS defines styles for .account-clean-container');
@@ -331,14 +331,19 @@ assert(css.includes('.account-vault-grid'), 'CSS defines styles for .account-vau
 assert(css.includes('.vault-compact-btn'), 'CSS defines styles for .vault-compact-btn');
 assert(!html.includes('id="auth-google-name"'), 'Fake display name input removed from auth-modal');
 assert(!html.includes('id="auth-google-email"'), 'Fake email input removed from auth-modal');
+assert(!html.includes('id="cfg-google-client-id"'), 'Manual Google Cloud OAuth Client ID input removed from modal');
+assert(!html.includes('id="cfg-firebase-api-key"'), 'Manual Firebase apiKey input removed from modal');
+assert(fs.existsSync(path.join(dir, 'firestore.rules')), 'firestore.rules exists in project root');
+const rulesContent = fs.readFileSync(path.join(dir, 'firestore.rules'), 'utf8');
+assert(rulesContent.includes('request.auth != null && request.auth.uid == userId'), 'firestore.rules enforces per-user isolation');
 assert(html.includes('https://accounts.google.com/gsi/client'), 'Google Identity Services SDK script included');
-assert(html.includes('https://apis.google.com/js/api.js'), 'Google APIs Client SDK script included');
-assert(html.includes('id="google-gis-btn-container"'), 'Official GIS button container present in HTML');
-assert(html.includes('id="cfg-google-client-id"'), 'Google Cloud OAuth Client ID input present in HTML');
-assert(js.includes('getGoogleClientId('), 'AuthManager has getGoogleClientId method');
-assert(js.includes('handleGoogleOAuthSuccess('), 'AuthManager has handleGoogleOAuthSuccess method');
-assert(js.includes('syncToGoogleDrive('), 'AuthManager has syncToGoogleDrive method');
-assert(js.includes('initGoogleIdentityServices('), 'AuthManager has initGoogleIdentityServices method');
+assert(html.includes('id="google-signin-btn"'), 'Official Google Sign-In button present in HTML');
+assert(js.includes('signInWithPopup('), 'AuthManager calls signInWithPopup');
+assert(js.includes('prompt: \'select_account\''), 'Custom parameter select_account configured');
+assert(js.includes('.collection(\'tasks\')'), 'Firestore collection users/{uid}/tasks sync implemented');
+assert(js.includes('onSnapshot('), 'Firestore real-time onSnapshot listener implemented');
+assert(js.includes('syncTaskToFirestore('), 'Task mutation syncTaskToFirestore implemented');
+assert(js.includes('deleteTaskFromFirestore('), 'Task deletion deleteTaskFromFirestore implemented');
 
 // -------------------------------------------------------------
 // Check 22: Task State Management & Token Optimizer Architecture
