@@ -2855,7 +2855,10 @@
 
           this.authService.onAuthStateChanged((fbUser) => {
             if (fbUser) {
-              this.completeSignIn({
+              if (this.currentUser && this.currentUser.uid === fbUser.uid && this.mode === 'account') {
+                return;
+              }
+              this.handleSignInProcess({
                 uid: fbUser.uid,
                 displayName: fbUser.displayName || 'Google User',
                 email: fbUser.email || '',
@@ -2992,6 +2995,15 @@
         this.app.showToast('Connect to the internet to sign in. Your tasks stay on this device.', 'info');
         return;
       }
+      if (window.location.protocol === 'file:') {
+        this.app.showToast('Google Sign-In requires http://localhost:5500 (file:// is not supported by Google Auth).', 'warning');
+        return;
+      }
+      if (window.location.hostname === '127.0.0.1') {
+        const port = window.location.port ? `:${window.location.port}` : '';
+        this.app.showToast(`Firebase requires "localhost" instead of "127.0.0.1". Please open http://localhost${port}`, 'warning');
+        return;
+      }
       if (this.authService) {
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
@@ -3013,11 +3025,12 @@
             this.setSyncStatus(this.mode === 'account' ? 'offline' : 'local');
             if (err.code !== 'auth/popup-closed-by-user') {
               const messages = {
-                'auth/unauthorized-domain': 'Sign-in is not enabled for this website address yet.',
+                'auth/unauthorized-domain': `Domain "${window.location.hostname}" is not authorized in Firebase Console (Authentication > Settings > Authorized domains).`,
+                'auth/operation-not-supported-in-this-environment': 'Sign-in popup is not supported in this environment (file:// protocol). Use a local server at http://localhost:5500.',
                 'auth/popup-blocked': 'Allow pop-ups for Dodado, then try signing in again.',
                 'auth/network-request-failed': 'Could not reach Google. Check your connection and try again.'
               };
-              this.app.showToast(messages[err.code] || 'Google sign-in failed. Please try again.', 'warning');
+              this.app.showToast(messages[err.code] || `Sign-in error: ${err.message || err.code}`, 'warning');
             }
           });
         return;
@@ -3360,8 +3373,6 @@
     }
 
     handleSignInProcess(newUser) {
-      // Firebase's auth observer owns sign-in completion, including restored sessions.
-      if (this.authService) return;
       const currentTasks = this.app.store?.tasks || [];
       const hasGuestTasks = currentTasks.length > 0;
       const accountBackupRaw = localStorage.getItem('dodado_account_backup_' + newUser.uid);
@@ -3404,6 +3415,9 @@
       this.currentUser = user;
       this.syncStatus = 'syncing';
       this.saveAuthState();
+
+      this.closeAccountModal();
+      this.closeInAppAuthModal();
 
       this.syncInitialOnSignIn(user.uid);
       if (!this.firestore) this.syncToCloud(false);
@@ -6696,7 +6710,11 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      window.frostApp = new FrostApp();
+    });
+  } else {
     window.frostApp = new FrostApp();
-  });
+  }
 })();

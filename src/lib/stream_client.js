@@ -92,6 +92,11 @@ class StreamClientManager {
     this.setState('degraded');
     this.notifyMetrics();
 
+    // Cap backoff reconnects to 3 attempts when server is offline to keep console clean
+    if (this.reconnectAttempts >= 3) {
+      return;
+    }
+
     // Exponential backoff capped at 12s
     const delay = Math.min(1000 * Math.pow(1.6, this.reconnectAttempts), 12000);
     this.reconnectAttempts++;
@@ -99,6 +104,11 @@ class StreamClientManager {
     this.reconnectTimer = setTimeout(() => {
       this.connect();
     }, delay);
+  }
+
+  retryConnection() {
+    this.reconnectAttempts = 0;
+    this.connect();
   }
 
   handleServerMessage(msg) {
