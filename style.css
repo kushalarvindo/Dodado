@@ -2198,7 +2198,7 @@ body[data-pitch-black="true"] .dial-drag-tooltip {
 
 @media (max-width: 768px) {
   .quick-add-pills {
-    display: none;
+    display: flex;
   }
 }
 
@@ -6656,4 +6656,424 @@ body[data-pitch-black="true"] .vault-compact-btn:hover {
   background: #0e131a !important;
   border-color: var(--md-sys-color-primary) !important;
   box-shadow: 0 0 12px rgba(var(--primary-rgb), 0.25) !important;
+}
+/* Mobile comfort, keyboard access, and installable app surfaces. */
+[hidden] { display: none !important; }
+
+/* Tabular Numerals for Live Telemetry & Chrono Displays (Prevents horizontal layout flutter) */
+.clock-digital-display,
+.time-type-input,
+.task-est-hms,
+.date-text,
+.lap-split-time,
+.lap-total,
+.decay-timer-pill,
+.chrono-metric-value,
+.sync-stat-number,
+.mobile-fab-time,
+.discipline-val,
+.discipline-percent,
+.timeline-step-badge,
+.quadrant-count-badge,
+.ai-tag-time,
+.stepper-tag {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-feature-settings: "tnum";
+  font-feature-settings: "tnum";
+}
+
+.clock-drawer-close { display: none; }
+.app-notice {
+  margin: 0; padding: 0.75rem 1rem;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface); font-size: 0.875rem; text-align: center;
+}
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary); outline-offset: 4px;
+}
+.m3-workspace-col, .m3-tasks-grid, .card-content-area { min-width: 0; }
+.card-headline, .card-body-text { overflow-wrap: anywhere; }
+.m3-dialog-card { max-height: calc(100dvh - 2rem); }
+.form-dialog .m3-dialog-form { max-height: calc(100dvh - 12rem); }
+@media (max-width: 1140px) {
+  .clock-drawer-close { display: flex; justify-content: space-between; width: 100%; min-height: 44px; margin-bottom: 0.75rem; }
+  .m3-clock-sidebar { height: 100dvh; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 768px) {
+  .m3-app-shell { padding: 1rem max(1rem, env(safe-area-inset-right)) calc(6rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+  .app-bar-end { flex-wrap: wrap; gap: 0.5rem; justify-content: flex-start; }
+  .m3-toolbar-row, .m3-search-bar, .m3-search-bar input { min-width: 0; }
+  .m3-status-filter-group { flex-wrap: wrap; border-radius: 24px; }
+  .m3-filter-chip, .m3-clear-completed-btn { min-height: 44px; }
+  .m3-selectors-group { flex-wrap: wrap; }
+  .m3-auth-pill { margin-right: auto; }
+  .m3-title-sub { text-transform: none; letter-spacing: normal; }
+  .m3-segmented-button-container { align-self: stretch; }
+  .m3-segment-btn { flex: 1; min-height: 44px; }
+  .m3-quick-add-bar { display: grid; grid-template-columns: 24px minmax(0, 1fr) 44px; padding: 0.75rem; border-radius: 24px; }
+  .quick-add-input { min-width: 0; font-size: 16px; }
+  .quick-add-submit-btn { width: 44px; height: 44px; grid-column: 3; grid-row: 1; }
+  .quick-add-pills { grid-column: 1 / -1; flex-wrap: wrap; gap: 0.5rem; }
+  .quick-pill-btn { min-height: 40px; }
+  .card-top-meta { flex-wrap: wrap; gap: 0.75rem; }
+  .card-actions-row { gap: 0.4rem; flex-wrap: wrap; }
+  .card-actions-row button, .m3-icon-button, .m3-icon-button-sm { min-width: 44px; min-height: 44px; }
+  .meta-badges { flex-wrap: wrap; }
+  .card-headline-row { flex-wrap: wrap; gap: 0.75rem; }
+  .m3-form-row { flex-wrap: wrap; }
+  .m3-form-row > * { min-width: 0; flex: 1 1 180px; }
+  input, select, textarea { font-size: 16px; }
+  .m3-bottom-action-fab { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .mobile-chrono-fab { bottom: calc(1rem + env(safe-area-inset-bottom) + 52px + 0.65rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ==========================================================================
+   Real-Time Event Streaming Table & Telemetry Suite
+   ========================================================================== */
+.stream-dialog {
+  max-width: 960px;
+  width: 95vw;
+  background: #090a0f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--md-shape-corner-xxl);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.stream-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.stream-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--md-shape-corner-full);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--md-sys-color-on-surface-variant);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stream-conn-pill.is-connected {
+  background: rgba(34, 197, 94, 0.12);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.3);
+}
+
+.stream-conn-pill.is-degraded {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.stream-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.stream-trigger-btn {
+  position: relative;
+}
+
+.stream-pulse-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+  animation: streamPulse 2s infinite ease-in-out;
+}
+
+@keyframes streamPulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+/* Telemetry Stepped Surface (#090A0F -> #11131A -> #181B24) */
+.stream-telemetry-banner {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem 1.5rem;
+  background: #11131a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.stream-metric-cell {
+  background: #181b24;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.stream-metric-cell .metric-caption {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--md-sys-color-outline);
+}
+
+.stream-metric-cell .metric-num-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+
+.stream-metric-cell .metric-num {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.stream-metric-cell .metric-unit {
+  font-size: 0.76rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Toolbar */
+.stream-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  background: #090a0f;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 0.75rem;
+}
+
+.stream-tool-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.stream-protocol-chip {
+  font-size: 0.74rem;
+  color: var(--md-sys-color-outline);
+  background: #11131a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Table Mount & 0-CLS Layout */
+.stream-table-mount {
+  max-height: 380px;
+  overflow-y: auto;
+  overflow-x: auto;
+  background: #090a0f;
+  position: relative;
+  min-height: 280px;
+}
+
+.stream-table-wrapper {
+  width: 100%;
+}
+
+.stream-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.82rem;
+}
+
+.stream-table thead th {
+  position: sticky;
+  top: 0;
+  background: #11131a;
+  z-index: 2;
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--md-sys-color-outline);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stream-table tbody tr {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  height: 44px;
+  transition: background-color 0.15s ease;
+}
+
+.stream-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.stream-table td {
+  padding: 0.5rem 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+/* Column Dimensions for 0 CLS */
+.col-seq { width: 68px; }
+.col-time { width: 110px; }
+.col-cat { width: 96px; }
+.col-action { width: 190px; }
+.col-source { width: 130px; }
+.col-latency { width: 85px; }
+.col-ops { width: 64px; text-align: center; }
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.action-code {
+  font-family: var(--font-family-mono, monospace);
+  font-size: 0.78rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Category Chips */
+.stream-chip {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.stream-chip.cat-task { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+.stream-chip.cat-chrono { background: rgba(251, 146, 60, 0.15); color: #fb923c; }
+.stream-chip.cat-sync { background: rgba(96, 165, 250, 0.15); color: #60a5fa; }
+.stream-chip.cat-security { background: rgba(192, 132, 252, 0.15); color: #c084fc; }
+.stream-chip.cat-ai { background: rgba(52, 211, 153, 0.15); color: #34d399; }
+
+/* Row Severity Left Accent Border */
+.stream-row.sev-error { border-left: 3px solid #ef4444; background: rgba(239, 68, 68, 0.04); }
+.stream-row.sev-warn { border-left: 3px solid #f59e0b; }
+.stream-row.sev-success { border-left: 3px solid #22c55e; }
+.stream-row.sev-info { border-left: 3px solid rgba(var(--primary-rgb), 0.7); }
+.stream-row.sev-debug { border-left: 3px solid var(--md-sys-color-outline); }
+
+/* Row Action Buttons */
+.stream-row-del-btn {
+  background: transparent;
+  border: none;
+  color: var(--md-sys-color-outline);
+  cursor: pointer;
+  padding: 0.3rem;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.stream-row-del-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  transform: scale(1.08);
+}
+
+.stream-row-del-btn .material-symbols-rounded {
+  font-size: 17px;
+}
+
+/* Spring-Physics Deletion Transition */
+@keyframes rowSpringExit {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scaleY(1);
+    max-height: 44px;
+  }
+  30% {
+    transform: translateX(12px) scaleY(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(38px) scaleY(0);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-top-width: 0;
+    border-bottom-width: 0;
+  }
+}
+
+.row-optimistic-exit {
+  animation: rowSpringExit 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  pointer-events: none;
+}
+
+/* 0-CLS Skeleton Loading State */
+.skeleton-shimmer {
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 75%);
+  background-size: 200% 100%;
+  animation: skShimmer 1.8s infinite ease-in-out;
+}
+
+@keyframes skShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.sk-seq { width: 36px; }
+.sk-time { width: 84px; }
+.sk-cat { width: 56px; }
+.sk-act { width: 140px; }
+.sk-src { width: 90px; }
+.sk-lat { width: 44px; }
+.sk-op { width: 24px; margin: 0 auto; }
+
+/* Stream Empty State */
+.stream-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+}
+
+.stream-empty-state h4 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.stream-empty-state p {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.86rem;
+  max-width: 44ch;
+  line-height: 1.45;
+  margin-bottom: 1.25rem;
+}
+
+.stream-footer-hint {
+  font-size: 0.74rem;
+  color: var(--md-sys-color-outline);
+  margin-right: auto;
 }

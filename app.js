@@ -671,9 +671,9 @@
     loadTasks() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
+        if (raw !== null) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             return parsed.map(t => this.normalizeTask(t)).filter(Boolean);
           }
         }
@@ -1625,6 +1625,18 @@
       this.startTime = performance.now();
       this.initialRemainingSeconds = this.remainingSeconds;
 
+      // Background Watchdog Interval to ensure completion fires in inactive tabs
+      if (this.watchdogInterval) clearInterval(this.watchdogInterval);
+      this.watchdogInterval = setInterval(() => {
+        if (this.isRunning) {
+          this.tick(performance.now());
+        }
+      }, 500);
+
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+
       if (this.sessionType === 'focus') {
         const mode = this.app.customizer?.prefs?.soundscapeMode || 'off';
         if (mode && mode !== 'off') {
@@ -1639,6 +1651,10 @@
 
     pauseTimer() {
       this.isRunning = false;
+      if (this.watchdogInterval) {
+        clearInterval(this.watchdogInterval);
+        this.watchdogInterval = null;
+      }
       this.sound.playClick();
       this.sound.stopSoundscape();
       this.dom.clockPlayBtn.classList.remove('is-running');
@@ -1845,6 +1861,29 @@
       this.pauseTimer();
       this.sound.playSingingBowl();
       this.app.confetti.burst();
+
+      // Tab title flash & HTML5 Notification
+      const origTitle = document.title;
+      let flashCount = 0;
+      const flashInterval = setInterval(() => {
+        document.title = (flashCount % 2 === 0) ? '🔔 (Done!) Dodado' : origTitle;
+        flashCount++;
+        if (flashCount > 10) {
+          clearInterval(flashInterval);
+          document.title = origTitle;
+        }
+      }, 800);
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('Focus Session Completed! 🎉', {
+            body: this.app.store.boundTask
+              ? `You finished focusing on "${this.app.store.boundTask.title}". Time for a well-deserved break!`
+              : 'Great work! Take a breath, stretch, and grab some water.',
+            icon: 'icons/icon-192.png'
+          });
+        } catch (e) {}
+      }
 
       // Accumulate Daily Focus Minutes & Sessions
       if (this.sessionType === 'focus') {
@@ -2608,26 +2647,19 @@
   const FIREBASE_CONFIG_KEY = 'dodado_firebase_config';
 
   const DEFAULT_FIREBASE_CONFIG = {
-    apiKey: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_API_KEY) ||
-            (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_API_KEY) ||
+    apiKey: (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_API_KEY) ||
             'AIzaSyAvYHkzulY_QE2rAg6p5i4SmOW8tHIVpS8',
-    authDomain: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN) ||
-                (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_AUTH_DOMAIN) ||
+    authDomain: (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_AUTH_DOMAIN) ||
                 'dodado-67804.firebaseapp.com',
-    projectId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_PROJECT_ID) ||
-               (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_PROJECT_ID) ||
+    projectId: (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_PROJECT_ID) ||
                'dodado-67804',
-    storageBucket: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET) ||
-                   (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_STORAGE_BUCKET) ||
+    storageBucket: (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_STORAGE_BUCKET) ||
                    'dodado-67804.firebasestorage.app',
-    messagingSenderId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
-                       (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
+    messagingSenderId: (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
                        '505160305560',
-    appId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_APP_ID) ||
-            (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_APP_ID) ||
+    appId: (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_APP_ID) ||
             '1:505160305560:web:c55fb2b2129f6b862439ed',
-    measurementId: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_FIREBASE_MEASUREMENT_ID) ||
-                   (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_MEASUREMENT_ID) ||
+    measurementId: (typeof window !== 'undefined' && window.__ENV__?.VITE_FIREBASE_MEASUREMENT_ID) ||
                    'G-TXY1B2GTHP'
   };
 
@@ -2727,8 +2759,8 @@
           if (parsed && parsed.mode === 'account' && parsed.user) {
             this.mode = 'account';
             this.currentUser = parsed.user;
-            this.lastSyncedTimestamp = parsed.lastSynced || Date.now();
-            this.syncStatus = 'synced';
+            this.lastSyncedTimestamp = parsed.lastSynced || 0;
+            this.syncStatus = 'offline';
           }
         }
       } catch (e) {
@@ -2822,7 +2854,7 @@
           this.firestore = firebase.firestore();
 
           this.authService.onAuthStateChanged((fbUser) => {
-            if (fbUser && this.mode !== 'account') {
+            if (fbUser) {
               this.completeSignIn({
                 uid: fbUser.uid,
                 displayName: fbUser.displayName || 'Google User',
@@ -2956,6 +2988,10 @@
     }
 
     triggerGoogleSignInFlow() {
+      if (!navigator.onLine) {
+        this.app.showToast('Connect to the internet to sign in. Your tasks stay on this device.', 'info');
+        return;
+      }
       if (this.authService) {
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
@@ -2974,9 +3010,14 @@
           })
           .catch((err) => {
             console.warn('Google Auth popup error', err);
-            this.setSyncStatus(this.mode === 'account' ? 'synced' : 'local');
+            this.setSyncStatus(this.mode === 'account' ? 'offline' : 'local');
             if (err.code !== 'auth/popup-closed-by-user') {
-              this.app.showToast('Google Sign-In failed: ' + (err.message || 'Please check popup settings'), 'warning');
+              const messages = {
+                'auth/unauthorized-domain': 'Sign-in is not enabled for this website address yet.',
+                'auth/popup-blocked': 'Allow pop-ups for Dodado, then try signing in again.',
+                'auth/network-request-failed': 'Could not reach Google. Check your connection and try again.'
+              };
+              this.app.showToast(messages[err.code] || 'Google sign-in failed. Please try again.', 'warning');
             }
           });
         return;
@@ -3319,6 +3360,8 @@
     }
 
     handleSignInProcess(newUser) {
+      // Firebase's auth observer owns sign-in completion, including restored sessions.
+      if (this.authService) return;
       const currentTasks = this.app.store?.tasks || [];
       const hasGuestTasks = currentTasks.length > 0;
       const accountBackupRaw = localStorage.getItem('dodado_account_backup_' + newUser.uid);
@@ -3359,16 +3402,15 @@
     completeSignIn(user) {
       this.mode = 'account';
       this.currentUser = user;
-      this.lastSyncedTimestamp = Date.now();
-      this.syncStatus = 'synced';
+      this.syncStatus = 'syncing';
       this.saveAuthState();
 
       this.syncInitialOnSignIn(user.uid);
-      this.syncToCloud(false);
+      if (!this.firestore) this.syncToCloud(false);
       this.updateUI();
 
       this.app.sound.playChime();
-      this.app.showToast(`Signed in as ${user.displayName} • Synced to cloud`, 'cloud_done');
+      this.app.showToast(`Signed in as ${user.displayName}`, 'person');
     }
 
     async syncInitialOnSignIn(uid) {
@@ -3436,7 +3478,7 @@
 
       this.isApplyingRemoteSnapshot = false;
       this.firestoreUnsubscribe = this.firestore.collection('users').doc(uid).collection('tasks')
-        .onSnapshot((snapshot) => {
+        .onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
           const tasksMap = new Map();
           (this.app.store?.tasks || []).forEach(t => tasksMap.set(t.id, t));
 
@@ -3467,7 +3509,8 @@
             this.isApplyingRemoteSnapshot = false;
             this.updateSyncStatsUI();
           }
-          this.setSyncStatus('synced');
+          this.setSyncStatus(snapshot.metadata?.fromCache ? 'offline'
+            : snapshot.metadata?.hasPendingWrites ? 'syncing' : 'synced');
         }, (error) => {
           console.warn('Firestore onSnapshot listener error', error);
           this.setSyncStatus('offline');
@@ -3487,6 +3530,7 @@
           })
           .catch((e) => {
             console.warn('Task sync error', e);
+            this.setSyncStatus('offline');
           });
       } catch (e) {
         console.warn('Task sync error', e);
@@ -3506,6 +3550,7 @@
           })
           .catch((e) => {
             console.warn('Task delete sync error', e);
+            this.setSyncStatus('offline');
           });
       } catch (e) {
         console.warn('Task delete error', e);
@@ -3580,12 +3625,12 @@
           })
           .catch((err) => {
             console.warn('Firestore sync failed, local backup preserved', err);
-            this.onSyncSuccess(showToast);
+            this.setSyncStatus('offline');
+            if (showToast) this.app.showToast('Cloud backup failed. Your local copy is still available.', 'warning');
           });
       } else {
-        setTimeout(() => {
-          this.onSyncSuccess(showToast);
-        }, 350);
+        this.setSyncStatus('offline');
+        if (showToast) this.app.showToast('Saved on this device. Sign in to connect cloud backup.', 'info');
       }
     }
 
@@ -3751,15 +3796,15 @@
         } else if (status === 'syncing') {
           this.dom.authSyncText.textContent = 'Syncing...';
         } else {
-          this.dom.authSyncText.textContent = 'Offline';
+          this.dom.authSyncText.textContent = status === 'local' ? 'On device' : 'Offline';
         }
       }
       if (this.dom.authSyncIndicator) {
         const titles = {
           local: 'Offline • Saved Locally (Guest Mode)',
           offline: 'Offline • Saved Locally',
-          synced: 'Cloud Synced & Safe (Google Drive)',
-          syncing: 'Syncing progress to Google Drive...'
+          synced: 'Cloud sync complete',
+          syncing: 'Syncing to your account...'
         };
         this.dom.authSyncIndicator.title = titles[status] || status;
       }
@@ -3769,8 +3814,8 @@
       }
       if (this.dom.syncHealthText) {
         this.dom.syncHealthText.textContent = status === 'syncing'
-          ? 'Syncing to Drive...'
-          : (status === 'synced' ? 'Google Drive Active' : 'Offline - Saved Locally');
+          ? 'Syncing to your account...'
+          : (status === 'synced' ? 'Cloud sync complete' : 'Cloud sync unavailable — local copy available');
       }
     }
 
@@ -3813,7 +3858,6 @@
     cacheDOM() {
       this.dom = {
         openAiBridgeBtn: document.getElementById('open-ai-bridge-btn'),
-        bottomAiBridgeFab: document.getElementById('bottom-ai-bridge-fab'),
         aiBridgeModal: document.getElementById('ai-bridge-modal'),
         closeAiBridgeBtn: document.getElementById('close-ai-bridge-btn'),
         closeAiBridgeDoneBtn: document.getElementById('close-ai-bridge-done-btn'),
@@ -3849,7 +3893,6 @@
         this.openModal();
       };
       this.dom.openAiBridgeBtn?.addEventListener('click', openModal);
-      this.dom.bottomAiBridgeFab?.addEventListener('click', openModal);
 
       const closeModal = () => this.closeModal();
       this.dom.closeAiBridgeBtn?.addEventListener('click', closeModal);
@@ -4321,6 +4364,7 @@
       this.customizer = new CustomizerManager(this);
       this.auth = new AuthManager(this);
       this.aiBridge = new AIAgentBridge(this);
+      this.initStreamManager();
       this.quickAddState = {
         due: 'today',
         priority: 'high',
@@ -4480,6 +4524,24 @@
         shortcutsModal: document.getElementById('shortcuts-modal'),
         closeShortcutsModalBtn: document.getElementById('close-shortcuts-modal-btn'),
         shortcutsModalDoneBtn: document.getElementById('shortcuts-modal-done-btn'),
+
+        // Real-Time Event Stream Suite
+        openStreamModalBtn: document.getElementById('open-stream-modal-btn'),
+        streamModal: document.getElementById('stream-modal'),
+        closeStreamModalBtn: document.getElementById('close-stream-modal-btn'),
+        closeStreamDoneBtn: document.getElementById('close-stream-done-btn'),
+        streamTableMount: document.getElementById('stream-table-mount'),
+        streamPulseDot: document.getElementById('stream-pulse-dot'),
+        streamConnStatusPill: document.getElementById('stream-conn-status-pill'),
+        streamConnStatusText: document.getElementById('stream-conn-status-text'),
+        streamStatEps: document.getElementById('stream-telemetry-eps'),
+        streamStatLat: document.getElementById('stream-telemetry-lat'),
+        streamStatBuf: document.getElementById('stream-telemetry-buf'),
+        streamStatTomb: document.getElementById('stream-telemetry-tomb'),
+        streamSeedBurstBtn: document.getElementById('stream-seed-burst-btn'),
+        streamToggleDemoBtn: document.getElementById('stream-toggle-demo-btn'),
+        streamToggleDemoText: document.getElementById('stream-toggle-demo-text'),
+        streamClearBufferBtn: document.getElementById('stream-clear-buffer-btn'),
 
         // Save Task Button in Protocol Modal
         saveTaskBtn: document.getElementById('save-task-btn'),
@@ -4875,13 +4937,52 @@
       this.dom.closeShortcutsModalBtn?.addEventListener('click', () => this.toggleShortcutsModal(false));
       this.dom.shortcutsModalDoneBtn?.addEventListener('click', () => this.toggleShortcutsModal(false));
 
+      // Real-Time Event Stream Modal
+      this.dom.openStreamModalBtn?.addEventListener('click', () => this.openStreamModal());
+      this.dom.closeStreamModalBtn?.addEventListener('click', () => this.closeStreamModal());
+      this.dom.closeStreamDoneBtn?.addEventListener('click', () => this.closeStreamModal());
+      this.dom.streamSeedBurstBtn?.addEventListener('click', () => this.streamClient?.seedDemoBurst(10));
+      this.dom.streamToggleDemoBtn?.addEventListener('click', () => this.toggleStreamDemoMode());
+      this.dom.streamClearBufferBtn?.addEventListener('click', () => this.streamClient?.clearAll());
+      this.dom.streamModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.streamModal) this.closeStreamModal();
+      });
+
       // Global Keyboard Shortcuts
       window.addEventListener('keydown', (e) => {
-        const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+        // Cmd/Ctrl+K: Instant focus search query input
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+          e.preventDefault();
+          this.dom.searchInput?.focus();
+          this.dom.searchInput?.select();
+          return;
+        }
+
+        if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+        const inInput = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)
+          || document.activeElement?.isContentEditable;
 
         if (e.key === 'Escape') {
+          const drawer = document.getElementById('clock-sidebar');
+          if (drawer?.classList.contains('drawer-open')) {
+            drawer.classList.remove('drawer-open');
+            document.getElementById('toggle-clock-sidebar-btn')?.focus();
+            return;
+          }
           if (document.activeElement === this.dom.quickAddInput) {
             this.dom.quickAddInput.blur();
+            return;
+          }
+          if (this.dom.streamModal && !this.dom.streamModal.classList.contains('hidden')) {
+            this.closeStreamModal();
+            return;
+          }
+          if (this.auth?.dom?.accountModal && !this.auth.dom.accountModal.classList.contains('hidden')) {
+            this.auth.closeAccountModal();
+            return;
+          }
+          if (this.aiBridge?.dom?.aiBridgeModal && !this.aiBridge.dom.aiBridgeModal.classList.contains('hidden')) {
+            this.aiBridge.closeModal();
             return;
           }
           if (this.dom.shortcutsModal && !this.dom.shortcutsModal.classList.contains('hidden')) {
@@ -5605,19 +5706,19 @@
           </div>
           <div class="card-actions-row">
             <!-- Focus on this Task in Pomodoro Chrono Clock -->
-            <button class="m3-icon-button-sm focus-chrono-btn" title="Focus on this task with Chrono Clock" data-action="focus">
+            <button class="m3-icon-button-sm focus-chrono-btn" title="Focus on this task with Chrono Clock" aria-label="Focus on '${this.escapeHTML(task.title)}' in Chrono Clock" data-action="focus">
               <span class="material-symbols-rounded">timer</span>
             </button>
-            <button class="m3-icon-button-sm pin-btn ${task.pinned ? 'is-active' : ''}" title="${task.pinned ? 'Unpin task' : 'Pin to top'}" data-action="pin">
+            <button class="m3-icon-button-sm pin-btn ${task.pinned ? 'is-active' : ''}" title="${task.pinned ? 'Unpin task' : 'Pin to top'}" aria-label="${task.pinned ? 'Unpin task' : 'Pin task to top'}" data-action="pin">
               <span class="material-symbols-rounded">${task.pinned ? 'keep' : 'push_pin'}</span>
             </button>
-            <button class="m3-icon-button-sm duplicate-btn" title="Duplicate task" data-action="duplicate">
+            <button class="m3-icon-button-sm duplicate-btn" title="Duplicate task" aria-label="Duplicate task" data-action="duplicate">
               <span class="material-symbols-rounded">content_copy</span>
             </button>
-            <button class="m3-icon-button-sm" title="Edit task" data-action="edit">
+            <button class="m3-icon-button-sm" title="Edit task" aria-label="Edit task" data-action="edit">
               <span class="material-symbols-rounded">edit</span>
             </button>
-            <button class="m3-icon-button-sm" title="Delete task" data-action="delete">
+            <button class="m3-icon-button-sm" title="Delete task" aria-label="Delete task" data-action="delete">
               <span class="material-symbols-rounded">delete</span>
             </button>
           </div>
@@ -5737,17 +5838,138 @@
     renderGridView() {
       const tasks = this.getFilteredTasks();
       this.dom.tasksGrid.innerHTML = '';
+      this.updateEmptyState(tasks);
 
       if (tasks.length === 0) {
-        this.dom.emptyState.classList.remove('hidden');
         return;
       }
-      this.dom.emptyState.classList.add('hidden');
 
       tasks.forEach(task => {
         const card = this.createTaskCardElement(task);
         this.dom.tasksGrid.appendChild(card);
       });
+    }
+
+    updateEmptyState(tasks) {
+      if (!this.dom.emptyState) return;
+      if (tasks.length > 0) {
+        this.dom.emptyState.classList.add('hidden');
+        return;
+      }
+      this.dom.emptyState.classList.remove('hidden');
+
+      const searchQuery = (this.searchQuery || '').trim();
+      const activeFilter = this.activeFilter || 'all';
+
+      let icon = 'done_all';
+      let title = 'Nothing left to do';
+      let message = "Go touch grass or grab a coffee. You're completely caught up.";
+
+      if (searchQuery) {
+        icon = 'search_off';
+        title = 'No tasks matched your search';
+        message = `No items found matching "${this.escapeHTML(searchQuery)}". Clear query or press Esc to view all.`;
+      } else if (activeFilter !== 'all') {
+        icon = 'filter_list_off';
+        const filterNames = {
+          today: 'Today',
+          pending: 'Pending',
+          completed: 'Completed',
+          overdue: 'Overdue',
+          starred: 'Pinned'
+        };
+        const label = filterNames[activeFilter] || activeFilter;
+        title = `No ${label.toLowerCase()} tasks`;
+        message = `No tasks currently match the "${label}" filter. Switch filters or press 'N' to create one.`;
+      }
+
+      this.dom.emptyState.innerHTML = `
+        <div class="empty-icon-wrap">
+          <span class="material-symbols-rounded">${icon}</span>
+        </div>
+        <h4>${this.escapeHTML(title)}</h4>
+        <p>${message}</p>
+      `;
+    }
+
+    // ------------------------------------------------------------------------
+    // Real-Time Event Stream UI Methods
+    // ------------------------------------------------------------------------
+    initStreamManager() {
+      if (typeof StreamClientManager === 'undefined') return;
+
+      this.streamClient = new StreamClientManager({
+        wsUrl: 'ws://127.0.0.1:8765',
+        container: this.dom.streamTableMount,
+        onStateChange: (state) => this.updateStreamStateUI(state),
+        onMetrics: (metrics) => this.updateStreamMetricsUI(metrics)
+      });
+
+      this.streamClient.init();
+    }
+
+    openStreamModal() {
+      this.sound.playClick();
+      this.dom.streamModal?.classList.remove('hidden');
+      this.streamClient?.render();
+    }
+
+    closeStreamModal() {
+      this.sound.playClick();
+      this.dom.streamModal?.classList.add('hidden');
+    }
+
+    toggleStreamDemoMode() {
+      if (!this.streamClient) return;
+      this.sound.playClick();
+      if (this.streamClient.isLocalDemoActive) {
+        this.streamClient.stopLocalDemo();
+        if (this.dom.streamToggleDemoText) this.dom.streamToggleDemoText.textContent = 'Auto Stream';
+        this.showToast('Stopped continuous demo streaming');
+      } else {
+        this.streamClient.startLocalDemo();
+        if (this.dom.streamToggleDemoText) this.dom.streamToggleDemoText.textContent = 'Pause Auto';
+        this.showToast('Started continuous 1.2s demo stream (seed=42)', 'bolt');
+      }
+    }
+
+    updateStreamStateUI(state) {
+      const pill = this.dom.streamConnStatusPill;
+      const text = this.dom.streamConnStatusText;
+      const dot = this.dom.streamPulseDot;
+      if (!pill || !text) return;
+
+      pill.classList.remove('is-connected', 'is-degraded');
+      if (state === 'streaming') {
+        pill.classList.add('is-connected');
+        text.textContent = 'Connected (RFC 6455)';
+        if (dot) dot.style.background = '#4ade80';
+      } else if (state === 'degraded') {
+        pill.classList.add('is-degraded');
+        text.textContent = 'Degraded (Local Mode)';
+        if (dot) dot.style.background = '#fbbf24';
+      } else if (state === 'skeleton') {
+        text.textContent = 'Connecting...';
+        if (dot) dot.style.background = '#94a3b8';
+      } else if (state === 'empty') {
+        text.textContent = 'Buffer Empty';
+        if (dot) dot.style.background = '#4ade80';
+      }
+    }
+
+    updateStreamMetricsUI(metrics) {
+      if (this.dom.streamStatEps) {
+        this.dom.streamStatEps.textContent = metrics.eventsPerSec.toFixed(1);
+      }
+      if (this.dom.streamStatLat) {
+        this.dom.streamStatLat.textContent = metrics.latencyMs.toFixed(1);
+      }
+      if (this.dom.streamStatBuf) {
+        this.dom.streamStatBuf.textContent = metrics.bufferCount;
+      }
+      if (this.dom.streamStatTomb) {
+        this.dom.streamStatTomb.textContent = metrics.tombstoneCount;
+      }
     }
 
     renderMatrixView() {

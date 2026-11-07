@@ -2,9 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dodado - A Elegant, simple task tracker + podomodo</title>
-  <meta name="description" content="Dodado &bull; A Elegant, simple task tracker + podomodo. Engineered with Material You design, Eisenhower matrix, Swiss precision chronometer suite, and true OLED pitch black mode.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <title>Dodado — Tasks &amp; Focus</title>
+  <meta name="description" content="Dodado &bull; Your tasks and focus timer, together.. Engineered with Material You design, Eisenhower matrix, Swiss precision chronometer suite, and true OLED pitch black mode.">
   
   <!-- Material Symbols & Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,6 +28,8 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <p id="offline-notice" class="app-notice" role="status" hidden>You're offline. You can keep working on this device; cloud sync needs a connection.</p>
+  <p id="app-update-notice" class="app-notice" role="status" hidden>An update is ready. Close all Dodado windows and reopen to use it.</p>
 
   <!-- Ambient Dynamic Tonal Glow -->
   <div class="m3-ambient-glow" aria-hidden="true"></div>
@@ -43,7 +49,7 @@
 
       <div class="loader-typography">
         <h2 class="loader-title">Dodado</h2>
-        <span class="loader-subtitle">A Elegant, simple task tracker + podomodo</span>
+        <span class="loader-subtitle">Your tasks and focus timer, together.</span>
       </div>
 
       <!-- Silky Smooth Progress Line -->
@@ -66,7 +72,7 @@
         </div>
         <div class="app-bar-titles">
           <span class="m3-title-headline">Dodado</span>
-          <span class="m3-title-sub">A Elegant, simple task tracker + podomodo</span>
+          <span class="m3-title-sub">Your tasks and focus timer, together.</span>
         </div>
       </div>
 
@@ -84,6 +90,7 @@
 
       <!-- Right: Discipline Pill, Clock Toggle & Actions -->
       <div class="app-bar-end">
+        <button type="button" id="install-app-btn" class="quick-pill-btn" hidden>Install app</button>
         <!-- Account / Auth Status Pill (Guest Mode / Google Account) -->
         <button type="button" id="auth-status-btn" class="m3-auth-pill guest" title="Account &amp; Cloud Sync (Click to manage)" aria-label="Account &amp; Cloud Sync">
           <div class="auth-pill-avatar" id="auth-pill-avatar">
@@ -126,6 +133,12 @@
         <!-- Gemini & AI Agent Bridge -->
         <button id="open-ai-bridge-btn" class="m3-icon-button ai-bridge-trigger-btn" title="Gemini &amp; AI Agent Bridge (Sync tasks via Gemini, ChatGPT, or Drive)" aria-label="Gemini &amp; AI Bridge">
           <span class="material-symbols-rounded">auto_awesome</span>
+        </button>
+
+        <!-- Real-Time WebSocket Event Stream & Telemetry -->
+        <button id="open-stream-modal-btn" class="m3-icon-button stream-trigger-btn" title="Live Event Stream &amp; Telemetry (WebSocket Feed)" aria-label="Live Event Stream">
+          <span class="material-symbols-rounded">stream</span>
+          <span class="stream-pulse-dot" id="stream-pulse-dot"></span>
         </button>
 
         <!-- Toggle Clock Sidebar for mobile/narrow view -->
@@ -207,7 +220,7 @@
           <!-- M3 Search Field -->
           <div class="m3-search-bar">
             <span class="material-symbols-rounded search-leading-icon">search</span>
-            <input type="text" id="search-input" placeholder="Search tasks or tags..." autocomplete="off">
+            <input type="text" id="search-input" aria-label="Search tasks" placeholder="Search tasks or tags..." autocomplete="off">
             <button id="clear-search-btn" class="m3-icon-button-sm hidden" aria-label="Clear search">
               <span class="material-symbols-rounded">close</span>
             </button>
@@ -256,7 +269,7 @@
           <div class="m3-quick-add-wrapper">
             <form id="quick-add-form" class="m3-quick-add-bar">
               <span class="material-symbols-rounded quick-add-icon">add_task</span>
-              <input type="text" id="quick-add-input" class="quick-add-input" placeholder="Quick add task... (Enter to save, / to focus)" autocomplete="off">
+              <input type="text" id="quick-add-input" aria-label="New task title" class="quick-add-input" placeholder="Quick add task... (Enter to save, / to focus)" autocomplete="off">
               <div class="quick-add-pills">
                 <button type="button" class="quick-pill-btn" id="quick-due-btn" title="Due date: Click to cycle (Today, Tomorrow, Weekend, Next Week)">
                   <span class="material-symbols-rounded pill-icon">event</span>
@@ -271,7 +284,7 @@
                   <span id="quick-cat-label">Academic</span>
                 </button>
               </div>
-              <button type="submit" class="quick-add-submit-btn" id="quick-add-submit-btn" title="Add task (Enter)">
+              <button type="submit" class="quick-add-submit-btn" id="quick-add-submit-btn" aria-label="Add task" title="Add task (Enter)">
                 <span class="material-symbols-rounded">arrow_upward</span>
               </button>
             </form>
@@ -355,6 +368,7 @@
 
       <!-- RIGHT COLUMN: BUILT-IN PRECISION CHRONO SUITE -->
       <aside class="m3-clock-sidebar" id="clock-sidebar" aria-label="Built-in Chrono Suite">
+        <button type="button" id="close-clock-sidebar-btn" class="quick-pill-btn clock-drawer-close" aria-label="Close Clock">Close clock <span aria-hidden="true">×</span></button>
         <div class="clock-sidebar-card">
           
           <!-- Mode Switcher Tabs (3 Modes: Focus, Stopwatch, Ambient Clock) -->
@@ -1011,6 +1025,10 @@
 
       <div class="shortcuts-grid">
         <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>Ctrl/⌘</kbd>+<kbd>K</kbd></div>
+          <span class="shortcut-desc">Search tasks or focus quick-add</span>
+        </div>
+        <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>N</kbd></div>
           <span class="shortcut-desc">Create new task protocol</span>
         </div>
@@ -1434,7 +1452,7 @@
           <div class="account-welcome-box">
             <span class="account-status-pill guest-pill">Guest Mode</span>
             <h4 class="account-welcome-title">Sync with Google Account</h4>
-            <p class="account-welcome-sub">Keep your tasks, categories, and timer progress synced across devices in real time.</p>
+            <p class="account-welcome-sub">Sign in to sync your tasks across devices. You can also keep working on this device as a guest.</p>
           </div>
 
           <!-- Official Google Sign-In Button -->
@@ -1752,6 +1770,94 @@
   </div>
 
   <!-- ================================================================= -->
+  <!-- REAL-TIME EVENT STREAMING & TELEMETRY MODAL                       -->
+  <!-- ================================================================= -->
+  <div id="stream-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="stream-modal-heading">
+    <div class="m3-dialog-card stream-dialog">
+      <div class="dialog-header">
+        <div class="dialog-icon-badge" style="background: rgba(var(--primary-rgb), 0.15); color: var(--md-sys-color-primary);">
+          <span class="material-symbols-rounded">stream</span>
+        </div>
+        <div class="dialog-header-text">
+          <div class="stream-title-row">
+            <h3 id="stream-modal-heading" class="dialog-heading">Real-Time Event Stream</h3>
+            <span class="stream-conn-pill" id="stream-conn-status-pill">
+              <span class="stream-dot"></span>
+              <span id="stream-conn-status-text">Connecting...</span>
+            </span>
+          </div>
+          <span class="dialog-subheading">RFC 6455 WebSocket Telemetry Feed with Optimistic Deletion</span>
+        </div>
+        <button type="button" id="close-stream-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+
+      <!-- Telemetry Metrics Banner (Luminance Stepped) -->
+      <div class="stream-telemetry-banner">
+        <div class="stream-metric-cell">
+          <span class="metric-caption">Throughput</span>
+          <div class="metric-num-wrap">
+            <span class="metric-num font-tabular" id="stream-telemetry-eps">0.0</span>
+            <span class="metric-unit">eps</span>
+          </div>
+        </div>
+        <div class="stream-metric-cell">
+          <span class="metric-caption">Latency</span>
+          <div class="metric-num-wrap">
+            <span class="metric-num font-tabular" id="stream-telemetry-lat">0.0</span>
+            <span class="metric-unit">ms</span>
+          </div>
+        </div>
+        <div class="stream-metric-cell">
+          <span class="metric-caption">Ring Buffer</span>
+          <div class="metric-num-wrap">
+            <span class="metric-num font-tabular" id="stream-telemetry-buf">0</span>
+            <span class="metric-unit">/ 500</span>
+          </div>
+        </div>
+        <div class="stream-metric-cell">
+          <span class="metric-caption">Tombstones</span>
+          <div class="metric-num-wrap">
+            <span class="metric-num font-tabular" id="stream-telemetry-tomb">0</span>
+            <span class="metric-unit">active</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stream Control Toolbar -->
+      <div class="stream-toolbar-row">
+        <div class="stream-tool-buttons">
+          <button type="button" id="stream-seed-burst-btn" class="quick-pill-btn" title="Seed 10 deterministic demo events (seed=42)">
+            <span class="material-symbols-rounded pill-icon">bolt</span>
+            <span>Seed Demo Burst</span>
+          </button>
+          <button type="button" id="stream-toggle-demo-btn" class="quick-pill-btn" title="Toggle automatic continuous demo streaming">
+            <span class="material-symbols-rounded pill-icon">play_circle</span>
+            <span id="stream-toggle-demo-text">Auto Stream</span>
+          </button>
+          <button type="button" id="stream-clear-buffer-btn" class="quick-pill-btn" title="Clear stream buffer and tombstones">
+            <span class="material-symbols-rounded pill-icon">delete_sweep</span>
+            <span>Clear Buffer</span>
+          </button>
+        </div>
+        <div class="stream-protocol-chip font-tabular">ws://127.0.0.1:8765</div>
+      </div>
+
+      <!-- Stream Table Viewport (5 States: Empty, Skeleton 0-CLS, Optimistic, Degraded, Error) -->
+      <div id="stream-table-mount" class="stream-table-mount"></div>
+
+      <div class="dialog-actions-footer">
+        <span class="stream-footer-hint">Row deletions execute with optimistic spring transitions and rollback reconciliation.</span>
+        <button type="button" id="close-stream-done-btn" class="m3-filled-button">
+          <span class="material-symbols-rounded">check</span>
+          <span>Done</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
   <!-- FLOATING NOTIFICATION TOAST                                      -->
   <!-- ================================================================= -->
   <div id="frost-toast" class="frost-toast hidden" role="status" aria-live="polite">
@@ -1759,6 +1865,8 @@
     <span class="toast-message" id="toast-message">Notification</span>
   </div>
 
+  <script src="src/lib/stream_client.js"></script>
   <script src="app.js"></script>
+  <script src="pwa.js"></script>
 </body>
 </html>

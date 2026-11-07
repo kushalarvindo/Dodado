@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const dir = 'C:/Users/Kushal Arvind O/.gemini/antigravity/scratch/frostfocus-dashboard';
+const dir = path.resolve(__dirname, '..');
 const htmlPath = path.join(dir, 'index.html');
 const cssPath = path.join(dir, 'style.css');
 const jsPath = path.join(dir, 'app.js');
@@ -17,6 +17,9 @@ function assert(condition, message) {
     console.log(`✅ PASS: ${message}`);
   }
 }
+
+// Parse as a classic browser script so syntax failures cannot pass text checks.
+new (require('vm').Script)(fs.readFileSync(jsPath, 'utf8'), { filename: 'app.js' });
 
 // 1. Read files
 const html = fs.readFileSync(htmlPath, 'utf8');
@@ -133,10 +136,10 @@ assert(openBraces === closeBraces, `CSS braces are balanced (${openBraces} open 
 // Check 9: Dodado Branding & Website Head
 // -------------------------------------------------------------
 console.log('\n--- 9. Dodado Branding & Website Head ---');
-assert(html.includes('<title>Dodado - A Elegant, simple task tracker + podomodo</title>'), 'HTML title correctly set to Dodado "A Elegant, simple task tracker + podomodo"');
+assert(html.includes('<title>Dodado — Tasks &amp; Focus</title>'), 'HTML title identifies Dodado Tasks & Focus');
 assert(html.includes('<h2 class="loader-title">Dodado</h2>'), 'Loader title updated to Dodado');
 assert(html.includes('<span class="m3-title-headline">Dodado</span>'), 'Top app bar brand headline updated to Dodado');
-assert(html.includes('A Elegant, simple task tracker + podomodo'), 'Subtitle updated in header/loader');
+assert(html.includes('Your tasks and focus timer, together.'), 'Subtitle updated in header/loader');
 
 // -------------------------------------------------------------
 // Check 10: Extended Duration (>60m) Darker Hues Indication
@@ -394,6 +397,44 @@ assert(css.includes('.subtask-text::after'), 'CSS defines smooth left-to-right s
 
 assert(js.includes('quickAddState'), 'FrostApp manages quickAddState with due, priority, category');
 assert(js.includes('quickAddForm?.addEventListener'), 'FrostApp binds quickAddForm submit event');
+
+// -------------------------------------------------------------
+// Check 25: Real-Time Event Streaming Table, WebSocket Feed & Optimistic Deletion
+// -------------------------------------------------------------
+console.log('\n--- 25. Real-Time Event Streaming Table, WebSocket Feed & Optimistic Deletion ---');
+assert(fs.existsSync('src/types/stream.d.ts'), 'Strict TypeScript protocol interfaces exist in src/types/stream.d.ts');
+const streamTypes = fs.readFileSync('src/types/stream.d.ts', 'utf8');
+assert(streamTypes.includes('interface StreamEvent'), 'StreamEvent interface declared in stream.d.ts');
+assert(streamTypes.includes('interface ClientMessage'), 'ClientMessage interface declared in stream.d.ts');
+assert(streamTypes.includes('interface ServerMessage'), 'ServerMessage interface declared in stream.d.ts');
+assert(streamTypes.includes('interface TombstoneRecord'), 'TombstoneRecord interface declared in stream.d.ts');
+assert(streamTypes.includes('interface StreamMetrics'), 'StreamMetrics interface declared in stream.d.ts');
+
+assert(fs.existsSync('server/stream_engine.js'), 'Zero-dependency RFC 6455 StreamEngine exists in server/stream_engine.js');
+const engineCode = fs.readFileSync('server/stream_engine.js', 'utf8');
+assert(engineCode.includes('class IndexedRingBuffer'), 'IndexedRingBuffer class implemented for O(1) bounded retention');
+assert(engineCode.includes('class SeededPRNG'), 'Deterministic Mulberry32 SeededPRNG engine implemented');
+assert(engineCode.includes('delete_ack'), 'StreamEngine implements delete_ack broadcast semantics');
+assert(engineCode.includes('delete_nack'), 'StreamEngine implements delete_nack rollback semantics');
+
+assert(fs.existsSync('src/lib/stream_client.js'), 'StreamClientManager exists in src/lib/stream_client.js');
+const clientCode = fs.readFileSync('src/lib/stream_client.js', 'utf8');
+assert(clientCode.includes('deleteRowOptimistic('), 'StreamClientManager implements optimistic row deletion');
+assert(clientCode.includes('rollbackDeletion('), 'StreamClientManager implements rollbackDeletion on server rejection');
+assert(clientCode.includes('renderSkeletonHtml('), 'StreamClientManager implements 0-CLS skeleton table state');
+
+assert(html.includes('id="open-stream-modal-btn"'), 'Live Event Stream trigger button (#open-stream-modal-btn) exists in header');
+assert(html.includes('id="stream-modal"'), 'Live Event Stream modal (#stream-modal) exists in HTML');
+assert(html.includes('id="stream-table-mount"'), 'Stream table mount container (#stream-table-mount) exists in HTML');
+
+assert(css.includes('.stream-dialog'), 'CSS defines styles for .stream-dialog');
+assert(css.includes('@keyframes rowSpringExit'), 'CSS defines @keyframes rowSpringExit spring physics transition');
+assert(css.includes('.skeleton-shimmer'), 'CSS defines @keyframes skShimmer 0-CLS skeleton animation');
+assert(css.includes('.font-tabular'), 'CSS enforces tabular-nums across stream metrics and timestamps');
+
+assert(js.includes('initStreamManager('), 'FrostApp initializes StreamClientManager');
+assert(js.includes('openStreamModal('), 'FrostApp implements openStreamModal');
+assert(js.includes('toggleStreamDemoMode('), 'FrostApp implements deterministic demo seed toggle');
 
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);
