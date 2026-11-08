@@ -3915,6 +3915,40 @@
         if (e.target === this.dom.aiBridgeModal) closeModal();
       });
 
+      // Symmetrical tab switcher
+      const tabBtns = this.dom.aiBridgeModal?.querySelectorAll('.ai-tab-btn') || [];
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.app.sound.playClick();
+          const target = btn.dataset.tab;
+          tabBtns.forEach(b => {
+            const isTarget = b === btn;
+            b.classList.toggle('active', isTarget);
+            b.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+          });
+          const panels = this.dom.aiBridgeModal?.querySelectorAll('.ai-tab-panel') || [];
+          panels.forEach(p => {
+            const matches = p.id === `ai-tab-${target}`;
+            p.classList.toggle('hidden', !matches);
+            p.classList.toggle('active', matches);
+          });
+        });
+      });
+
+      document.getElementById('ai-clear-input-btn')?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        if (this.dom.aiRawInput) {
+          this.dom.aiRawInput.value = '';
+          this.dom.aiRawInput.focus();
+        }
+      });
+
+      document.getElementById('ai-discard-preview-btn')?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.parsedTasks = [];
+        this.dom.aiParsedPreviewZone?.classList.add('hidden');
+      });
+
       this.dom.aiParseBtn?.addEventListener('click', () => {
         this.app.sound.playClick();
         this.handleManualParse();
@@ -4099,6 +4133,9 @@
       }
       this.renderPreviewChips(this.parsedTasks);
       this.dom.aiParsedPreviewZone?.classList.remove('hidden');
+      setTimeout(() => {
+        this.dom.aiParsedPreviewZone?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 50);
       this.app.showToast(`Parsed ${this.parsedTasks.length} task(s)`, 'auto_awesome');
     }
 
@@ -4203,16 +4240,47 @@
     renderPreviewChips(tasks) {
       if (!this.dom.aiParsedChipsList || !this.dom.aiPreviewCount) return;
       this.dom.aiPreviewCount.textContent = `${tasks.length} Task${tasks.length === 1 ? '' : 's'} Detected`;
-      this.dom.aiParsedChipsList.innerHTML = tasks.map(t => `
-        <div class="ai-parsed-chip">
-          <span class="ai-chip-title">${this.escapeHTML(t.title)}</span>
+      this.dom.aiParsedChipsList.innerHTML = tasks.map((t, idx) => `
+        <div class="ai-parsed-chip" data-idx="${idx}">
+          <div class="ai-chip-left">
+            <span class="material-symbols-rounded ai-chip-icon">${this.getCategoryIcon(t.category)}</span>
+            <span class="ai-chip-title">${this.escapeHTML(t.title)}</span>
+          </div>
           <div class="ai-chip-meta">
             <span class="ai-tag-prio ${t.priority}">${t.priority}</span>
-            <span class="ai-tag-cat">${this.escapeHTML(t.category)}</span>
-            <span class="ai-tag-time">${t.estimatedMinutes}m</span>
+            <span class="ai-tag-cat">#${this.escapeHTML(t.category)}</span>
+            <span class="ai-tag-time font-tabular">${t.estimatedMinutes}m</span>
+            <button type="button" class="ai-chip-remove-btn" title="Remove task" data-idx="${idx}">
+              <span class="material-symbols-rounded">close</span>
+            </button>
           </div>
         </div>
       `).join('');
+
+      this.dom.aiParsedChipsList.querySelectorAll('.ai-chip-remove-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.idx, 10);
+          if (!isNaN(idx)) {
+            this.parsedTasks.splice(idx, 1);
+            if (this.parsedTasks.length === 0) {
+              this.dom.aiParsedPreviewZone?.classList.add('hidden');
+            } else {
+              this.renderPreviewChips(this.parsedTasks);
+            }
+          }
+        });
+      });
+    }
+
+    getCategoryIcon(cat) {
+      const map = {
+        academic: 'school',
+        engineering: 'terminal',
+        work: 'work',
+        personal: 'person'
+      };
+      return map[cat] || 'task_alt';
     }
 
     importTasksBatch(tasks, sourceName = 'AI Agent') {
