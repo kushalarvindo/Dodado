@@ -227,11 +227,11 @@
           </div>
 
           <!-- M3 Filter Chips Group -->
-          <div class="m3-status-filter-group" role="tablist">
-            <button class="m3-filter-chip active" data-filter="all" role="tab">All</button>
-            <button class="m3-filter-chip" data-filter="today" role="tab">Today</button>
-            <button class="m3-filter-chip" data-filter="pending" role="tab">Pending</button>
-            <button class="m3-filter-chip" data-filter="completed" role="tab">Completed</button>
+          <div class="m3-status-filter-group" role="group" aria-label="Task status">
+            <button class="m3-filter-chip active" data-filter="all" aria-pressed="true">All</button>
+            <button class="m3-filter-chip" data-filter="today" aria-pressed="false">Today</button>
+            <button class="m3-filter-chip" data-filter="pending" aria-pressed="false">Pending</button>
+            <button class="m3-filter-chip" data-filter="completed" aria-pressed="false">Completed</button>
             
             <!-- Clear Completed Tasks Button -->
             <button id="clear-completed-btn" class="m3-clear-completed-btn hidden" title="Clear all finished tasks">
@@ -264,6 +264,10 @@
 
         <!-- Dynamic Workspace Views -->
         <main class="m3-workspace-container">
+          <div class="workspace-heading">
+            <div><h2>Your tasks</h2><p id="task-results-summary" role="status" aria-live="polite" aria-atomic="true"></p></div>
+            <button type="button" id="reset-task-filters-btn" class="quick-pill-btn" hidden>Clear filters</button>
+          </div>
           
           <!-- Effortless Student-Minimal Quick-Add Bar -->
           <div class="m3-quick-add-wrapper">
@@ -305,7 +309,12 @@
                   <span class="material-symbols-rounded quad-icon">dangerous</span>
                   <h4>Overdue</h4>
                 </div>
-                <span class="quadrant-count-badge" id="count-box-overdue">0</span>
+                <div class="quadrant-header-actions">
+                  <button type="button" class="quadrant-quick-add-btn" data-priority="critical" title="Quick add Critical task">
+                    <span class="material-symbols-rounded">add</span>
+                  </button>
+                  <span class="quadrant-count-badge" id="count-box-overdue">0</span>
+                </div>
               </div>
               <div class="quadrant-body" id="box-tasks-overdue"></div>
             </div>
@@ -317,7 +326,12 @@
                   <span class="material-symbols-rounded quad-icon">warning</span>
                   <h4>Urgent (&lt; 6h)</h4>
                 </div>
-                <span class="quadrant-count-badge" id="count-box-cracking">0</span>
+                <div class="quadrant-header-actions">
+                  <button type="button" class="quadrant-quick-add-btn" data-priority="high" title="Quick add High Priority task">
+                    <span class="material-symbols-rounded">add</span>
+                  </button>
+                  <span class="quadrant-count-badge" id="count-box-cracking">0</span>
+                </div>
               </div>
               <div class="quadrant-body" id="box-tasks-cracking"></div>
             </div>
@@ -329,7 +343,12 @@
                   <span class="material-symbols-rounded quad-icon">verified</span>
                   <h4>Active &amp; On Track</h4>
                 </div>
-                <span class="quadrant-count-badge" id="count-box-pristine">0</span>
+                <div class="quadrant-header-actions">
+                  <button type="button" class="quadrant-quick-add-btn" data-priority="medium" title="Quick add Medium Priority task">
+                    <span class="material-symbols-rounded">add</span>
+                  </button>
+                  <span class="quadrant-count-badge" id="count-box-pristine">0</span>
+                </div>
               </div>
               <div class="quadrant-body" id="box-tasks-pristine"></div>
             </div>
@@ -1471,13 +1490,21 @@
 
           <!-- Symmetrical 2-Column Backup Vault -->
           <div class="account-vault-grid">
-            <button type="button" id="account-export-data-btn" class="vault-compact-btn" title="Download backup of all tasks">
+            <button type="button" id="account-export-data-btn" class="vault-compact-btn" title="Download backup of all tasks (JSON)">
               <span class="material-symbols-rounded">download</span>
-              <span>Export Tasks (JSON)</span>
+              <span>Export JSON</span>
+            </button>
+            <button type="button" id="account-export-md-btn" class="vault-compact-btn" title="Export tasks as Markdown checklist">
+              <span class="material-symbols-rounded">description</span>
+              <span>Export Markdown</span>
+            </button>
+            <button type="button" id="account-export-csv-btn" class="vault-compact-btn" title="Export tasks as CSV spreadsheet">
+              <span class="material-symbols-rounded">table_chart</span>
+              <span>Export CSV</span>
             </button>
             <button type="button" id="account-import-data-btn" class="vault-compact-btn" title="Restore tasks from file">
               <span class="material-symbols-rounded">upload</span>
-              <span>Restore from File</span>
+              <span>Restore File</span>
             </button>
             <input type="file" id="account-import-file-input" accept=".json,application/json" class="hidden">
           </div>
@@ -1541,6 +1568,26 @@
                 <span>Sign Out</span>
               </button>
             </div>
+          </div>
+
+          <!-- Account Data Vault (Signed In) -->
+          <div class="account-vault-grid" style="margin-top: 0.75rem;">
+            <button type="button" id="account-export-data-btn-auth" class="vault-compact-btn" title="Download backup of all tasks (JSON)">
+              <span class="material-symbols-rounded">download</span>
+              <span>Export JSON</span>
+            </button>
+            <button type="button" id="account-export-md-btn-auth" class="vault-compact-btn" title="Export tasks as Markdown checklist">
+              <span class="material-symbols-rounded">description</span>
+              <span>Export Markdown</span>
+            </button>
+            <button type="button" id="account-export-csv-btn-auth" class="vault-compact-btn" title="Export tasks as CSV spreadsheet">
+              <span class="material-symbols-rounded">table_chart</span>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" id="account-import-data-btn-auth" class="vault-compact-btn" title="Restore tasks from file">
+              <span class="material-symbols-rounded">upload</span>
+              <span>Restore File</span>
+            </button>
           </div>
         </div>
       </div>

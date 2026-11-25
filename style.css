@@ -31,12 +31,12 @@
   --md-sys-color-success-container: #005327;
   --md-sys-color-on-success-container: #c2f9d5;
 
-  --md-sys-color-surface: #111318;
-  --md-sys-color-surface-dim: #0d0f13;
-  --md-sys-color-surface-container-lowest: #0c0e12;
-  --md-sys-color-surface-container-low: #191c20;
-  --md-sys-color-surface-container: #1d2025;
-  --md-sys-color-surface-container-high: #282a2f;
+  --md-sys-color-surface: #090a0f;
+  --md-sys-color-surface-dim: #090a0f;
+  --md-sys-color-surface-container-lowest: #090a0f;
+  --md-sys-color-surface-container-low: #11131a;
+  --md-sys-color-surface-container: #181b24;
+  --md-sys-color-surface-container-high: #222631;
   --md-sys-color-surface-container-highest: #33353a;
 
   --md-sys-color-on-surface: #e2e2e9;
@@ -639,12 +639,12 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1.25rem;
-  background: rgba(29, 32, 37, 0.75);
+  background: var(--md-sys-color-surface-container-low);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-shape-corner-xxl);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
   gap: 1rem;
   position: sticky;
   top: 1rem;
@@ -1720,13 +1720,13 @@ body[data-pitch-black="true"] .dial-drag-tooltip {
    Material You Timeline Horizon Slider Card
    -------------------------------------------------------------------------- */
 .m3-surface-card {
-  background: rgba(29, 32, 37, 0.65);
+  background: var(--md-sys-color-surface-container-low);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-shape-corner-xxl);
   padding: 1.25rem 1.5rem;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: none;
 }
 
 .card-headline-row {
@@ -2040,6 +2040,51 @@ body[data-pitch-black="true"] .dial-drag-tooltip {
   font-size: 14px;
 }
 
+.quadrant-quick-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--md-shape-corner-full);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.quadrant-quick-add-btn:hover {
+  background: rgba(var(--primary-rgb), 0.18);
+  border-color: rgba(var(--primary-rgb), 0.4);
+  color: var(--md-sys-color-primary);
+  transform: scale(1.08);
+}
+
+.quadrant-quick-add-btn .material-symbols-rounded {
+  font-size: 16px;
+}
+
+/* Remote Sync Highlight Animation */
+@keyframes remoteSyncPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.6);
+    border-color: rgba(76, 175, 80, 0.8);
+  }
+  50% {
+    box-shadow: 0 0 14px 3px rgba(76, 175, 80, 0.4);
+    border-color: rgba(76, 175, 80, 0.9);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0);
+  }
+}
+
+.remote-sync-highlight {
+  animation: remoteSyncPulse 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 .chip-status-dot {
   width: 6px;
   height: 6px;
@@ -2331,7 +2376,7 @@ body[data-pitch-black="true"] .quick-pill-btn {
   gap: 0.8rem;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  box-shadow: none;
   transition: transform 0.2s var(--md-motion-easing-standard), border-color 0.2s var(--md-motion-easing-standard), background 0.2s ease, opacity 0.25s ease;
 }
 
@@ -3460,7 +3505,8 @@ input[type="checkbox"]:checked::after,
     height: 100vh;
     z-index: 1050;
     transform: translateX(100%);
-    transition: transform 0.3s var(--md-motion-easing-emphasized);
+    visibility: hidden;
+    transition: transform 0.3s var(--md-motion-easing-emphasized), visibility 0.3s;
     padding: 1.5rem;
     background: rgba(14, 16, 21, 0.95);
     backdrop-filter: blur(28px);
@@ -3471,6 +3517,7 @@ input[type="checkbox"]:checked::after,
 
   .m3-clock-sidebar.drawer-open {
     transform: translateX(0);
+    visibility: visible;
   }
 }
 
@@ -6956,6 +7003,17 @@ body[data-pitch-black="true"] .vault-compact-btn:hover {
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--md-sys-color-primary); outline-offset: 4px;
 }
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.5rem 0 1rem;
+}
+.workspace-heading h2 { margin: 0; font-size: 1.25rem; font-weight: 650; }
+.workspace-heading p { margin: 0.3rem 0 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.workspace-heading button { flex-shrink: 0; min-height: 44px; }
+.card-body-text, .empty-state p { max-width: 65ch; }
 .m3-workspace-col, .m3-tasks-grid, .card-content-area { min-width: 0; }
 .card-headline, .card-body-text { overflow-wrap: anywhere; }
 .m3-dialog-card { max-height: calc(100dvh - 2rem); }
@@ -6966,7 +7024,24 @@ body[data-pitch-black="true"] .vault-compact-btn:hover {
 }
 @media (max-width: 768px) {
   .m3-app-shell { padding: 1rem max(1rem, env(safe-area-inset-right)) calc(6rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+  .m3-clock-sidebar .chrono-tab-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.3rem 0.1rem;
+  }
+  .m3-clock-sidebar .clock-controls-bar { flex-wrap: wrap; gap: 0.375rem; }
+  .m3-clock-sidebar .clock-play-primary-btn {
+    flex-basis: 64px;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 0.375rem;
+  }
   .app-bar-end { flex-wrap: wrap; gap: 0.5rem; justify-content: flex-start; }
+  .m3-top-app-bar { position: relative; top: 0; }
+  .workspace-heading { align-items: flex-start; gap: 0.5rem; }
   .m3-toolbar-row, .m3-search-bar, .m3-search-bar input { min-width: 0; }
   .m3-status-filter-group { flex-wrap: wrap; border-radius: 24px; }
   .m3-filter-chip, .m3-clear-completed-btn { min-height: 44px; }

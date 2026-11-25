@@ -2732,8 +2732,16 @@
         syncStatMinutes: document.getElementById('sync-stat-minutes'),
 
         accountExportDataBtn: document.getElementById('account-export-data-btn'),
+        accountExportMdBtn: document.getElementById('account-export-md-btn'),
+        accountExportCsvBtn: document.getElementById('account-export-csv-btn'),
         accountImportDataBtn: document.getElementById('account-import-data-btn'),
         accountImportFileInput: document.getElementById('account-import-file-input'),
+
+        // Authenticated Data Vault Buttons
+        accountExportDataBtnAuth: document.getElementById('account-export-data-btn-auth'),
+        accountExportMdBtnAuth: document.getElementById('account-export-md-btn-auth'),
+        accountExportCsvBtnAuth: document.getElementById('account-export-csv-btn-auth'),
+        accountImportDataBtnAuth: document.getElementById('account-import-data-btn-auth'),
 
         // In-App Auth Dialog
         authModal: document.getElementById('auth-modal'),
@@ -2940,6 +2948,36 @@
       this.dom.accountExportDataBtn?.addEventListener('click', () => {
         this.app.sound.playClick();
         this.exportData();
+      });
+
+      this.dom.accountExportMdBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.exportMarkdown();
+      });
+
+      this.dom.accountExportCsvBtn?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.exportCSV();
+      });
+
+      this.dom.accountExportDataBtnAuth?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.exportData();
+      });
+
+      this.dom.accountExportMdBtnAuth?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.exportMarkdown();
+      });
+
+      this.dom.accountExportCsvBtnAuth?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.exportCSV();
+      });
+
+      this.dom.accountImportDataBtnAuth?.addEventListener('click', () => {
+        this.app.sound.playClick();
+        this.dom.accountImportFileInput?.click();
       });
 
       this.dom.accountImportDataBtn?.addEventListener('click', () => {
@@ -3279,7 +3317,71 @@
       }
       this.setSyncStatus('syncing');
 
-      // 1. Restore from Google Drive appDataFolder
+      // 1. Primary: Restore from Cloud Firestore
+      if (this.firestore && this.currentUser && this.currentUser.uid) {
+        try {
+          const uid = this.currentUser.uid;
+          const [tasksSnap, userDocSnap] = await Promise.all([
+            this.firestore.collection('users').doc(uid).collection('tasks').get(),
+            this.firestore.collection('users').doc(uid).get().catch(() => null)
+          ]);
+
+          const cloudTasks = [];
+          if (tasksSnap && typeof tasksSnap.forEach === 'function') {
+            tasksSnap.forEach(doc => {
+              const data = doc.data();
+              if (data && data.id) {
+                cloudTasks.push(this.app.store.normalizeTask(data));
+              }
+            });
+          }
+
+          const userData = userDocSnap && userDocSnap.exists ? userDocSnap.data() : null;
+          const userPayload = userData?.data || userData;
+
+          if (cloudTasks.length > 0 || userPayload) {
+            if (cloudTasks.length > 0) {
+              this.app.store.tasks = cloudTasks;
+              this.app.store.saveTasks();
+            }
+            if (userPayload) {
+              const rawCats = userPayload.customCategories;
+              if (Array.isArray(rawCats)) {
+                this.app.store.customCategories = rawCats;
+                this.app.store.saveCustomCategories();
+                this.app.populateAllCategorySelects?.();
+              }
+              const stats = userPayload.dailyStats;
+              if (stats && typeof stats.minutes === 'number') {
+                this.app.chronoClock.dailyFocusMinutes = stats.minutes;
+                this.app.chronoClock.dailySessionsCount = stats.sessions || 0;
+                this.app.chronoClock.saveDailyStats();
+                this.app.chronoClock.updateDailyStatsUI();
+              }
+              const prefs = userPayload.preferences;
+              if (prefs && typeof prefs === 'object') {
+                this.app.customizer.prefs = { ...this.app.customizer.prefs, ...prefs };
+                this.app.customizer.applyAll();
+                this.app.customizer.savePrefs();
+              }
+            }
+            this.app.render();
+            this.lastSyncedTimestamp = Date.now();
+            this.setSyncStatus('synced');
+            this.saveAuthState();
+            this.updateSyncStatsUI();
+            this.app.sound.playChime();
+            if (showToast) {
+              this.app.showToast(`Restored ${cloudTasks.length} task(s) from Cloud Firestore`, 'cloud_done');
+            }
+            return;
+          }
+        } catch (fsErr) {
+          console.warn('Firestore restore query failed, trying Drive/local fallback', fsErr);
+        }
+      }
+
+      // 2. Secondary: Restore from Google Drive appDataFolder
       if (this.googleAccessToken) {
         if (this.isTokenExpired()) {
           this.googleAccessToken = null;
@@ -3441,8 +3543,7 @@
         });
 
         const localTasks = this.app.store?.tasks || [];
-        const batch = this.firestore.batch();
-        let batchOperationsCount = 0;
+        const operations = [];
 
         const mergedTasksMap = new Map(cloudTasksMap);
 
@@ -3456,18 +3557,27 @@
             if (localTime >= cloudTime) {
               mergedTasksMap.set(normLocal.id, normLocal);
               const docRef = this.firestore.collection('users').doc(uid).collection('tasks').doc(normLocal.id);
-              batch.set(docRef, normLocal, { merge: true });
-              batchOperationsCount++;
+              operations.push({ ref: docRef, data: normLocal, merge: true });
             }
           } else {
             mergedTasksMap.set(normLocal.id, normLocal);
             const docRef = this.firestore.collection('users').doc(uid).collection('tasks').doc(normLocal.id);
-            batch.set(docRef, normLocal);
-            batchOperationsCount++;
+            operations.push({ ref: docRef, data: normLocal, merge: false });
           }
         });
 
-        if (batchOperationsCount > 0) {
+        // Batch chunking (safe 400 operations per batch against Firestore limit of 500)
+        const BATCH_SIZE = 400;
+        for (let i = 0; i < operations.length; i += BATCH_SIZE) {
+          const batch = this.firestore.batch();
+          const chunk = operations.slice(i, i + BATCH_SIZE);
+          chunk.forEach(op => {
+            if (op.merge) {
+              batch.set(op.ref, op.data, { merge: true });
+            } else {
+              batch.set(op.ref, op.data);
+            }
+          });
           await batch.commit();
         }
 
@@ -3522,6 +3632,19 @@
             this.app.render();
             this.isApplyingRemoteSnapshot = false;
             this.updateSyncStatsUI();
+
+            // Pulse highlight remote changes
+            const changedDocIds = snapshot.docChanges().map(c => c.doc?.id).filter(Boolean);
+            setTimeout(() => {
+              changedDocIds.forEach(id => {
+                const card = document.querySelector(`.task-card[data-task-id="${id}"]`) ||
+                             document.querySelector(`.m3-task-card[data-task-id="${id}"]`);
+                if (card) {
+                  card.classList.add('remote-sync-highlight');
+                  setTimeout(() => card.classList.remove('remote-sync-highlight'), 1500);
+                }
+              });
+            }, 60);
           }
           this.setSyncStatus(snapshot.metadata?.fromCache ? 'offline'
             : snapshot.metadata?.hasPendingWrites ? 'syncing' : 'synced');
@@ -3694,6 +3817,122 @@
       URL.revokeObjectURL(url);
 
       this.app.showToast('Progress exported safely to JSON', 'download');
+    }
+
+    exportMarkdown() {
+      const tasks = this.app.store?.tasks || [];
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const timeStr = new Date().toLocaleTimeString();
+
+      let md = `# Dodado Tasks & Focus Backup\n`;
+      md += `*Exported on ${dateStr} at ${timeStr}*\n\n`;
+
+      const total = tasks.length;
+      const completedCount = tasks.filter(t => t.completed).length;
+      const pendingCount = total - completedCount;
+      md += `> **Summary:** ${total} Total Tasks | ${pendingCount} Pending | ${completedCount} Completed\n\n`;
+
+      const categories = this.app.store?.customCategories || [];
+      const catMap = new Map();
+      catMap.set('uncategorized', { name: 'Inbox / General', tasks: [] });
+      categories.forEach(c => catMap.set(c.id, { name: c.name, tasks: [] }));
+
+      tasks.forEach(task => {
+        const cat = catMap.get(task.category) || catMap.get('uncategorized');
+        cat.tasks.push(task);
+      });
+
+      catMap.forEach((group) => {
+        if (group.tasks.length === 0) return;
+        md += `## ${group.name}\n\n`;
+        group.tasks.forEach(task => {
+          const check = task.completed ? '[x]' : '[ ]';
+          const prio = task.priority ? ` \`#${task.priority}\`` : '';
+          const due = task.deadline ? ` 📅 ${new Date(task.deadline).toLocaleDateString()}` : '';
+          const est = task.estimatedMinutes ? ` ⏱️ ${task.estimatedMinutes}m` : '';
+          md += `- ${check} **${task.title}**${prio}${due}${est}\n`;
+          if (task.description) {
+            md += `  > ${task.description.replace(/\n/g, '\n  > ')}\n`;
+          }
+          if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
+            task.subtasks.forEach(st => {
+              const stCheck = st.completed ? '[x]' : '[ ]';
+              md += `  - ${stCheck} ${st.title}\n`;
+            });
+          }
+        });
+        md += `\n`;
+      });
+
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dodado-tasks-${dateStr}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      this.app.showToast('Tasks exported to Markdown (.md)', 'description');
+    }
+
+    exportCSV() {
+      const tasks = this.app.store?.tasks || [];
+      const dateStr = new Date().toISOString().slice(0, 10);
+
+      const escapeCSV = (val) => {
+        if (val === null || val === undefined) return '""';
+        const str = String(val).replace(/"/g, '""');
+        return `"${str}"`;
+      };
+
+      const headers = [
+        'ID',
+        'Title',
+        'Status',
+        'Priority',
+        'Category',
+        'Due Date',
+        'Estimated Minutes',
+        'Subtasks Total',
+        'Subtasks Done',
+        'Description',
+        'Created At',
+        'Updated At'
+      ];
+
+      const rows = tasks.map(t => {
+        const subTotal = Array.isArray(t.subtasks) ? t.subtasks.length : 0;
+        const subDone = Array.isArray(t.subtasks) ? t.subtasks.filter(s => s.completed).length : 0;
+        return [
+          escapeCSV(t.id),
+          escapeCSV(t.title),
+          escapeCSV(t.completed ? 'Completed' : 'Pending'),
+          escapeCSV(t.priority || 'medium'),
+          escapeCSV(t.category || 'general'),
+          escapeCSV(t.deadline ? new Date(t.deadline).toISOString() : ''),
+          escapeCSV(t.estimatedMinutes || 0),
+          escapeCSV(subTotal),
+          escapeCSV(subDone),
+          escapeCSV(t.description || ''),
+          escapeCSV(t.createdAt ? new Date(t.createdAt).toISOString() : ''),
+          escapeCSV(t.updatedAt ? new Date(t.updatedAt).toISOString() : '')
+        ].join(',');
+      });
+
+      const csvContent = [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dodado-tasks-${dateStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      this.app.showToast('Tasks exported to Spreadsheet (.csv)', 'table_chart');
     }
 
     importData(file) {
@@ -4715,6 +4954,22 @@
         this.store.searchQuery = '';
         this.dom.clearSearchBtn.classList.add('hidden');
         this.render();
+        this.dom.searchInput.focus();
+      });
+
+      document.getElementById('reset-task-filters-btn')?.addEventListener('click', () => {
+        this.store.searchQuery = '';
+        this.store.activeFilter = 'all';
+        this.store.categoryFilter = 'all';
+        this.store.timeOffsetHours = 0;
+        this.dom.searchInput.value = '';
+        this.dom.clearSearchBtn.classList.add('hidden');
+        this.dom.categoryFilter.value = 'all';
+        this.dom.horizonSlider.value = '0';
+        this.dom.timeWarpSlider.value = '0';
+        this.dom.warpLabel.textContent = 'Now';
+        this.setTimelineHorizonStep(0);
+        this.dom.searchInput.focus();
       });
 
       // Effortless M3 Quick-Add Bar Listeners
@@ -4793,6 +5048,22 @@
         this.sound.playChime();
         this.showToast('Task added! Press / to add another', 'check_circle');
         this.render();
+      });
+
+      // 4-Box Matrix Quick Add Priority Buttons
+      document.querySelectorAll('.quadrant-quick-add-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const targetPrio = btn.getAttribute('data-priority') || 'medium';
+          this.quickAddState.priority = targetPrio;
+          const match = prioOptions.find(o => o.id === targetPrio);
+          if (this.dom.quickPrioLabel && match) {
+            this.dom.quickPrioLabel.textContent = match.label;
+          }
+          this.sound.playClick();
+          this.dom.quickAddInput?.focus();
+          this.showToast(`Quick-Add priority set to ${match ? match.label : targetPrio}`, 'add_task');
+        });
       });
 
       this.dom.filterChips.forEach(chip => {
@@ -5033,7 +5304,7 @@
       // Global Keyboard Shortcuts
       window.addEventListener('keydown', (e) => {
         // Cmd/Ctrl+K: Instant focus search query input
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !e.altKey && !e.isComposing) {
           e.preventDefault();
           this.dom.searchInput?.focus();
           this.dom.searchInput?.select();
@@ -5045,6 +5316,10 @@
           || document.activeElement?.isContentEditable;
 
         if (e.key === 'Escape') {
+          if (document.activeElement === this.dom.searchInput && this.store.searchQuery) {
+            this.dom.clearSearchBtn.click();
+            return;
+          }
           const drawer = document.getElementById('clock-sidebar');
           if (drawer?.classList.contains('drawer-open')) {
             drawer.classList.remove('drawer-open');
@@ -5690,6 +5965,23 @@
       this.renderMetrics();
       this.renderTimelineBadges();
       this.chronoClock?.populateTaskSelectOptions();
+      const filteredCount = this.getFilteredTasks().length;
+      const totalCount = this.store.tasks.length;
+      const hasFilters = Boolean(this.store.searchQuery || this.store.activeFilter !== 'all'
+        || this.store.categoryFilter !== 'all' || this.store.timelineHorizonStep || this.store.timeOffsetHours);
+      const summary = document.getElementById('task-results-summary');
+      if (summary) summary.textContent = hasFilters
+        ? `${filteredCount} of ${totalCount} tasks shown${this.store.timeOffsetHours ? ' · Previewing future time' : ''}`
+        : `${totalCount} ${totalCount === 1 ? 'task' : 'tasks'} · ${this.store.tasks.filter(task => !task.completed).length} open`;
+      const resetFilters = document.getElementById('reset-task-filters-btn');
+      if (resetFilters) resetFilters.hidden = !hasFilters;
+      this.dom.filterChips.forEach(chip => {
+        const active = chip.getAttribute('data-filter') === this.store.activeFilter;
+        chip.classList.toggle('active', active);
+        chip.setAttribute('aria-pressed', String(active));
+      });
+      this.dom.viewGridBtn.setAttribute('aria-pressed', String(this.store.currentView === 'grid'));
+      this.dom.viewMatrixBtn.setAttribute('aria-pressed', String(this.store.currentView === 'matrix'));
 
       if (this.store.currentView === 'grid') {
         this.renderGridView();
@@ -5940,17 +6232,17 @@
       }
       this.dom.emptyState.classList.remove('hidden');
 
-      const searchQuery = (this.searchQuery || '').trim();
-      const activeFilter = this.activeFilter || 'all';
+      const searchQuery = this.store.searchQuery.trim();
+      const activeFilter = this.store.activeFilter;
 
       let icon = 'done_all';
-      let title = 'Nothing left to do';
-      let message = "Go touch grass or grab a coffee. You're completely caught up.";
+      let title = 'Start with one task';
+      let message = 'Add a task above, then pick a time to focus.';
 
       if (searchQuery) {
         icon = 'search_off';
         title = 'No tasks matched your search';
-        message = `No items found matching "${this.escapeHTML(searchQuery)}". Clear query or press Esc to view all.`;
+        message = `No matches for "${this.escapeHTML(searchQuery)}". Try another search or use Clear filters above.`;
       } else if (activeFilter !== 'all') {
         icon = 'filter_list_off';
         const filterNames = {
@@ -5962,7 +6254,11 @@
         };
         const label = filterNames[activeFilter] || activeFilter;
         title = `No ${label.toLowerCase()} tasks`;
-        message = `No tasks currently match the "${label}" filter. Switch filters or press 'N' to create one.`;
+        message = `No tasks match this view. Use Clear filters above or add a task.`;
+      } else if (this.store.tasks.length > 0) {
+        icon = 'filter_list_off';
+        title = 'No tasks in this view';
+        message = 'Try another category or timeline, or use Clear filters above.';
       }
 
       this.dom.emptyState.innerHTML = `
@@ -6626,13 +6922,58 @@
       });
     }
 
+    downsampleImageFile(file, maxDim = 640, quality = 0.75) {
+      return new Promise((resolve) => {
+        if (!file || !file.type.startsWith('image/')) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          try {
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl);
+          } catch (err) {
+            console.warn('Canvas export failed', err);
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(null);
+        };
+        img.src = objectUrl;
+      });
+    }
+
     handleFilesSelected(files) {
       Array.from(files).forEach(file => {
         const id = 'att_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
         const isImage = file.type.startsWith('image/');
         const sizeFormatted = this.formatFileSize(file.size);
 
-        if (file.size > 2 * 1024 * 1024) {
+        if (!isImage && file.size > 2 * 1024 * 1024) {
           this.showToast(`File "${file.name}" is over 2MB. Metadata attached.`, 'warning');
           this.pendingAttachments.push({
             id,
@@ -6646,18 +6987,26 @@
         }
 
         if (isImage) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
+          this.downsampleImageFile(file).then(dataUrl => {
+            const effectiveSize = dataUrl ? this.formatFileSize(Math.round(dataUrl.length * 0.75)) : sizeFormatted;
+            this.pendingAttachments.push({
+              id,
+              name: file.name,
+              size: effectiveSize,
+              type: 'image/jpeg',
+              dataUrl
+            });
+            this.renderPendingAttachments();
+          }).catch(() => {
             this.pendingAttachments.push({
               id,
               name: file.name,
               size: sizeFormatted,
               type: file.type,
-              dataUrl: e.target.result
+              dataUrl: null
             });
             this.renderPendingAttachments();
-          };
-          reader.readAsDataURL(file);
+          });
         } else {
           this.pendingAttachments.push({
             id,
@@ -6706,20 +7055,29 @@
         const isImage = file.type.startsWith('image/');
         const sizeFormatted = this.formatFileSize(file.size);
 
-        if (isImage && file.size <= 2 * 1024 * 1024) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
+        if (isImage) {
+          this.downsampleImageFile(file).then(dataUrl => {
+            const effectiveSize = dataUrl ? this.formatFileSize(Math.round(dataUrl.length * 0.75)) : sizeFormatted;
+            task.attachments.push({
+              id,
+              name: file.name,
+              size: effectiveSize,
+              type: 'image/jpeg',
+              dataUrl
+            });
+            this.store.saveTasks();
+            this.render();
+          }).catch(() => {
             task.attachments.push({
               id,
               name: file.name,
               size: sizeFormatted,
               type: file.type,
-              dataUrl: e.target.result
+              dataUrl: null
             });
             this.store.saveTasks();
             this.render();
-          };
-          reader.readAsDataURL(file);
+          });
         } else {
           task.attachments.push({
             id,

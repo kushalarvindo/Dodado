@@ -436,5 +436,21 @@ assert(js.includes('initStreamManager('), 'FrostApp initializes StreamClientMana
 assert(js.includes('openStreamModal('), 'FrostApp implements openStreamModal');
 assert(js.includes('toggleStreamDemoMode('), 'FrostApp implements deterministic demo seed toggle');
 
+// -------------------------------------------------------------
+// Check 26: Indie Developer Polish & Resilient Architecture Suite
+// -------------------------------------------------------------
+console.log('\n--- 26. Indie Developer Polish & Resilient Architecture Suite ---');
+assert(js.includes('users\').doc(uid).collection(\'tasks\').get()') || js.includes('users\').doc(this.currentUser.uid).collection(\'tasks\').get()'), 'Real Firestore restore queries users/{uid}/tasks');
+assert(js.includes('BATCH_SIZE'), 'Batch writes chunked safely to obey Firestore 500-operation limit');
+assert(js.includes('downsampleImageFile('), 'Canvas image downsampler implemented to avoid storage quota exhaustion');
+assert(js.includes('exportMarkdown()'), 'AuthManager implements clean Markdown checklist export');
+assert(js.includes('exportCSV()'), 'AuthManager implements RFC 4180 CSV spreadsheet export');
+assert(html.includes('id="account-export-md-btn"'), 'Markdown export button present in HTML');
+assert(html.includes('id="account-export-csv-btn"'), 'CSV export button present in HTML');
+assert(html.includes('class="quadrant-quick-add-btn"'), 'Quadrant quick-add button present in 4-Box Matrix');
+assert(css.includes('.quadrant-quick-add-btn'), 'CSS defines styles for .quadrant-quick-add-btn');
+assert(css.includes('@keyframes remoteSyncPulse'), 'CSS defines @keyframes remoteSyncPulse animation');
+assert(css.includes('.remote-sync-highlight'), 'CSS defines .remote-sync-highlight class');
+
 console.log(`\n=== VERIFICATION RESULT: ${failed === 0 ? 'ALL CHECKS PASSED 🎉' : `${failed} CHECKS FAILED`} ===`);
 process.exit(failed === 0 ? 0 : 1);

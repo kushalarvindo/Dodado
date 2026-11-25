@@ -18,6 +18,23 @@ async function main() {
 
   // Exercise actual auth methods with a failed cloud write, without connecting to Firebase.
   const source = read('app.js');
+  const appStart = source.indexOf('  class FrostApp {');
+  const appEnd = source.lastIndexOf("  if (document.readyState === 'loading')");
+  const App = vm.runInNewContext(source.slice(appStart, appEnd) + '\nFrostApp;');
+  const emptyState = { classList: { add() {}, remove() {} }, innerHTML: '' };
+  const app = Object.create(App.prototype);
+  app.dom = { emptyState };
+  app.store = { tasks: [{ title: 'Existing task' }], searchQuery: '<missing>', activeFilter: 'all' };
+  app.updateEmptyState([]);
+  assert(emptyState.innerHTML.includes('No tasks matched your search'));
+  assert(emptyState.innerHTML.includes('&lt;missing&gt;'));
+  app.store.searchQuery = '';
+  app.store.activeFilter = 'completed';
+  app.updateEmptyState([]);
+  assert(emptyState.innerHTML.includes('No completed tasks'));
+  app.store.activeFilter = 'all';
+  app.updateEmptyState([]);
+  assert(emptyState.innerHTML.includes('No tasks in this view'));
   const start = source.indexOf('  class AuthManager {');
   const end = source.indexOf('  class AIAgentBridge {');
   const Auth = vm.runInNewContext(source.slice(start, end) + '\nAuthManager;', {
@@ -54,6 +71,10 @@ async function main() {
   });
   await new Promise((resolve, reject) => handlers.install({ waitUntil: p => p.then(resolve, reject) }));
   for (const url of cachedURLs) assert(fs.existsSync(path.join(root, new URL(url).pathname.replace('/Dodado/', ''))));
+  for (const match of read('index.html').matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
+    const script = new URL(match[1], worker.registration.scope);
+    if (script.origin === worker.location.origin) assert(cachedURLs.includes(script.href), `Missing offline script: ${match[1]}`);
+  }
   let response;
   handlers.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://example.com/Dodado/?tasks=test' }, respondWith: p => { response = p; } });
   assert.equal((await response).key, 'https://example.com/Dodado/index.html');

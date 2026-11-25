@@ -1,7 +1,7 @@
 // Bump this version whenever an app-shell file changes. Keep updates atomic:
 // a new worker waits until existing tabs close instead of interrupting a timer.
-const CACHE = 'dodado-shell-v3';
-const SHELL = ['index.html', 'style.css', 'app.js', 'pwa.js', 'manifest.webmanifest',
+const CACHE = 'dodado-shell-v6';
+const SHELL = ['index.html', 'style.css', 'src/lib/stream_client.js', 'app.js', 'pwa.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png'];
 const shellURLs = SHELL.map(path => new URL(path, self.registration.scope).href);
 self.addEventListener('install', event => {

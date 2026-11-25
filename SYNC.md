@@ -6,7 +6,7 @@ This document provides a comprehensive technical reference for the data persiste
 
 ## 1. High-Level Architecture Overview
 
-Dodado is designed as an **offline-first, zero-backend, multi-provider synchronizing web application**. Users can use the entire system locally without an account (Guest Mode) or authenticate via Google to sync their tasks, custom categories, timer progress, and preferences across devices in real time.
+Dodado's task workspace runs as a static, offline-first web application. Guest tasks are stored on the device. Google sign-in connects task documents to Firestore for real-time updates. Custom categories, daily timer statistics, and preferences are included in backup payloads, but do not have real-time listeners. The optional local event-stream server is separate from task authentication and sync.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -48,7 +48,7 @@ Dodado is designed as an **offline-first, zero-backend, multi-provider synchroni
 * **SDK**: Firebase Web SDK compat v10.12.2 (`firebase-app-compat.js`, `firebase-auth-compat.js`, `firebase-firestore-compat.js`).
 * **Trigger**: "Continue with Google" button (`#google-signin-btn`).
 * **Method**: `authService.signInWithPopup(googleProvider)`.
-* **Parameters**: `provider.setCustomParameters({ prompt: 'select_account' })` ensures the browser opens the native Google account chooser rather than silently failing on cached credentials.
+* **Parameters**: `provider.setCustomParameters({ prompt: 'select_account' })` requests an account chooser. Popup permissions, network access, and authorized domains still affect sign-in.
 * **Result**: Returns authenticated `UserCredential` containing `uid`, `displayName`, `email`, and `photoURL`.
 
 ### Fallback: Google Identity Services (GIS)
@@ -64,15 +64,15 @@ Dodado is designed as an **offline-first, zero-backend, multi-provider synchroni
 ### 3.1 Local Storage Keys
 | Key | Type | Description |
 | :--- | :--- | :--- |
-| `frostfocus_tasks` | `Array<Task>` | Primary local task store |
+| `frost_m3_tasks_v4` | `Array<Task>` | Primary local task store |
 | `dodado_custom_categories` | `Array<Category>` | User-created custom task categories |
 | `dodado_auth_state` | `Object` | Active session mode (`guest` \| `account`), user profile, and `lastSynced` |
 | `dodado_account_backup_{uid}` | `Object` | Per-user local offline vault snapshot |
-| `frostfocus_chrono_daily` | `Object` | Daily completed pomodoro minutes and session count |
+| `frost_daily_stats_{YYYY-MM-DD}` | `Object` | Daily completed pomodoro minutes and session count |
 | `frostfocus_customizer_prefs` | `Object` | Theme, typography, soundscape, tick, and clock needle preferences |
 
 ### 3.2 Data Normalization (`normalizeTask`)
-Every task conforms to a strict, type-safe schema:
+The intended task shape is shown below. Runtime normalization is implemented in vanilla JavaScript, rather than a TypeScript validator.
 ```typescript
 interface Task {
   id: string;                      // Unique ID (e.g., 'task-1730000000-abcde')
@@ -105,7 +105,7 @@ When transitioning from **Guest Mode** to **Signed-In Mode**:
 3. For each task ID:
    $$\text{Winner} = \begin{cases} \text{Local Task}, & \text{if } \text{updatedAt}_{\text{local}} \ge \text{updatedAt}_{\text{cloud}} \\ \text{Cloud Task}, & \text{if } \text{updatedAt}_{\text{cloud}} > \text{updatedAt}_{\text{local}} \end{cases}$$
 4. Any new guest tasks not found in the cloud are immediately staged and committed to Firestore in a batch write.
-5. Merged state is saved back to `localStorage` and re-rendered. **Offline work is never wiped upon login.**
+5. Merged state is saved back to `localStorage` and re-rendered. This describes the initial Firestore merge and Drive automatic backup merge. The account merge dialog also offers a restore path that calls `applyFullCloudPayload` and replaces the task list. Manual restore has the same replacement behavior.
 
 ---
 
@@ -128,7 +128,8 @@ When transitioning from **Guest Mode** to **Signed-In Mode**:
 ### 4.2 Real-Time Listener (`onSnapshot`)
 * Upon sign-in, `AuthManager.subscribeToFirestore(uid)` attaches an active snapshot listener to `/users/{uid}/tasks`.
 * Remote mutations (e.g., ticking a task on a mobile device or another browser tab) are pushed into the local `FrostStore` instantly.
-* Local writes toggle `isApplyingRemoteSnapshot = true` during event ingestion to prevent echo-loops and duplicate network dispatches.
+* Remote snapshot ingestion toggles `isApplyingRemoteSnapshot = true` to prevent echo-loops and duplicate network dispatches.
+* Snapshot metadata distinguishes cached reads and pending writes from server-confirmed results.
 
 ### 4.3 Fine-Grained Document Mutations
 * `addTask(task)` $\rightarrow$ `users/{uid}/tasks/{taskId}.set(task)`
@@ -151,7 +152,7 @@ service cloud.firestore {
   }
 }
 ```
-* **Per-User Isolation**: Even though Firebase Web API keys are visible in client-side code, **no user can read, query, update, or delete another user's documents**.
+* **Per-User Isolation**: When these rules are deployed to the active Firebase project, client requests are restricted to the signed-in user's documents. Keeping this file in GitHub does not deploy it.
 * `request.auth.uid == userId` strictly enforces that callers can only access `/users/{auth.uid}/*`.
 
 ---
@@ -162,7 +163,7 @@ For setups using pure Google Identity OAuth without Firebase:
 * **Scope**: `https://www.googleapis.com/auth/drive.appdata`
 * **File Name**: `tasks_backup.json`
 * **Visibility**: Stored in the hidden application data folder; does **not** clutter the user's Google Drive drive root or recents.
-* **Multipart Upload**: Creates or patches `tasks_backup.json` via `/upload/drive/v3/files?uploadType=multipart`.
+* **Upload**: Creation uses multipart metadata and JSON. Updates use `PATCH /upload/drive/v3/files/{fileId}?uploadType=media` to replace the JSON contents.
 
 ---
 
@@ -187,20 +188,48 @@ Dodado includes a dedicated AI bridge (`AIAgentBridge`) that allows external age
 
 ---
 
-## 8. Manual Backup & Vault
+## 8. Manual Backup & Vault (JSON, Markdown, CSV)
 
-* **JSON Export**: `#account-export-data-btn` generates an unencrypted, offline-portable `dodado-backup-YYYY-MM-DD.json` containing tasks, categories, stats, and settings.
-* **JSON Restore**: `#account-import-data-btn` safely reads, validates, normalizes, and re-inflates saved JSON backup files.
+* **JSON Export & Restore**: `#account-export-data-btn` generates an unencrypted, offline-portable `dodado-backup-YYYY-MM-DD.json` containing tasks, custom categories, daily focus timer statistics, and preferences. `#account-import-data-btn` reads, validates, normalizes, and re-inflates saved JSON backup files.
+* **Markdown Export**: `#account-export-md-btn` exports tasks into a clean, GitHub/Obsidian-compatible Markdown checklist (`dodado-tasks-YYYY-MM-DD.md`) with category sections, priority tags (`#critical`, `#high`), due dates, estimated durations, and nested subtask checklists (`- [ ]`, `- [x]`).
+* **CSV Spreadsheet Export**: `#account-export-csv-btn` generates an RFC 4180-compliant `.csv` file (`dodado-tasks-YYYY-MM-DD.csv`) containing ID, Title, Status, Priority, Category, Due Date, Estimated Minutes, Subtask metrics, and timestamps for spreadsheet analytics.
+* **Dual Vault Accessibility**: Data vault controls are available in both Guest Mode and Signed-In Mode within the Account dialog.
 
 ---
 
-## 9. Verification & Testing
+## 9. Client-Side Image Downsampling & Storage Protection
 
-Run the automated 24-suite verification test at any time:
+* **Off-Screen HTML5 Canvas**: Attached images are automatically processed via `FrostApp.prototype.downsampleImageFile`.
+* **Dimension & Quality Clamping**: Images are scaled proportionally so `Math.max(width, height) <= 640px` and compressed to JPEG at 0.75 quality.
+* **Storage Optimization**: Reduces arbitrary high-resolution multi-megabyte photos to compact ~25–35KB Data URLs, preventing `QuotaExceededError` in browser `localStorage` and keeping individual task documents well below Cloud Firestore's 1MB limit.
+
+---
+
+## 10. Multi-Device Real-Time Sync & Remote Mutation Pulse
+
+* **True Cloud Restore**: `AuthManager.prototype.restoreFromCloud` directly queries `/users/{uid}/tasks` and `/users/{uid}`, reliably re-inflating all cloud tasks, custom categories, daily statistics, and preferences when logging into a new device or cleared browser cache.
+* **Safe Batch Chunking**: `syncInitialOnSignIn` chunks batched writes into batches of 400 operations, safely avoiding Firestore's 500-operation transaction ceiling on large backlogs.
+* **Live Remote Sync Pulse**: Remote mutations received via `onSnapshot` trigger `@keyframes remoteSyncPulse` on modified DOM task cards (`.remote-sync-highlight`), providing real-time visual feedback across devices.
+
+---
+
+## 11. Verification & Testing
+
+Run all regression, release, and memory audit test suites:
 ```powershell
 node scratch/verify_all.js
+node scratch/verify_release.js
+node scratch/profile_stream.js
 ```
 Expected output:
 ```text
 === VERIFICATION RESULT: ALL CHECKS PASSED 🎉 ===
 ```
+
+---
+
+## 12. Deployment & Operational Notes
+
+* **Task Tombstones**: Task deletion removes the remote document in Firestore. To prevent stale offline devices from reintroducing deleted tasks during long-gap reconnects, use Cloud Restore or clean sync.
+* **Environment Configuration**: Public API keys and project identifiers in `app.js` or `window.__ENV__` are client-facing configuration tokens; keep server-level service account private keys out of the static PWA bundle.
+* **Cross-Device Testing**: Ensure Google popup authentication is tested under authorized OAuth origins in Firebase Console (`localhost`, `127.0.0.1`, and your production domain).
