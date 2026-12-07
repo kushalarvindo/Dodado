@@ -5424,7 +5424,13 @@
       };
       this.syncSoundPopoverUI = syncSoundPopoverUI;
       this.closeSoundPopover = closeSoundPopover;
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSoundPopover(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && soundPop && !soundPop.classList.contains('hidden')) {
+          closeSoundPopover();
+          e._dodadoHandled = true;
+          e.stopPropagation?.();
+        }
+      });
       document.addEventListener('click', (e) => {
         if (soundPop && !soundPop.classList.contains('hidden')) {
           if (!soundPop.contains(e.target) && !this.dom.toggleSoundBtn.contains(e.target)) {
@@ -6034,25 +6040,30 @@
           || document.activeElement?.isContentEditable;
 
         if (e.key === 'Escape') {
+          if (e._dodadoHandled) return;
           const sp = document.getElementById('sound-quick-popover');
           const sb = document.getElementById('toggle-sound-btn');
           if (sp && !sp.classList.contains('hidden')) {
             sp.classList.add('hidden');
             sb?.setAttribute('aria-expanded', 'false');
             sb?.classList.remove('is-open');
-          }
-          if (document.activeElement === this.dom.searchInput && this.store.searchQuery) {
-            this.dom.clearSearchBtn.click();
             return;
           }
-          const drawer = document.getElementById('clock-sidebar');
-          if (drawer?.classList.contains('drawer-open')) {
-            drawer.classList.remove('drawer-open');
-            document.getElementById('toggle-clock-sidebar-btn')?.focus();
+          // 1. Topmost open modal (all 10 modals supported)
+          if (this.dom.confirmModal && !this.dom.confirmModal.classList.contains('hidden')) {
+            this.closeConfirmModal();
             return;
           }
-          if (document.activeElement === this.dom.quickAddInput) {
-            this.dom.quickAddInput.blur();
+          if (this.dom.verificationModal && !this.dom.verificationModal.classList.contains('hidden')) {
+            this.closeVerificationModal();
+            return;
+          }
+          if (this.auth?.dom?.authModal && !this.auth.dom.authModal.classList.contains('hidden')) {
+            this.auth.closeInAppAuthModal();
+            return;
+          }
+          if (this.auth?.dom?.mergeAccountModal && !this.auth.dom.mergeAccountModal.classList.contains('hidden')) {
+            this.auth.dom.mergeAccountModal.classList.add('hidden');
             return;
           }
           if (this.dom.streamModal && !this.dom.streamModal.classList.contains('hidden')) {
@@ -6069,16 +6080,39 @@
           }
           if (this.dom.shortcutsModal && !this.dom.shortcutsModal.classList.contains('hidden')) {
             this.toggleShortcutsModal(false);
-          } else if (this.customizer && !this.customizer.modal?.classList.contains('hidden')) {
+            return;
+          }
+          if (this.customizer && !this.customizer.modal?.classList.contains('hidden')) {
             this.customizer.closeModal();
-          } else if (document.body.classList.contains('zen-mode-active')) {
-            this.toggleZenMode(false);
-          } else {
+            return;
+          }
+          if (this.dom.taskModal && !this.dom.taskModal.classList.contains('hidden')) {
             this.closeTaskModal();
-            this.closeVerificationModal();
-            this.closeConfirmModal();
+            return;
+          }
+          // 2. Active search / quick-add inputs
+          if (document.activeElement === this.dom.searchInput && this.store.searchQuery) {
+            this.dom.clearSearchBtn.click();
+            return;
+          }
+          if (document.activeElement === this.dom.quickAddInput) {
+            this.dom.quickAddInput.blur();
+            return;
+          }
+          // 3. Slide-over mobile Chrono drawer
+          const drawer = document.getElementById('clock-sidebar');
+          if (drawer?.classList.contains('drawer-open')) {
+            drawer.classList.remove('drawer-open');
+            document.getElementById('toggle-clock-sidebar-btn')?.focus();
+            return;
+          }
+          // 4. Zen focus mode
+          if (document.body.classList.contains('zen-mode-active')) {
+            this.toggleZenMode(false);
           }
         } else if (!inInput) {
+          const hasOpenModal = !!(document.querySelector && document.querySelector('.m3-modal-scrim:not(.hidden)'));
+          if (hasOpenModal) return;
           if (e.key === 'n' || e.key === 'N') {
             e.preventDefault();
             this.sound.playClick();
@@ -6093,13 +6127,13 @@
             this.customizer?.toggleModal();
           } else if (e.key === '/') {
             e.preventDefault();
-            if (this.dom.quickAddInput) {
-              this.dom.quickAddInput.focus();
-              this.dom.quickAddInput.select();
-              this.dom.quickAddInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            } else {
+            if (this.dom.searchInput) {
               this.dom.searchInput.focus();
               this.dom.searchInput.select();
+              this.dom.searchInput.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            } else if (this.dom.quickAddInput) {
+              this.dom.quickAddInput.focus();
+              this.dom.quickAddInput.select();
             }
           } else if (e.key === ' ') {
             e.preventDefault();
