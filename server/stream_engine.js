@@ -211,6 +211,25 @@ class StreamEngine {
   }
 
   handleUpgrade(req, socket, head) {
+    // OWASP CSWSH Defense: allow local/trusted origins or non-browser CLI clients only
+    const origin = req.headers.origin;
+    if (origin && origin !== 'null') {
+      const allowedOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+        origin === 'https://kushalarvindo.github.io';
+      if (!allowedOrigin) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+    }
+
+    // Connection flooding DoS cap
+    if (this.clients.size >= 64) {
+      socket.write('HTTP/1.1 503 Service Unavailable\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
     const key = req.headers['sec-websocket-key'];
     if (!key) {
       socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
@@ -289,6 +308,11 @@ class StreamEngine {
         if (buffer.length < 10) return buffer;
         payloadLength = Number(buffer.readBigUInt64BE(2));
         offset = 10;
+      }
+      // OWASP A04 DoS guard: reject frames larger than 1MB
+      if (!Number.isFinite(payloadLength) || payloadLength > 1048576) {
+        try { socket.end(); } catch (_) {}
+        return Buffer.alloc(0);
       }
 
       let maskKey = null;

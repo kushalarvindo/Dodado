@@ -369,7 +369,7 @@ class StreamClientManager {
         <td class="col-seq font-tabular">#${e.seq}</td>
         <td class="col-time font-tabular">${this.formatTimestamp(e.timestamp)}</td>
         <td class="col-cat">
-          <span class="stream-chip cat-${e.category}">${e.category}</span>
+          <span class="stream-chip cat-${this.escapeHTML(String(e.category || ""))}">${this.escapeHTML(String(e.category || ""))}</span>
         </td>
         <td class="col-action">
           <span class="action-code">${this.escapeHTML(e.action)}</span>
@@ -377,7 +377,7 @@ class StreamClientManager {
         <td class="col-source">${this.escapeHTML(e.source)}</td>
         <td class="col-latency font-tabular">${e.latencyMs.toFixed(1)}ms</td>
         <td class="col-ops">
-          <button type="button" class="stream-row-del-btn" data-delete-id="${e.id}" title="Delete row (Optimistic)" aria-label="Delete telemetry event #${e.seq}">
+          <button type="button" class="stream-row-del-btn" data-delete-id="${this.escapeHTML(String(e.id || ""))}" title="Delete row (Optimistic)" aria-label="Delete telemetry event #${this.escapeHTML(String(e.seq || ""))}">
             <span class="material-symbols-rounded">delete</span>
           </button>
         </td>

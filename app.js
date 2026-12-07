@@ -15,6 +15,60 @@
   'use strict';
 
   // --------------------------------------------------------------------------
+  // OWASP Security & Sanitization Primitives
+  // --------------------------------------------------------------------------
+  function sanitizeUrl(rawUrl, allowHttp = true) {
+    if (!rawUrl || typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = new URL(trimmed, window.location.origin);
+      const allowed = allowHttp ? ['https:', 'http:'] : ['https:'];
+      if (!allowed.includes(parsed.protocol)) return '';
+      return parsed.href;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function sanitizeImageDataUrl(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    // Strictly allow raster image data URLs only (blocks SVG/HTML script data URIs)
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed;
+    }
+    return '';
+  }
+
+  function sanitizeHexColor(raw, fallback = '#38bdf8') {
+    if (typeof raw === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(raw.trim())) {
+      return raw.trim();
+    }
+    return fallback;
+  }
+
+  function escapeAttr(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/[&<>'"]/g, t => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+    }[t] || t));
+  }
+
+  function stripUnsafeKeys(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    if (Array.isArray(obj)) return obj.map(stripUnsafeKeys);
+    const clean = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      clean[k] = stripUnsafeKeys(v);
+    }
+    return clean;
+  }
+
+
+
+  // --------------------------------------------------------------------------
   // 1. Audio Synthesizer Engine (Rotary Clicks, Singing Bowl, Soft Ticks)
   // --------------------------------------------------------------------------
   class MinimalSound {
@@ -175,6 +229,22 @@
       } catch (e) {
         this.playTone(1800, 0.015, 0.015, 'sine');
       }
+    }
+
+    setMasterVolume(vol) {
+      const clamped = Math.max(0, Math.min(1, Number(vol) || 0));
+      this.masterVolume = clamped;
+      if (this.activeSoundscapeNodes && this.activeSoundscapeNodes.masterGain && this.ctx) {
+        try {
+          this.activeSoundscapeNodes.masterGain.gain.setTargetAtTime(0.08 * clamped, this.ctx.currentTime, 0.05);
+        } catch (e) {}
+      }
+      return clamped;
+    }
+
+    setSoundscapeMode(mode) {
+      this.soundscapeMode = mode || 'off';
+      this.setSoundscape(this.soundscapeMode);
     }
 
     setTicking(enabled) {
@@ -446,39 +516,83 @@
       this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
       this.particles = [];
       this.animating = false;
+      this.dpr = 1;
       this.resize();
-
       window.addEventListener('resize', () => this.resize());
     }
 
     resize() {
       if (!this.canvas) return;
-      this.canvas.width = window.innerWidth;
-      this.canvas.height = window.innerHeight;
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.canvas.width = Math.floor(w * this.dpr);
+      this.canvas.height = Math.floor(h * this.dpr);
+      this.canvas.style.width = w + 'px';
+      this.canvas.style.height = h + 'px';
+      if (this.ctx && typeof this.ctx.setTransform === 'function') {
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      }
     }
 
-    burst(x = window.innerWidth / 2, y = window.innerHeight / 2) {
-      if (!this.canvas || !this.ctx) return;
-      this.resize();
+    getPalette() {
+      let primary = '#a8c7fa';
+      try {
+        const computed = getComputedStyle(document.body).getPropertyValue('--md-sys-color-primary').trim();
+        if (computed) primary = computed;
+      } catch (e) {}
+      return [primary, '#7fe5a8', '#d0bcff', '#ffb77c', '#f9a8d4', '#fde68a', '#ffffff'];
+    }
 
-      const palette = ['#a8c7fa', '#bec6dc', '#ffb77c', '#a6f0ba', '#ffffff'];
+    spawnWave(x, y, count, spreadScale = 1) {
+      const palette = this.getPalette();
+      const shapes = ['ribbon', 'ribbon', 'ribbon', 'circle', 'diamond', 'star'];
 
-      for (let i = 0; i < 45; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = Math.random() * 8 + 3;
+      for (let i = 0; i < count; i++) {
+        const isFountain = Math.random() < 0.72;
+        const angle = isFountain
+          ? (-Math.PI / 2) + (Math.random() - 0.5) * Math.PI * 0.92
+          : Math.random() * Math.PI * 2;
+        const speed = (isFountain ? (Math.random() * 11 + 6) : (Math.random() * 7 + 3)) * spreadScale;
+
         this.particles.push({
-          x,
-          y,
+          x: x + (Math.random() - 0.5) * 18,
+          y: y + (Math.random() - 0.5) * 10,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 2,
-          size: Math.random() * 4 + 2,
+          vy: Math.sin(angle) * speed - (isFountain ? 2.4 : 0.8),
+          drag: 0.945 + Math.random() * 0.028,
+          gravity: 0.24 + Math.random() * 0.1,
+          size: Math.random() * 5.5 + 4.5,
+          aspect: 0.45 + Math.random() * 0.35,
+          shape: shapes[Math.floor(Math.random() * shapes.length)],
           color: palette[Math.floor(Math.random() * palette.length)],
-          rotation: Math.random() * 360,
-          rotationSpeed: (Math.random() - 0.5) * 8,
-          opacity: 1,
-          decay: Math.random() * 0.02 + 0.015
+          rotation: Math.random() * Math.PI * 2,
+          rotationSpeed: (Math.random() - 0.5) * 0.22,
+          tilt: Math.random() * Math.PI * 2,
+          tiltSpeed: 0.12 + Math.random() * 0.16,
+          wobble: Math.random() * Math.PI * 2,
+          wobbleSpeed: 0.06 + Math.random() * 0.08,
+          wobbleAmp: 0.45 + Math.random() * 0.85,
+          life: 1,
+          decay: 0.0085 + Math.random() * 0.0075
         });
       }
+    }
+
+    burst(x = window.innerWidth / 2, y = window.innerHeight * 0.56) {
+      if (!this.canvas || !this.ctx) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      this.resize();
+
+      this.spawnWave(x, y, 72, 1.0);
+      setTimeout(() => {
+        if (!this.canvas || !this.ctx) return;
+        this.spawnWave(x, y - 10, 26, 0.72);
+        if (!this.animating) {
+          this.animating = true;
+          this.render();
+        }
+      }, 110);
 
       if (!this.animating) {
         this.animating = true;
@@ -486,28 +600,70 @@
       }
     }
 
+    drawStar(ctx, r) {
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.lineTo(Math.cos(a + Math.PI / 4) * (r * 0.38), Math.sin(a + Math.PI / 4) * (r * 0.38));
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
     render() {
+      this.updateScrollIsland?.();
       if (!this.ctx) return;
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.ctx.clearRect(0, 0, w, h);
 
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];
-        p.x += p.vx;
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.wobble += p.wobbleSpeed;
+        p.x += p.vx + Math.sin(p.wobble) * p.wobbleAmp;
         p.y += p.vy;
-        p.vy += 0.2;
-        p.opacity -= p.decay;
+        p.rotation += p.rotationSpeed;
+        p.tilt += p.tiltSpeed;
+        p.life -= p.decay;
 
-        if (p.opacity <= 0) {
+        if (p.life <= 0 || p.y > h + 40) {
           this.particles.splice(i, 1);
           continue;
         }
 
+        const alpha = p.life < 0.28 ? (p.life / 0.28) : 1;
+        const flipY = Math.cos(p.tilt);
+
         this.ctx.save();
         this.ctx.translate(p.x, p.y);
-        this.ctx.rotate((p.rotation * Math.PI) / 180);
-        this.ctx.globalAlpha = Math.max(0, p.opacity);
+        this.ctx.rotate(p.rotation);
+        this.ctx.scale(1, Math.max(0.18, Math.abs(flipY)));
+        this.ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         this.ctx.fillStyle = p.color;
-        this.ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+
+        if (p.shape === 'circle') {
+          this.ctx.beginPath();
+          this.ctx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2);
+          this.ctx.fill();
+        } else if (p.shape === 'diamond') {
+          const s = p.size * 0.55;
+          this.ctx.beginPath();
+          this.ctx.moveTo(0, -s);
+          this.ctx.lineTo(s * 0.72, 0);
+          this.ctx.lineTo(0, s);
+          this.ctx.lineTo(-s * 0.72, 0);
+          this.ctx.closePath();
+          this.ctx.fill();
+        } else if (p.shape === 'star') {
+          this.drawStar(this.ctx, p.size * 0.65);
+        } else {
+          const rw = p.size;
+          const rh = p.size * p.aspect;
+          this.ctx.fillRect(-rw / 2, -rh / 2, rw, rh);
+        }
         this.ctx.restore();
       }
 
@@ -515,13 +671,13 @@
         requestAnimationFrame(() => this.render());
       } else {
         this.animating = false;
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.ctx.clearRect(0, 0, w, h);
       }
     }
   }
 
   // --------------------------------------------------------------------------
-  // 3. State Management & Initial Tasks
+  // 3. Data Persistence & State Store
   // --------------------------------------------------------------------------
   const STORAGE_KEY = 'frost_m3_tasks_v4';
 
@@ -602,6 +758,9 @@
   ];
 
   const CUSTOM_CATEGORIES_KEY = 'dodado_custom_categories';
+  const HIDDEN_CATEGORIES_KEY = 'dodado_hidden_categories';
+  const TOMBSTONES_KEY = 'dodado_task_tombstones';
+  const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
   const DEFAULT_CATEGORIES = [
     { id: 'academic', name: 'Academic / Study', color: '#60a5fa' },
     { id: 'engineering', name: 'Engineering / Code', color: '#34d399' },
@@ -614,6 +773,8 @@
       this.app = app;
       this.tasks = this.loadTasks();
       this.customCategories = this.loadCustomCategories();
+      this.hiddenDefaultCategories = this.loadHiddenDefaultCategories();
+      this.tombstones = this.loadTombstones();
       this.timeOffsetHours = 0;
       this.currentView = 'grid'; // 'grid' | 'matrix'
       this.timelineHorizonStep = 0; // 0: All, 1: Overdue, 2: <6h, 3: <24h, 4: >72h
@@ -622,6 +783,70 @@
       this.sortFilter = 'urgency';
       this.searchQuery = '';
       this.boundTask = null; // Currently linked task for Pomodoro Focus
+    }
+
+    loadTombstones() {
+      try {
+        const raw = localStorage.getItem(TOMBSTONES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+            const pruned = {};
+            Object.entries(parsed).forEach(([id, ts]) => {
+              if (typeof ts === 'number' && ts >= cutoff) pruned[id] = ts;
+            });
+            return pruned;
+          }
+        }
+      } catch (e) {}
+      return {};
+    }
+
+    saveTombstones() {
+      try {
+        localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(this.tombstones || {}));
+      } catch (e) {}
+    }
+
+    recordTombstone(id, timestamp = Date.now()) {
+      if (!id) return;
+      if (!this.tombstones) this.tombstones = {};
+      const prev = this.tombstones[id] || 0;
+      if (timestamp > prev) {
+        this.tombstones[id] = timestamp;
+        this.saveTombstones();
+      }
+    }
+
+    clearTombstone(id) {
+      if (this.tombstones && Object.prototype.hasOwnProperty.call(this.tombstones, id)) {
+        delete this.tombstones[id];
+        this.saveTombstones();
+      }
+    }
+
+    mergeTombstones(remoteTombstones) {
+      if (!remoteTombstones || typeof remoteTombstones !== 'object') return false;
+      if (!this.tombstones) this.tombstones = {};
+      const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+      let changed = false;
+      Object.entries(remoteTombstones).forEach(([id, ts]) => {
+        if (typeof ts === 'number' && ts >= cutoff && ts > (this.tombstones[id] || 0)) {
+          this.tombstones[id] = ts;
+          changed = true;
+        }
+      });
+      if (changed) this.saveTombstones();
+      return changed;
+    }
+
+    isDeletedByTombstone(task) {
+      if (!task || !task.id || !this.tombstones) return false;
+      const deletedAt = this.tombstones[task.id];
+      if (!deletedAt) return false;
+      const taskTime = task.updatedAt || task.createdAt || 0;
+      return deletedAt >= taskTime;
     }
 
     loadCustomCategories() {
@@ -642,8 +867,27 @@
       } catch (e) {}
     }
 
+    loadHiddenDefaultCategories() {
+      try {
+        const raw = localStorage.getItem(HIDDEN_CATEGORIES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    saveHiddenDefaultCategories() {
+      try {
+        localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(this.hiddenDefaultCategories || []));
+      } catch (e) {}
+    }
+
     getAllCategories() {
-      return [...DEFAULT_CATEGORIES, ...this.customCategories];
+      const hidden = new Set(this.hiddenDefaultCategories || []);
+      const visibleDefaults = DEFAULT_CATEGORIES.filter(c => !hidden.has(c.id));
+      return [...visibleDefaults, ...this.customCategories];
     }
 
     addCustomCategory(name, color = '#38bdf8') {
@@ -652,6 +896,11 @@
       const id = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('cat-' + Date.now());
       const existing = this.getAllCategories().find(c => c.id === id);
       if (existing) return existing;
+      if (this.hiddenDefaultCategories && this.hiddenDefaultCategories.includes(id)) {
+        this.hiddenDefaultCategories = this.hiddenDefaultCategories.filter(h => h !== id);
+        this.saveHiddenDefaultCategories();
+        return DEFAULT_CATEGORIES.find(c => c.id === id);
+      }
       const newCat = { id, name: trimmed, color };
       this.customCategories.push(newCat);
       this.saveCustomCategories();
@@ -659,10 +908,19 @@
     }
 
     deleteCustomCategory(id) {
+      if (this.getAllCategories().length <= 1) return false;
       const idx = this.customCategories.findIndex(c => c.id === id);
       if (idx !== -1) {
         this.customCategories.splice(idx, 1);
         this.saveCustomCategories();
+        return true;
+      }
+      if (DEFAULT_CATEGORIES.some(c => c.id === id)) {
+        if (!this.hiddenDefaultCategories) this.hiddenDefaultCategories = [];
+        if (!this.hiddenDefaultCategories.includes(id)) {
+          this.hiddenDefaultCategories.push(id);
+          this.saveHiddenDefaultCategories();
+        }
         return true;
       }
       return false;
@@ -713,9 +971,16 @@
         deadline,
         estimatedDurationSec: estSec,
         estimatedMinutes: estMin,
-        link: t.link || '',
+        link: sanitizeUrl(t.link || ''),
         location: t.location || '',
-        attachments: Array.isArray(t.attachments) ? t.attachments : [],
+        attachments: Array.isArray(t.attachments)
+          ? t.attachments.slice(0, 12).map(a => ({
+              name: String(a?.name || 'file').slice(0, 140),
+              size: String(a?.size || ''),
+              type: String(a?.type || 'application/octet-stream').slice(0, 80),
+              dataUrl: sanitizeImageDataUrl(a?.dataUrl || '')
+            }))
+          : [],
         completed: Boolean(t.completed),
         pinned: Boolean(t.pinned),
         subtasks: Array.isArray(t.subtasks)
@@ -732,6 +997,7 @@
       const task = this.normalizeTask(taskData);
       if (!task) return null;
       task.updatedAt = Date.now();
+      this.clearTombstone(task.id);
       this.tasks.unshift(task);
       this.saveTasks();
       this.app?.auth?.syncTaskToFirestore(task);
@@ -765,6 +1031,7 @@
       const idx = this.tasks.findIndex(t => t.id === id);
       if (idx !== -1) {
         const removed = this.tasks.splice(idx, 1)[0];
+        this.recordTombstone(id, Date.now());
         this.saveTasks();
         if (this.boundTask && this.boundTask.id === id) {
           this.boundTask = null;
@@ -776,10 +1043,17 @@
     }
 
     clearCompletedTasks() {
-      const initial = this.tasks.length;
+      const removed = this.tasks.filter(t => t.completed);
+      if (removed.length === 0) return 0;
+      const now = Date.now();
+      removed.forEach(t => {
+        this.recordTombstone(t.id, now);
+        if (this.boundTask && this.boundTask.id === t.id) this.boundTask = null;
+        this.app?.auth?.deleteTaskFromFirestore(t.id);
+      });
       this.tasks = this.tasks.filter(t => !t.completed);
       this.saveTasks();
-      return initial - this.tasks.length;
+      return removed.length;
     }
 
     getEffectiveTime() {
@@ -1164,6 +1438,13 @@
           e.preventDefault();
           this.applyTypedDuration();
         } else if (e.key === 'Escape') {
+          const sp = document.getElementById('sound-quick-popover');
+          const sb = document.getElementById('toggle-sound-btn');
+          if (sp && !sp.classList.contains('hidden')) {
+            sp.classList.add('hidden');
+            sb?.setAttribute('aria-expanded', 'false');
+            sb?.classList.remove('is-open');
+          }
           e.preventDefault();
           this.closeTimeTypeEditor();
         }
@@ -1190,14 +1471,13 @@
         });
       });
 
-      // Responsive Mobile Drawer Toggle
-      this.dom.mobileClockFab?.addEventListener('click', () => {
+      // Responsive Mobile Drawer Toggle (sync sliding tab pill on open)
+      const toggleDrawer = () => {
         this.dom.clockSidebar.classList.toggle('drawer-open');
-      });
-
-      this.dom.toggleClockSidebarBtn?.addEventListener('click', () => {
-        this.dom.clockSidebar.classList.toggle('drawer-open');
-      });
+        requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      };
+      this.dom.mobileClockFab?.addEventListener('click', toggleDrawer);
+      this.dom.toggleClockSidebarBtn?.addEventListener('click', toggleDrawer);
     }
 
     // ------------------------------------------------------------------------
@@ -1227,7 +1507,7 @@
 
       if (newMode === 'pomodoro') {
         this.dom.dialDragTooltip?.classList.remove('hidden');
-        this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Deep Focus Sprint' : 'Resting Break';
+        this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Focus session' : 'Resting Break';
         this.dom.clockSessionLabel.classList.remove('hidden');
         this.dom.clockTimeFormatWrap?.classList.add('hidden');
 
@@ -1265,7 +1545,7 @@
         this.dom.dialInteractiveZone?.classList.remove('is-extended-duration');
         this.dom.clockSkipBreakBtn?.classList.add('hidden');
 
-        this.dom.clockSessionLabel.textContent = 'Precision Chronometer';
+        this.dom.clockSessionLabel.textContent = 'Stopwatch';
         this.dom.clockSessionLabel.classList.remove('hidden');
         this.dom.clockTimeFormatWrap?.classList.add('hidden');
 
@@ -1428,7 +1708,7 @@
       this.durationMinutes = minutes;
       this.remainingSeconds = minutes * 60;
       this.sessionType = minutes <= 15 ? 'break' : 'focus';
-      this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Deep Focus Sprint' : 'Resting Break';
+      this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Focus session' : 'Resting Break';
       if (this.sessionType === 'break') {
         this.dom.clockSkipBreakBtn?.classList.remove('hidden');
       } else {
@@ -1460,7 +1740,7 @@
         this.setDurationPreset(25, true);
       }
       this.sessionType = 'focus';
-      this.dom.clockSessionLabel.textContent = 'Deep Focus Sprint';
+      this.dom.clockSessionLabel.textContent = 'Focus session';
       this.dom.clockSkipBreakBtn?.classList.add('hidden');
       this.app.showToast('Break skipped. Ready to focus!', 'bolt');
     }
@@ -1900,12 +2180,12 @@
       // If a task was bound, prompt to verify!
       if (this.app.store.boundTask) {
         const task = this.app.store.boundTask;
-        const shouldVerify = confirm(
-          `Focus Session Complete for: "${task.title}"!\n\nWould you like to open Strict Friction Verification now to certify completion?`
-        );
-        if (shouldVerify) {
-          this.app.openVerificationModal(task);
-        }
+        this.app.openConfirmDialog({
+          title: 'Focus session complete',
+          message: `Ready to mark "${task.title}" as done?`,
+          confirmLabel: 'Mark done',
+          onConfirm: () => this.app.openVerificationModal(task)
+        });
       }
 
       // Stop ongoing soundscape
@@ -2017,7 +2297,7 @@
       const activeTasks = this.app.store.tasks.filter(t => !t.completed);
 
       // Rebuild options list
-      this.dom.clockTaskSelect.innerHTML = '<option value="">General Deep Focus</option>';
+      this.dom.clockTaskSelect.innerHTML = '<option value="">General focus</option>';
       let foundActive = false;
 
       activeTasks.forEach(task => {
@@ -2166,7 +2446,7 @@
       if (notify) {
         this.app.sound.playClick();
         const msg = this.prefs.pitchBlack
-          ? 'Pitch Black: True OLED #000000'
+          ? 'Pitch Black enabled'
           : 'Pitch Black: Off';
         this.app.showToast(msg, 'dark_mode');
       }
@@ -2454,6 +2734,9 @@
       this.footerOpenBtn?.addEventListener('click', () => this.openModal());
       this.closeBtn?.addEventListener('click', () => this.closeModal());
       this.doneBtn?.addEventListener('click', () => this.closeModal());
+      this.modal?.addEventListener('click', (e) => {
+        if (e.target === this.modal) this.closeModal();
+      });
 
       this.resetBtn?.addEventListener('click', () => this.resetToDefaults());
 
@@ -2626,6 +2909,11 @@
 
     resetToDefaults() {
       this.prefs = { ...this.defaults };
+      if (this.app?.store) {
+        this.app.store.hiddenDefaultCategories = [];
+        this.app.store.saveHiddenDefaultCategories?.();
+        this.app.populateAllCategorySelects?.();
+      }
       document.body.style.removeProperty('--md-sys-color-primary');
       document.body.style.removeProperty('--md-sys-color-on-primary');
       document.body.style.removeProperty('--md-sys-color-primary-container');
@@ -2634,6 +2922,7 @@
       document.body.style.removeProperty('--theme-accent-gradient');
       document.body.style.removeProperty('--theme-glow');
       this.applyAll();
+      this.app?.syncSoundPopoverUI?.();
       this.savePrefs();
       this.app.sound.playChime();
       this.app.showToast('Workspace reset to factory defaults', 'restart_alt');
@@ -2748,8 +3037,6 @@
         closeAuthModalBtn: document.getElementById('close-auth-modal-btn'),
         cancelAuthBtn: document.getElementById('cancel-auth-btn'),
         confirmGoogleAuthBtn: document.getElementById('confirm-google-auth-btn'),
-        authGoogleName: document.getElementById('auth-google-name'),
-        authGoogleEmail: document.getElementById('auth-google-email'),
 
         // Merge Dialog
         mergeAccountModal: document.getElementById('merge-account-modal'),
@@ -3193,6 +3480,7 @@
             email: this.currentUser.email
           },
           tasks: this.app.store?.tasks || [],
+          tombstones: this.app.store?.tombstones || {},
           customCategories: this.app.store?.customCategories || [],
           dailyStats: {
             minutes: this.app.chronoClock?.dailyFocusMinutes || 0,
@@ -3265,21 +3553,27 @@
 
     mergePayloadLWW(cloudPayload) {
       if (!cloudPayload) return;
+      const remoteTombstones = cloudPayload.tombstones || cloudPayload.data?.tombstones;
+      if (remoteTombstones) {
+        this.app.store.mergeTombstones(remoteTombstones);
+      }
       const rawCloudTasks = cloudPayload.tasks || cloudPayload.data?.tasks;
       if (!Array.isArray(rawCloudTasks)) return;
 
       const currentTasks = this.app.store?.tasks || [];
       const taskMap = new Map();
 
-      // Seed with cloud tasks
+      // Seed with non-tombstoned cloud tasks
       rawCloudTasks.forEach(ct => {
         const norm = this.app.store.normalizeTask(ct);
+        if (!norm || this.app.store.isDeletedByTombstone(norm)) return;
         taskMap.set(norm.id, norm);
       });
 
-      // Compare local tasks using updatedAt (Last-Write-Wins)
+      // Compare non-tombstoned local tasks using updatedAt (Last-Write-Wins)
       currentTasks.forEach(lt => {
         const normLocal = this.app.store.normalizeTask(lt);
+        if (!normLocal || this.app.store.isDeletedByTombstone(normLocal)) return;
         if (taskMap.has(normLocal.id)) {
           const cloudTask = taskMap.get(normLocal.id);
           const cloudTime = cloudTask.updatedAt || cloudTask.createdAt || 0;
@@ -3316,6 +3610,8 @@
         return;
       }
       this.setSyncStatus('syncing');
+      this.app.setTasksLoading?.(true);
+      this.app.hideSyncErrorBanner?.();
 
       // 1. Primary: Restore from Cloud Firestore
       if (this.firestore && this.currentUser && this.currentUser.uid) {
@@ -3340,8 +3636,24 @@
           const userPayload = userData?.data || userData;
 
           if (cloudTasks.length > 0 || userPayload) {
+            if (userPayload?.tombstones) {
+              this.app.store.mergeTombstones(userPayload.tombstones);
+            }
             if (cloudTasks.length > 0) {
-              this.app.store.tasks = cloudTasks;
+              const mergedMap = new Map();
+              (this.app.store.tasks || []).forEach(localT => {
+                if (!this.app.store.isDeletedByTombstone(localT)) mergedMap.set(localT.id, localT);
+              });
+              cloudTasks.forEach(cloudT => {
+                if (this.app.store.isDeletedByTombstone(cloudT)) return;
+                const localT = mergedMap.get(cloudT.id);
+                const cloudTime = cloudT.updatedAt || cloudT.createdAt || 0;
+                const localTime = localT ? (localT.updatedAt || localT.createdAt || 0) : 0;
+                if (!localT || cloudTime >= localTime) {
+                  mergedMap.set(cloudT.id, cloudT);
+                }
+              });
+              this.app.store.tasks = Array.from(mergedMap.values());
               this.app.store.saveTasks();
             }
             if (userPayload) {
@@ -3371,8 +3683,9 @@
             this.saveAuthState();
             this.updateSyncStatsUI();
             this.app.sound.playChime();
+            this.app.setTasksLoading?.(false);
             if (showToast) {
-              this.app.showToast(`Restored ${cloudTasks.length} task(s) from Cloud Firestore`, 'cloud_done');
+              this.app.showToast(`Merged ${cloudTasks.length} task(s) from Cloud Firestore`, 'cloud_done');
             }
             return;
           }
@@ -3443,10 +3756,12 @@
         this.setSyncStatus('offline');
         this.app.showToast('No cloud backup found to restore', 'info');
       }
+      this.app.setTasksLoading?.(false);
     }
 
     applyFullCloudPayload(payload) {
       if (!payload) return;
+      payload = stripUnsafeKeys(payload);
       const rawTasks = payload.tasks || payload.data?.tasks;
       if (Array.isArray(rawTasks)) {
         this.app.store.tasks = rawTasks.map(t => this.app.store.normalizeTask(t));
@@ -3533,23 +3848,37 @@
       if (!this.firestore) return;
       try {
         this.setSyncStatus('syncing');
-        const snapshot = await this.firestore.collection('users').doc(uid).collection('tasks').get();
+        const [snapshot, userDocSnap] = await Promise.all([
+          this.firestore.collection('users').doc(uid).collection('tasks').get(),
+          this.firestore.collection('users').doc(uid).get().catch(() => null)
+        ]);
+        const userMeta = userDocSnap && userDocSnap.exists ? (userDocSnap.data()?.data || userDocSnap.data()) : null;
+        if (userMeta?.tombstones) {
+          this.app.store.mergeTombstones(userMeta.tombstones);
+        }
+
         const cloudTasksMap = new Map();
+        const operations = [];
         snapshot.forEach(doc => {
           const data = doc.data();
           if (data && data.id) {
-            cloudTasksMap.set(data.id, data);
+            const normCloud = this.app.store.normalizeTask(data);
+            if (!normCloud) return;
+            if (this.app.store.isDeletedByTombstone(normCloud)) {
+              const docRef = this.firestore.collection('users').doc(uid).collection('tasks').doc(normCloud.id);
+              operations.push({ ref: docRef, remove: true });
+            } else {
+              cloudTasksMap.set(normCloud.id, normCloud);
+            }
           }
         });
 
         const localTasks = this.app.store?.tasks || [];
-        const operations = [];
-
         const mergedTasksMap = new Map(cloudTasksMap);
 
         localTasks.forEach(localTask => {
           const normLocal = this.app.store.normalizeTask(localTask);
-          if (!normLocal) return;
+          if (!normLocal || this.app.store.isDeletedByTombstone(normLocal)) return;
           if (cloudTasksMap.has(normLocal.id)) {
             const cloudTask = cloudTasksMap.get(normLocal.id);
             const cloudTime = cloudTask.updatedAt || cloudTask.createdAt || 0;
@@ -3572,7 +3901,9 @@
           const batch = this.firestore.batch();
           const chunk = operations.slice(i, i + BATCH_SIZE);
           chunk.forEach(op => {
-            if (op.merge) {
+            if (op.remove) {
+              batch.delete(op.ref);
+            } else if (op.merge) {
               batch.set(op.ref, op.data, { merge: true });
             } else {
               batch.set(op.ref, op.data);
@@ -3597,6 +3928,10 @@
       if (this.firestoreUnsubscribe) {
         this.firestoreUnsubscribe();
         this.firestoreUnsubscribe = null;
+      }
+      if (this.firestoreUserUnsubscribe) {
+        this.firestoreUserUnsubscribe();
+        this.firestoreUserUnsubscribe = null;
       }
       if (!this.firestore) return;
 
@@ -3651,6 +3986,61 @@
         }, (error) => {
           console.warn('Firestore onSnapshot listener error', error);
           this.setSyncStatus('offline');
+          this.app.showSyncErrorBanner?.('Real-time sync paused. Your changes are saved locally.');
+        });
+
+      // Real-time listener on users/{uid} metadata doc (customCategories, dailyStats, preferences, tombstones)
+      this.firestoreUserUnsubscribe = this.firestore.collection('users').doc(uid)
+        .onSnapshot((docSnap) => {
+          if (!docSnap || !docSnap.exists) return;
+          const userData = docSnap.data();
+          const userPayload = userData?.data || userData;
+          if (!userPayload) return;
+
+          this.isApplyingRemoteSnapshot = true;
+          try {
+            if (userPayload.tombstones) {
+              const hadNewTombstones = this.app.store.mergeTombstones(userPayload.tombstones);
+              if (hadNewTombstones) {
+                const before = this.app.store.tasks.length;
+                this.app.store.tasks = this.app.store.tasks.filter(t => !this.app.store.isDeletedByTombstone(t));
+                if (this.app.store.tasks.length !== before) {
+                  this.app.store.saveTasks();
+                  this.app.render();
+                }
+              }
+            }
+            if (Array.isArray(userPayload.customCategories)) {
+              const cur = JSON.stringify(this.app.store.customCategories || []);
+              const next = JSON.stringify(userPayload.customCategories);
+              if (cur !== next) {
+                this.app.store.customCategories = userPayload.customCategories;
+                try { localStorage.setItem(CUSTOM_CATEGORIES_KEY, next); } catch (_) {}
+                this.app.populateAllCategorySelects?.();
+                this.app.render();
+              }
+            }
+            if (userPayload.dailyStats && typeof userPayload.dailyStats.minutes === 'number') {
+              if (userPayload.dailyStats.minutes > (this.app.chronoClock?.dailyFocusMinutes || 0)) {
+                this.app.chronoClock.dailyFocusMinutes = userPayload.dailyStats.minutes;
+                this.app.chronoClock.dailySessionsCount = userPayload.dailyStats.sessions || 0;
+                this.app.chronoClock.saveDailyStats();
+                this.app.chronoClock.updateDailyStatsUI();
+              }
+            }
+            if (userPayload.preferences && typeof userPayload.preferences === 'object') {
+              const mergedPrefs = { ...this.app.customizer.prefs, ...userPayload.preferences };
+              if (JSON.stringify(mergedPrefs) !== JSON.stringify(this.app.customizer.prefs)) {
+                this.app.customizer.prefs = mergedPrefs;
+                this.app.customizer.applyAll();
+                this.app.customizer.savePrefs();
+              }
+            }
+          } finally {
+            this.isApplyingRemoteSnapshot = false;
+          }
+        }, (err) => {
+          console.warn('Firestore user metadata listener error', err);
         });
     }
 
@@ -3677,7 +4067,12 @@
     deleteTaskFromFirestore(taskId) {
       if (this.mode !== 'account' || !this.firestore || !this.currentUser.uid || this.isApplyingRemoteSnapshot) return;
       try {
-        this.firestore.collection('users').doc(this.currentUser.uid).collection('tasks').doc(taskId)
+        const uid = this.currentUser.uid;
+        this.firestore.collection('users').doc(uid).set(
+          { tombstones: this.app.store?.tombstones || {}, updatedAt: Date.now() },
+          { merge: true }
+        ).catch(() => {});
+        this.firestore.collection('users').doc(uid).collection('tasks').doc(taskId)
           .delete()
           .then(() => {
             this.lastSyncedTimestamp = Date.now();
@@ -3698,6 +4093,10 @@
       if (this.firestoreUnsubscribe) {
         this.firestoreUnsubscribe();
         this.firestoreUnsubscribe = null;
+      }
+      if (this.firestoreUserUnsubscribe) {
+        this.firestoreUserUnsubscribe();
+        this.firestoreUserUnsubscribe = null;
       }
       this.syncToCloud(false);
 
@@ -3734,6 +4133,7 @@
         userEmail: this.currentUser.email,
         data: {
           tasks: this.app.store?.tasks || [],
+          tombstones: this.app.store?.tombstones || {},
           customCategories: this.app.store?.customCategories || [],
           dailyStats: {
             minutes: this.app.chronoClock?.dailyFocusMinutes || 0,
@@ -3857,7 +4257,7 @@
           if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
             task.subtasks.forEach(st => {
               const stCheck = st.completed ? '[x]' : '[ ]';
-              md += `  - ${stCheck} ${st.title}\n`;
+              md += `  - ${stCheck} ${st.text || st.title || ""}\n`;
             });
           }
         });
@@ -3883,7 +4283,12 @@
 
       const escapeCSV = (val) => {
         if (val === null || val === undefined) return '""';
-        const str = String(val).replace(/"/g, '""');
+        let raw = String(val);
+        // OWASP CWE-1236: Neutralize spreadsheet formula injection characters
+        if (/^[=+\-@\t\r]/.test(raw)) {
+          raw = "'" + raw;
+        }
+        const str = raw.replace(/"/g, '""');
         return `"${str}"`;
       };
 
@@ -3936,12 +4341,17 @@
     }
 
     importData(file) {
+      if (!file || file.size > 5 * 1024 * 1024) {
+        this.app.showToast('Backup file exceeds 5 MB safety limit.', 'error');
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const parsed = JSON.parse(e.target.result);
+          const parsed = stripUnsafeKeys(JSON.parse(e.target.result));
           if (parsed && (Array.isArray(parsed.tasks) || parsed.data?.tasks)) {
-            const tasks = Array.isArray(parsed.tasks) ? parsed.tasks : parsed.data.tasks;
+            const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : parsed.data.tasks;
+            const tasks = rawTasks.slice(0, 2000).map(t => this.app.store.normalizeTask(t)).filter(Boolean);
             this.app.store.tasks = tasks;
             this.app.store.saveTasks();
 
@@ -3998,10 +4408,13 @@
       }
       if (this.dom.authPillAvatar) {
         if (isAccount && this.currentUser.photoURL) {
-          this.dom.authPillAvatar.innerHTML = `<img src="${this.currentUser.photoURL}" alt="Profile">`;
+          const safePhoto = sanitizeUrl(this.currentUser.photoURL, false);
+          this.dom.authPillAvatar.innerHTML = safePhoto
+            ? `<img src="${escapeAttr(safePhoto)}" alt="Profile" referrerpolicy="no-referrer">`
+            : `<span class="material-symbols-rounded">person</span>`;
         } else if (isAccount) {
           const initial = (this.currentUser.displayName || 'U')[0].toUpperCase();
-          this.dom.authPillAvatar.innerHTML = `<span style="font-weight:700;font-size:13px;">${initial}</span>`;
+          this.dom.authPillAvatar.innerHTML = `<span style="font-weight:700;font-size:13px;">${escapeAttr(initial)}</span>`;
         } else {
           this.dom.authPillAvatar.innerHTML = `<span class="material-symbols-rounded">person</span>`;
         }
@@ -4239,6 +4652,10 @@
       this.dom.aiDriveFileInput?.addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (file) {
+          if (file.size > 5 * 1024 * 1024) {
+            this.app.showToast('File exceeds 5 MB safety limit.', 'error');
+            return;
+          }
           const reader = new FileReader();
           reader.onload = (evt) => {
             const content = evt.target?.result;
@@ -4582,15 +4999,15 @@
         }
 
         // 2. Batch AI JSON Intent: ?action=import_ai&tasks=[...] or ?batch=[...]
-        const rawBatch = params.get('tasks') || params.get('batch');
-        if (rawBatch) {
+        const rawBatch = params.get('tasks') || params.get('batch') || params.get('tasks_b64');
+        if (rawBatch && rawBatch.length <= 32768) {
           try {
             let decoded = rawBatch;
-            if (rawBatch.startsWith('ey') || rawBatch.startsWith('W3')) {
+            if (params.has('tasks_b64') || rawBatch.startsWith('ey') || rawBatch.startsWith('W3')) {
               decoded = atob(rawBatch);
             }
-            const parsed = JSON.parse(decoded);
-            const taskList = Array.isArray(parsed) ? parsed : (parsed.tasks || []);
+            const parsed = stripUnsafeKeys(JSON.parse(decoded));
+            const taskList = (Array.isArray(parsed) ? parsed : (parsed.tasks || [])).slice(0, 25);
             if (taskList.length > 0) {
               this.importTasksBatch(taskList, 'Gemini Deep-Link');
               imported = true;
@@ -4611,10 +5028,20 @@
 
     initMessageListener() {
       window.addEventListener('message', (event) => {
-        if (event.data && (event.data.type === 'DODADO_ADD_TASKS' || event.data.action === 'import_ai')) {
+        // OWASP A01/A08: strictly validate postMessage origin (same-origin or browser extensions only)
+        const origin = event.origin || '';
+        const isTrustedOrigin =
+          origin === window.location.origin ||
+          origin.startsWith('chrome-extension://') ||
+          origin.startsWith('moz-extension://');
+        if (!isTrustedOrigin) return;
+
+        if (event.data && typeof event.data === 'object' && (event.data.type === 'DODADO_ADD_TASKS' || event.data.type === 'DODADO_IMPORT_TASKS' || event.data.action === 'import_ai')) {
           const list = event.data.tasks || event.data.payload;
-          if (Array.isArray(list)) {
-            this.importTasksBatch(list, event.data.source || 'AI Browser Extension');
+          if (Array.isArray(list) && list.length > 0) {
+            const safeList = stripUnsafeKeys(list.slice(0, 50));
+            const safeSource = String(event.data.source || 'AI Browser Extension').slice(0, 60);
+            this.importTasksBatch(safeList, safeSource);
           }
         }
       });
@@ -4813,8 +5240,7 @@
         confirmModalProceed: document.getElementById('confirm-modal-proceed'),
         closeConfirmModalBtn: document.getElementById('close-confirm-modal-btn'),
 
-        // Shimmer Bottom Quick Action FAB & Floating Toast
-        bottomNewTaskFab: document.getElementById('bottom-new-task-fab'),
+        // Floating Toast
         frostToast: document.getElementById('frost-toast'),
         toastIcon: document.getElementById('toast-icon'),
         toastMessage: document.getElementById('toast-message'),
@@ -4889,13 +5315,125 @@
     }
 
     bindEvents() {
-      // Sound Toggle
-      this.dom.toggleSoundBtn.addEventListener('click', () => {
-        const on = this.sound.toggle();
-        this.dom.soundOnSvg.classList.toggle('hidden', !on);
-        this.dom.soundOffSvg.classList.toggle('hidden', on);
+      // Sound & Volume Quick Popover
+      const soundPop = document.getElementById('sound-quick-popover');
+      const soundPopPct = document.getElementById('sound-pop-pct');
+      const soundPopMute = document.getElementById('sound-pop-mute-toggle');
+      const soundPopVol = document.getElementById('sound-pop-volume');
+      const soundPopTick = document.getElementById('sound-pop-tick-toggle');
+      const soundPopPills = document.querySelectorAll('[data-pop-soundscape]');
+
+      const syncSoundPopoverUI = () => {
+        const enabled = this.sound.enabled;
+        const pct = Math.round((this.sound.masterVolume ?? 0.8) * 100);
+        if (soundPopPct) soundPopPct.textContent = enabled ? `${pct}%` : 'Muted';
+        if (soundPopMute) soundPopMute.checked = enabled;
+        if (soundPopVol) {
+          soundPopVol.value = String(pct);
+          soundPopVol.disabled = !enabled;
+        }
+        if (soundPopTick) soundPopTick.checked = Boolean(this.sound.tickingEnabled);
+        const mode = this.sound.soundscapeMode || 'off';
+        soundPopPills.forEach(p => p.classList.toggle('active', p.dataset.popSoundscape === mode));
+        this.dom.soundOnSvg?.classList.toggle('hidden', !enabled);
+        this.dom.soundOffSvg?.classList.toggle('hidden', enabled);
+      };
+
+      this.dom.toggleSoundBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!soundPop) {
+          const on = this.sound.toggle();
+          syncSoundPopoverUI();
+          if (on) this.sound.playClick();
+          return;
+        }
+        const opening = soundPop.classList.contains('hidden');
+        soundPop.classList.toggle('hidden', !opening);
+        this.dom.toggleSoundBtn.setAttribute('aria-expanded', String(opening));
+        this.dom.toggleSoundBtn.classList.toggle('is-open', opening);
+        if (opening) {
+          syncSoundPopoverUI();
+          this.sound.playClick();
+        }
+      });
+
+      soundPopMute?.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        this.sound.enabled = on;
+        if (!on) this.sound.stopSoundscape();
+        if (this.customizer) {
+          this.customizer.prefs.masterSound = on;
+          const prefToggle = document.getElementById('pref-master-sound');
+          if (prefToggle) prefToggle.checked = on;
+          this.customizer.savePrefs();
+        }
+        syncSoundPopoverUI();
         if (on) this.sound.playClick();
       });
+
+      soundPopVol?.addEventListener('input', (e) => {
+        const val = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+        this.sound.setMasterVolume(val / 100);
+        if (val > 0 && !this.sound.enabled) this.sound.enabled = true;
+        if (this.customizer) {
+          this.customizer.prefs.masterVolume = val;
+          const prefVol = document.getElementById('pref-master-volume');
+          const prefVal = document.getElementById('pref-volume-val');
+          if (prefVol) prefVol.value = String(val);
+          if (prefVal) prefVal.textContent = `Volume: ${val}%`;
+          this.customizer.savePrefs();
+        }
+        syncSoundPopoverUI();
+      });
+
+      soundPopPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          const mode = pill.dataset.popSoundscape || 'off';
+          this.sound.setSoundscapeMode(mode);
+          if (this.customizer) {
+            this.customizer.prefs.soundscapeMode = mode;
+            const prefSel = document.getElementById('pref-soundscape-mode');
+            if (prefSel) prefSel.value = mode;
+            this.customizer.savePrefs();
+          }
+          document.querySelectorAll('.soundscape-chip').forEach(c => c.classList.toggle('active', c.dataset.soundscape === mode));
+          syncSoundPopoverUI();
+          this.sound.playClick();
+        });
+      });
+
+      soundPopTick?.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        this.sound.setTicking(on);
+        if (this.customizer) {
+          this.customizer.prefs.mechanicalTicking = on;
+          const prefTick = document.getElementById('pref-mechanical-ticking');
+          if (prefTick) prefTick.checked = on;
+          this.customizer.savePrefs();
+        }
+        document.getElementById('clock-tick-toggle-btn')?.classList.toggle('active', on);
+        syncSoundPopoverUI();
+      });
+
+      const closeSoundPopover = () => {
+        if (soundPop && !soundPop.classList.contains('hidden')) {
+          soundPop.classList.add('hidden');
+          this.dom.toggleSoundBtn?.setAttribute('aria-expanded', 'false');
+          this.dom.toggleSoundBtn?.classList.remove('is-open');
+        }
+      };
+      this.syncSoundPopoverUI = syncSoundPopoverUI;
+      this.closeSoundPopover = closeSoundPopover;
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSoundPopover(); });
+      document.addEventListener('click', (e) => {
+        if (soundPop && !soundPop.classList.contains('hidden')) {
+          if (!soundPop.contains(e.target) && !this.dom.toggleSoundBtn.contains(e.target)) {
+            closeSoundPopover();
+          }
+        }
+      });
+
+
 
 
       // View Switcher (Grid vs 4-Box Matrix)
@@ -5179,6 +5717,9 @@
 
       this.dom.closeTaskModalBtn.addEventListener('click', () => this.closeTaskModal());
       this.dom.cancelTaskBtn.addEventListener('click', () => this.closeTaskModal());
+      this.dom.taskModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.taskModal) this.closeTaskModal();
+      });
 
       this.dom.taskForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -5214,10 +5755,16 @@
       // Confirmation Modal Actions
       this.dom.confirmModalCancel?.addEventListener('click', () => this.closeConfirmModal());
       this.dom.closeConfirmModalBtn?.addEventListener('click', () => this.closeConfirmModal());
+      this.dom.confirmModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.confirmModal) this.closeConfirmModal();
+      });
       this.dom.confirmModalProceed?.addEventListener('click', () => this.handleExecuteConfirmedAction());
 
       // Verification Dismissal
       this.dom.closeVerifBtn.addEventListener('click', () => this.closeVerificationModal());
+      this.dom.verificationModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.verificationModal) this.closeVerificationModal();
+      });
       this.dom.cancelVerifActionBtn.addEventListener('click', () => this.closeVerificationModal());
 
       // Zen Focus Mode Cockpit Toggle
@@ -5289,8 +5836,179 @@
       this.dom.shortcutsHelpBtn?.addEventListener('click', () => this.toggleShortcutsModal(true));
       this.dom.closeShortcutsModalBtn?.addEventListener('click', () => this.toggleShortcutsModal(false));
       this.dom.shortcutsModalDoneBtn?.addEventListener('click', () => this.toggleShortcutsModal(false));
+      this.dom.shortcutsModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.shortcutsModal) this.toggleShortcutsModal(false);
+      });
 
       // Real-Time Event Stream Modal
+      document.getElementById('header-new-task-btn')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.openCreateTaskModal();
+      });
+      // Watermelon-Inspired Continuous Sliding Tab Indicators (Grid/Matrix + Chrono Tabs)
+      const initSlidingIndicator = (containerSel, btnSel) => {
+        const container = document.querySelector(containerSel);
+        if (!container) return;
+        container.classList.add('has-sliding-pill');
+        let pill = container.querySelector('.sliding-tab-pill');
+        if (!pill) {
+          pill = document.createElement('span');
+          pill.className = 'sliding-tab-pill';
+          pill.setAttribute('aria-hidden', 'true');
+          container.insertBefore(pill, container.firstChild);
+        }
+        const positionPill = () => {
+          const active = container.querySelector(btnSel + '.active');
+          if (!active || !pill) return;
+          const left = active.offsetLeft || 0;
+          const width = active.offsetWidth || 0;
+          if (width > 0) {
+            pill.style.transform = `translateX(${left}px)`;
+            pill.style.width = `${width}px`;
+            pill.style.opacity = '1';
+            container.classList.add('pill-ready');
+          }
+        };
+        container.querySelectorAll(btnSel).forEach(btn => {
+          btn.addEventListener('click', () => requestAnimationFrame(positionPill));
+        });
+        if (typeof MutationObserver !== 'undefined') {
+          const mo = new MutationObserver(() => requestAnimationFrame(positionPill));
+          mo.observe(container, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        }
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => requestAnimationFrame(positionPill));
+          ro.observe(container);
+        }
+        window.addEventListener('resize', positionPill);
+        window.addEventListener('dodado:reposition-pills', () => requestAnimationFrame(positionPill));
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(positionPill).catch(() => {});
+        }
+        setTimeout(positionPill, 60);
+        setTimeout(positionPill, 450);
+      };
+      initSlidingIndicator('.m3-segmented-button-container', '.m3-segment-btn');
+      initSlidingIndicator('.clock-mode-tabs', '.chrono-tab-btn');
+
+      // Watermelon-Inspired Floating Scroll Island (progress + quick-add + smooth back-to-top)
+      const scrollIsland = document.getElementById('scroll-island');
+      const scrollIslandFill = document.getElementById('scroll-island-progress-fill');
+      const scrollIslandCount = document.getElementById('scroll-island-count');
+      const updateScrollIsland = () => {
+        if (!scrollIsland) return;
+        const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+        const docH = Math.max(1, (document.documentElement.scrollHeight || 0) - window.innerHeight);
+        const pct = Math.max(0, Math.min(100, Math.round((scrollY / docH) * 100)));
+        const anyModalOpen = Boolean(document.querySelector('.m3-modal-scrim:not(.hidden)'));
+        const isZen = document.body.classList.contains('zen-mode-active');
+        const show = scrollY > 220 && !anyModalOpen && !isZen;
+        scrollIsland.hidden = !show;
+        scrollIsland.classList.toggle('is-visible', show);
+        if (scrollIslandFill) scrollIslandFill.style.width = `${pct}%`;
+        if (scrollIslandCount) {
+          const openCount = (this.store?.tasks || []).filter(t => !t.completed).length;
+          scrollIslandCount.textContent = `${openCount} open`;
+        }
+      };
+      this.updateScrollIsland = updateScrollIsland;
+      window.addEventListener('scroll', updateScrollIsland, { passive: true });
+      document.getElementById('scroll-island-top-btn')?.addEventListener('click', () => {
+        this.sound.playClick();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      document.getElementById('scroll-island-add-btn')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.openCreateTaskModal();
+      });
+
+      // Universal Mousewheel Ergonomics for ALL Toggle Switches, Dropdowns & Volume Sliders
+      const switchCooldowns = new WeakMap();
+      document.querySelectorAll('.m3-switch').forEach(sw => {
+        sw.addEventListener('wheel', (e) => {
+          const input = sw.querySelector('input[type="checkbox"]');
+          if (!input || input.disabled) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const now = Date.now();
+          if (now - (switchCooldowns.get(input) || 0) < 140) return;
+          switchCooldowns.set(input, now);
+          const nextVal = e.deltaY < 0; // scroll up = ON, scroll down = OFF
+          if (input.checked !== nextVal) {
+            input.checked = nextVal;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }, { passive: false });
+      });
+
+      const selectWheelCooldowns = new WeakMap();
+      document.querySelectorAll('select.m3-native-select, select.clock-task-dropdown').forEach(sel => {
+        if (sel.dataset.wheelBound === '1') return;
+        sel.dataset.wheelBound = '1';
+        sel.addEventListener('wheel', (e) => {
+          if (sel.disabled || sel.options.length <= 1) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const now = Date.now();
+          if (now - (selectWheelCooldowns.get(sel) || 0) < 110) return;
+          selectWheelCooldowns.set(sel, now);
+          const dir = e.deltaY > 0 ? 1 : -1;
+          const nextIdx = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + dir));
+          if (nextIdx !== sel.selectedIndex) {
+            sel.selectedIndex = nextIdx;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }, { passive: false });
+      });
+
+      ['sound-pop-volume', 'pref-master-volume'].forEach(id => {
+        const slider = document.getElementById(id);
+        if (!slider) return;
+        slider.addEventListener('wheel', (e) => {
+          if (slider.disabled) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const step = e.deltaY < 0 ? 5 : -5;
+          const cur = parseInt(slider.value, 10) || 0;
+          const next = Math.max(0, Math.min(100, cur + step));
+          if (next !== cur) {
+            slider.value = String(next);
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }, { passive: false });
+      });
+
+      // Settings Category Rail Switcher
+      const settingsNavBtns = document.querySelectorAll('.settings-nav-btn');
+      const settingsPanes = document.querySelectorAll('.settings-pane');
+      settingsNavBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.settingsTab;
+          this.sound.playClick();
+          settingsNavBtns.forEach(b => {
+            const active = b.dataset.settingsTab === target;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          settingsPanes.forEach(pane => {
+            const active = pane.dataset.settingsPane === target;
+            pane.classList.toggle('active', active);
+            pane.hidden = !active;
+          });
+        });
+      });
+
+      document.getElementById('open-stream-from-settings-btn')?.addEventListener('click', () => {
+        this.sound.playClick();
+        this.customizer?.closeModal?.();
+        this.openStreamModal();
+      });
+      document.getElementById('sync-retry-btn')?.addEventListener('click', () => {
+        this.hideSyncErrorBanner();
+        this.auth?.syncToCloud?.(true);
+      });
+      document.getElementById('sync-error-dismiss-btn')?.addEventListener('click', () => this.hideSyncErrorBanner());
+
       this.dom.openStreamModalBtn?.addEventListener('click', () => this.openStreamModal());
       this.dom.closeStreamModalBtn?.addEventListener('click', () => this.closeStreamModal());
       this.dom.closeStreamDoneBtn?.addEventListener('click', () => this.closeStreamModal());
@@ -5316,6 +6034,13 @@
           || document.activeElement?.isContentEditable;
 
         if (e.key === 'Escape') {
+          const sp = document.getElementById('sound-quick-popover');
+          const sb = document.getElementById('toggle-sound-btn');
+          if (sp && !sp.classList.contains('hidden')) {
+            sp.classList.add('hidden');
+            sb?.setAttribute('aria-expanded', 'false');
+            sb?.classList.remove('is-open');
+          }
           if (document.activeElement === this.dom.searchInput && this.store.searchQuery) {
             this.dom.clearSearchBtn.click();
             return;
@@ -5387,12 +6112,34 @@
               e.preventDefault();
               this.chronoClock.skipBreak();
             }
+          } else if (e.key === '1') {
+            e.preventDefault();
+            this.dom.viewGridBtn?.click();
+          } else if (e.key === '2') {
+            e.preventDefault();
+            this.dom.viewMatrixBtn?.click();
           } else if (e.key === 'z' || e.key === 'Z') {
             e.preventDefault();
             this.toggleZenMode();
           } else if (e.key === 'm' || e.key === 'M') {
             e.preventDefault();
-            this.dom.toggleSoundBtn?.click();
+            const on = this.sound.toggle();
+            const pct = Math.round((this.sound.masterVolume ?? 0.8) * 100);
+            const spPct = document.getElementById('sound-pop-pct');
+            const spMute = document.getElementById('sound-pop-mute-toggle');
+            const spVol = document.getElementById('sound-pop-volume');
+            if (spPct) spPct.textContent = on ? `${pct}%` : 'Muted';
+            if (spMute) spMute.checked = on;
+            if (spVol) spVol.disabled = !on;
+            if (this.customizer) {
+              this.customizer.prefs.masterSound = on;
+              const prefToggle = document.getElementById('pref-master-sound');
+              if (prefToggle) prefToggle.checked = on;
+              this.customizer.savePrefs();
+            }
+            this.dom.soundOnSvg?.classList.toggle('hidden', !on);
+            this.dom.soundOffSvg?.classList.toggle('hidden', on);
+            if (on) this.sound.playClick();
           } else if (e.key === '?') {
             e.preventDefault();
             this.toggleShortcutsModal();
@@ -5404,16 +6151,53 @@
     // ------------------------------------------------------------------------
     // Notification Toast & Modal Routines
     // ------------------------------------------------------------------------
-    showToast(message, icon = 'info') {
+    showToast(message, icon = 'info', options = null) {
       if (!this.dom.frostToast) return;
       this.dom.toastMessage.textContent = message;
       this.dom.toastIcon.textContent = icon;
-      this.dom.frostToast.classList.remove('hidden');
 
+      const actionBtn = document.getElementById('toast-action-btn');
+      if (actionBtn) {
+        if (options && typeof options.onAction === 'function') {
+          actionBtn.textContent = options.actionLabel || 'Undo';
+          actionBtn.classList.remove('hidden');
+          actionBtn.onclick = () => {
+            clearTimeout(this.toastTimer);
+            this.dom.frostToast?.classList.add('hidden');
+            actionBtn.classList.add('hidden');
+            options.onAction();
+          };
+        } else {
+          actionBtn.classList.add('hidden');
+          actionBtn.onclick = null;
+        }
+      }
+
+      this.dom.frostToast.classList.remove('hidden');
       clearTimeout(this.toastTimer);
+      const duration = (options && options.duration) ? options.duration : (options?.onAction ? 6000 : 3200);
       this.toastTimer = setTimeout(() => {
         this.dom.frostToast?.classList.add('hidden');
-      }, 3200);
+        if (actionBtn) {
+          actionBtn.classList.add('hidden');
+          actionBtn.onclick = null;
+        }
+      }, duration);
+    }
+
+    openConfirmDialog({ title, message, confirmLabel = 'Confirm', onConfirm }) {
+      if (!this.dom.confirmModal) {
+        if (typeof onConfirm === 'function') onConfirm();
+        return;
+      }
+      this.dom.confirmModalTitle.textContent = title || 'Confirm';
+      this.dom.confirmModalMessage.textContent = message || '';
+      if (this.dom.confirmModalProceed) {
+        this.dom.confirmModalProceed.textContent = confirmLabel;
+      }
+      this.pendingConfirmAction = 'custom_callback';
+      this.pendingConfirmCallback = onConfirm || null;
+      this.dom.confirmModal.classList.remove('hidden');
     }
 
     promptClearCompleted() {
@@ -5424,7 +6208,7 @@
       }
 
       this.dom.confirmModalTitle.textContent = 'Clear Completed Tasks';
-      this.dom.confirmModalMessage.textContent = `Are you sure you want to permanently delete all ${completedCount} completed tasks? This action cannot be undone.`;
+      this.dom.confirmModalMessage.textContent = completedCount === 1 ? 'Delete 1 completed task? This cannot be undone.' : `Delete all ${completedCount} completed tasks? This cannot be undone.`;
       this.pendingConfirmAction = 'clear_completed';
       this.dom.confirmModal.classList.remove('hidden');
     }
@@ -5493,7 +6277,7 @@
       this.dom.zenSpotlightDesc.textContent = task.description || 'Active focus deliverable sprint in progress.';
 
       this.dom.zenSpotlightMeta.innerHTML = `
-        <span class="m3-assist-chip">${task.category}</span>
+        <span class="m3-assist-chip">${this.escapeHTML(task.category)}</span>
         <span class="m3-priority-badge priority-${task.priority}">${task.priority.toUpperCase()}</span>
         <span class="m3-assist-chip">${task.estimatedMinutes || 25} min target</span>
       `;
@@ -5545,10 +6329,10 @@
         if (this.dom.zenMapFrame) {
           this.dom.zenMapFrame.innerHTML = `
             <div class="osm-map-embed-wrap">
-              <iframe width="100%" height="180" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(task.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed" class="osm-map-iframe" loading="lazy"></iframe>
+              <iframe width="100%" height="180" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(task.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed" class="osm-map-iframe" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>
               <div class="osm-map-bar">
                 <span class="osm-location-text">${this.escapeHTML(task.location)}</span>
-                <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(task.location)}" target="_blank" rel="noopener" class="osm-ext-link">
+                <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(task.location)}" target="_blank" rel="noopener noreferrer" class="osm-ext-link">
                   OpenStreetMap <span class="material-symbols-rounded">open_in_new</span>
                 </a>
               </div>
@@ -5565,9 +6349,9 @@
         this.dom.zenAttachmentsWrap?.classList.remove('hidden');
         if (this.dom.zenAttachmentsList) {
           this.dom.zenAttachmentsList.innerHTML = task.attachments.map(att => `
-            <div class="card-attachment-pill" title="${this.escapeHTML(att.name)} (${att.size})">
+            <div class="card-attachment-pill" title="${this.escapeHTML(att.name)} (${this.escapeHTML(String(att.size || ""))})">
               ${att.dataUrl && att.type && att.type.startsWith('image/') ? `
-                <img src="${att.dataUrl}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
+                <img src="${escapeAttr(sanitizeImageDataUrl(att.dataUrl))}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
               ` : `
                 <span class="material-symbols-rounded">${this.getFileIcon(att.type)}</span>
               `}
@@ -5639,27 +6423,37 @@
     importData(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        this.showToast('Backup file exceeds 5 MB safety limit.', 'error');
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = (event) => {
         try {
           const parsed = JSON.parse(event.target.result);
           if (Array.isArray(parsed.tasks)) {
-            if (confirm(`Restore ${parsed.tasks.length} tasks from backup? This will merge them with your current tasks.`)) {
-              const existingIds = new Set(this.store.tasks.map(t => t.id));
-              let addedCount = 0;
-              parsed.tasks.forEach(t => {
-                if (!existingIds.has(t.id)) {
-                  this.store.tasks.push(t);
-                  existingIds.add(t.id);
-                  addedCount++;
-                }
-              });
-              this.store.saveTasks();
-              this.render();
-              this.sound.playChime();
-              this.showToast(`Restored ${addedCount} tasks from backup.`, 'cloud_done');
-            }
+            const safeTasks = stripUnsafeKeys(parsed.tasks).slice(0, 2000).map(t => this.store.normalizeTask(t)).filter(Boolean);
+            this.openConfirmDialog({
+              title: 'Restore backup',
+              message: `Merge ${safeTasks.length} task${safeTasks.length === 1 ? '' : 's'} from this backup with your current workspace?`,
+              confirmLabel: 'Restore',
+              onConfirm: () => {
+                const existingIds = new Set(this.store.tasks.map(t => t.id));
+                let addedCount = 0;
+                safeTasks.forEach(t => {
+                  if (!existingIds.has(t.id)) {
+                    this.store.tasks.push(t);
+                    existingIds.add(t.id);
+                    addedCount++;
+                  }
+                });
+                this.store.saveTasks();
+                this.render();
+                this.sound.playChime();
+                this.showToast(`Restored ${addedCount} task${addedCount === 1 ? '' : 's'} from backup.`, 'cloud_done');
+              }
+            });
           } else {
             this.showToast('Invalid backup file format.', 'error');
           }
@@ -5681,7 +6475,7 @@
       });
 
       const captions = [
-        'All Horizons',
+        'All dates',
         'Overdue Horizon',
         'Next 6 Hours (Urgent)',
         'Next 24 Hours',
@@ -5961,6 +6755,11 @@
     }
 
     render() {
+      const siCount = document.getElementById('scroll-island-count');
+      if (siCount && this.store) {
+        const openTasks = (this.store.tasks || []).filter(t => !t.completed).length;
+        siCount.textContent = `${openTasks} open`;
+      }
       this.updateFabPosition();
       this.renderMetrics();
       this.renderTimelineBadges();
@@ -6074,7 +6873,7 @@
       card.innerHTML += `
         <div class="card-top-meta">
           <div class="meta-badges">
-            <span class="m3-assist-chip">${task.category}</span>
+            <span class="m3-assist-chip">${this.escapeHTML(task.category)}</span>
             <span class="m3-priority-badge priority-${task.priority}">${task.priority.toUpperCase()}</span>
             ${task.pinned ? `<span class="m3-assist-chip pin-badge" title="Pinned to top"><span class="material-symbols-rounded pin-chip-icon">push_pin</span> Pinned</span>` : ''}
           </div>
@@ -6114,10 +6913,10 @@
             </button>
           </div>
           <div class="card-map-drawer hidden" data-map-drawer="${task.id}">
-            <iframe width="100%" height="160" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(task.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed" loading="lazy"></iframe>
+            <iframe width="100%" height="160" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(task.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>
             <div class="osm-map-bar">
               <span class="osm-location-text">${this.escapeHTML(task.location)}</span>
-              <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(task.location)}" target="_blank" rel="noopener" class="osm-ext-link">
+              <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(task.location)}" target="_blank" rel="noopener noreferrer" class="osm-ext-link">
                 OpenStreetMap <span class="material-symbols-rounded">open_in_new</span>
               </a>
             </div>
@@ -6142,7 +6941,7 @@
           } else {
             return `
               <div class="card-attachments-row">
-                <a href="${task.link}" target="_blank" rel="noopener" class="card-attachment-pill" title="${this.escapeHTML(task.link)}">
+                <a href="${escapeAttr(sanitizeUrl(task.link))}" target="_blank" rel="noopener noreferrer" class="card-attachment-pill" title="${this.escapeHTML(task.link)}">
                   <span class="material-symbols-rounded">link</span>
                   <span>${this.escapeHTML(this.getDomain(task.link))}</span>
                   <span class="material-symbols-rounded" style="font-size:12px;">open_in_new</span>
@@ -6156,14 +6955,14 @@
         ${task.attachments && task.attachments.length > 0 ? `
           <div class="card-attachments-row">
             ${task.attachments.map((att) => `
-              <div class="card-attachment-pill" title="${this.escapeHTML(att.name)} (${att.size})">
+              <div class="card-attachment-pill" title="${this.escapeHTML(att.name)} (${this.escapeHTML(String(att.size || ""))})">
                 ${att.dataUrl && att.type && att.type.startsWith('image/') ? `
-                  <img src="${att.dataUrl}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
+                  <img src="${escapeAttr(sanitizeImageDataUrl(att.dataUrl))}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
                 ` : `
                   <span class="material-symbols-rounded">${this.getFileIcon(att.type)}</span>
                 `}
                 <span class="attachment-name">${this.escapeHTML(att.name)}</span>
-                <span class="attachment-size">(${att.size})</span>
+                <span class="attachment-size">(${this.escapeHTML(String(att.size || ""))})</span>
               </div>
             `).join('')}
           </div>
@@ -6284,6 +7083,26 @@
       });
 
       this.streamClient.init();
+    }
+
+    setTasksLoading(isLoading) {
+      const sk = document.getElementById('tasks-skeleton');
+      if (!sk) return;
+      sk.classList.toggle('hidden', !isLoading);
+      sk.setAttribute('aria-hidden', String(!isLoading));
+    }
+
+    showSyncErrorBanner(message) {
+      const banner = document.getElementById('sync-error-banner');
+      const msgEl = document.getElementById('sync-error-message');
+      if (!banner) return;
+      if (msgEl && message) msgEl.textContent = message;
+      banner.hidden = false;
+    }
+
+    hideSyncErrorBanner() {
+      const banner = document.getElementById('sync-error-banner');
+      if (banner) banner.hidden = true;
     }
 
     openStreamModal() {
@@ -6486,14 +7305,29 @@
       });
 
       card.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
-        if (confirm(`Remove "${task.title}"?`)) {
-          this.sound.playClick();
-          this.store.deleteTask(task.id);
-          if (this.store.boundTask && this.store.boundTask.id === task.id) {
-            this.chronoClock.unbindTask();
+        const snapshot = { ...task };
+        const prevIndex = this.store.tasks.findIndex(t => t.id === task.id);
+        const wasBound = this.store.boundTask && this.store.boundTask.id === task.id;
+        this.sound.playClick();
+        this.store.deleteTask(task.id);
+        if (wasBound) this.chronoClock.unbindTask();
+        this.render();
+        this.showToast(`Removed "${snapshot.title}"`, 'delete', {
+          actionLabel: 'Undo',
+          duration: 6000,
+          onAction: () => {
+            this.store.clearTombstone(snapshot.id);
+            snapshot.updatedAt = Date.now();
+            const insertAt = Math.max(0, Math.min(prevIndex, this.store.tasks.length));
+            this.store.tasks.splice(insertAt, 0, snapshot);
+            this.store.saveTasks();
+            this.auth?.syncTaskToFirestore(snapshot);
+            if (wasBound) this.chronoClock.bindTask(snapshot);
+            this.sound.playClick();
+            this.render();
+            this.showToast(`Restored "${snapshot.title}"`, 'undo');
           }
-          this.render();
-        }
+        });
       });
     }
 
@@ -6501,6 +7335,7 @@
       task.pinned = !task.pinned;
       task.updatedAt = Date.now();
       this.store.saveTasks();
+      this.auth?.syncTaskToFirestore(task);
       this.showToast(task.pinned ? `Pinned "${task.title}" to top` : `Unpinned "${task.title}"`);
       this.render();
     }
@@ -6529,7 +7364,7 @@
       if (this.dom.taskCategorySelect) {
         const currentVal = selectedId || this.dom.taskCategorySelect.value;
         this.dom.taskCategorySelect.innerHTML = categories.map(cat => 
-          `<option value="${cat.id}">${cat.name}</option>`
+          `<option value="${escapeAttr(cat.id)}">${this.escapeHTML(cat.name)}</option>`
         ).join('');
         if (currentVal) this.dom.taskCategorySelect.value = currentVal;
       }
@@ -6539,37 +7374,45 @@
         const currentFilter = this.dom.categoryFilter.value;
         this.dom.categoryFilter.innerHTML = `
           <option value="all">All Categories</option>
-          ${categories.map(cat => `<option value="${cat.id}">${cat.name}</option>`).join('')}
+          ${categories.map(cat => `<option value="${escapeAttr(cat.id)}">${this.escapeHTML(cat.name)}</option>`).join('')}
         `;
         if (currentFilter && (currentFilter === 'all' || categories.some(c => c.id === currentFilter))) {
           this.dom.categoryFilter.value = currentFilter;
         }
       }
 
-      // 3. Customizer Category Chips
+      // 2b. Keep Quick-Add category pill synced if selected category was deleted
+      if (this.quickAddState && categories.length > 0) {
+        const activeCat = categories.find(c => c.id === this.quickAddState.category) || categories[0];
+        this.quickAddState.category = activeCat.id;
+        if (this.dom.quickCatLabel) {
+          this.dom.quickCatLabel.textContent = activeCat.name.split('/')[0].trim();
+        }
+      }
+
+      // 3. Customizer Category Chips (all categories deletable down to last 1)
       if (this.dom.customizerCategoryChips) {
-        this.dom.customizerCategoryChips.innerHTML = categories.map(cat => {
-          const isCustom = this.store.customCategories.some(c => c.id === cat.id);
-          return `
-            <div class="custom-cat-chip">
-              <span class="cat-chip-dot" style="background:${cat.color || '#38bdf8'};"></span>
-              <span>${cat.name}</span>
-              ${isCustom ? `
-                <button type="button" class="cat-chip-delete" data-cat-id="${cat.id}" title="Delete category">
-                  <span class="material-symbols-rounded">close</span>
-                </button>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
+        const canDelete = categories.length > 1;
+        this.dom.customizerCategoryChips.innerHTML = categories.map(cat => `
+          <div class="custom-cat-chip">
+            <span class="cat-chip-dot" style="background:${sanitizeHexColor(cat.color, '#38bdf8')};"></span>
+            <span>${this.escapeHTML(cat.name)}</span>
+            ${canDelete ? `
+              <button type="button" class="cat-chip-delete" data-cat-id="${escapeAttr(cat.id)}" title="Delete ${escapeAttr(cat.name)}" aria-label="Delete ${escapeAttr(cat.name)}">
+                <span class="material-symbols-rounded">close</span>
+              </button>
+            ` : ''}
+          </div>
+        `).join('');
 
         this.dom.customizerCategoryChips.querySelectorAll('.cat-chip-delete').forEach(btn => {
           btn.addEventListener('click', (e) => {
             const catId = e.currentTarget.getAttribute('data-cat-id');
-            if (catId) {
-              this.store.deleteCustomCategory(catId);
+            if (catId && this.store.deleteCustomCategory(catId)) {
+              this.sound.playClick();
               this.populateAllCategorySelects();
-              this.showToast('Category deleted', 'delete');
+              this.render();
+              this.showToast('Category removed', 'delete');
             }
           });
         });
@@ -6582,7 +7425,7 @@
     openCreateTaskModal() {
       this.populateAllCategorySelects();
       this.dom.quickCategoryForm?.classList.add('hidden');
-      this.dom.taskModalHeading.textContent = 'New Task Protocol';
+      this.dom.taskModalHeading.textContent = 'New Task';
       this.dom.editTaskId.value = '';
       this.dom.taskForm.reset();
 
@@ -6613,13 +7456,15 @@
       this.renderPendingSubtasks();
 
       this.dom.taskModal.classList.remove('hidden');
+      const modalForm = this.dom.taskModal.querySelector('.m3-dialog-form, .dialog-body');
+      if (modalForm) modalForm.scrollTop = 0;
       setTimeout(() => this.dom.taskTitleInput.focus(), 100);
     }
 
     openEditTaskModal(task) {
       this.populateAllCategorySelects(task.category);
       this.dom.quickCategoryForm?.classList.add('hidden');
-      this.dom.taskModalHeading.textContent = 'Edit Task Protocol';
+      this.dom.taskModalHeading.textContent = 'Edit Task';
       this.dom.editTaskId.value = task.id;
 
       this.dom.taskTitleInput.value = task.title;
@@ -6845,7 +7690,7 @@
           <div class="osm-map-bar">
             <span class="material-symbols-rounded">link</span>
             <span class="osm-location-text">${this.escapeHTML(url)}</span>
-            <a href="${url}" target="_blank" rel="noopener" class="osm-ext-link">
+            <a href="${escapeAttr(sanitizeUrl(url))}" target="_blank" rel="noopener noreferrer" class="osm-ext-link">
               Open Link <span class="material-symbols-rounded">open_in_new</span>
             </a>
           </div>
@@ -6864,11 +7709,11 @@
 
       this.dom.taskMapPreviewBox.innerHTML = `
         <div class="osm-map-embed-wrap">
-          <iframe width="100%" height="180" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(loc)}&t=&z=14&ie=UTF8&iwloc=&output=embed" class="osm-map-iframe" loading="lazy"></iframe>
+          <iframe width="100%" height="180" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(loc)}&t=&z=14&ie=UTF8&iwloc=&output=embed" class="osm-map-iframe" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>
           <div class="osm-map-bar">
             <span class="material-symbols-rounded">pin_drop</span>
             <span class="osm-location-text">${this.escapeHTML(loc)}</span>
-            <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(loc)}" target="_blank" rel="noopener" class="osm-ext-link">
+            <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(loc)}" target="_blank" rel="noopener noreferrer" class="osm-ext-link">
               OpenStreetMap <span class="material-symbols-rounded">open_in_new</span>
             </a>
           </div>
@@ -7029,12 +7874,12 @@
         li.className = 'attachment-chip';
         li.innerHTML = `
           ${att.dataUrl && att.type.startsWith('image/') ? `
-            <img src="${att.dataUrl}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
+            <img src="${escapeAttr(sanitizeImageDataUrl(att.dataUrl))}" class="attachment-thumb" alt="${this.escapeHTML(att.name)}">
           ` : `
             <span class="material-symbols-rounded" style="font-size:16px;">${this.getFileIcon(att.type)}</span>
           `}
           <span class="attachment-name">${this.escapeHTML(att.name)}</span>
-          <span class="attachment-size">${att.size}</span>
+          <span class="attachment-size">${this.escapeHTML(String(att.size || ""))}</span>
           <button type="button" class="attachment-remove-btn" title="Remove attachment" data-att-idx="${idx}">
             <span class="material-symbols-rounded" style="font-size:14px;">close</span>
           </button>
@@ -7136,11 +7981,25 @@
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
+  const bootFrostApp = () => {
+    try {
       window.frostApp = new FrostApp();
-    });
+    } catch (err) {
+      console.error('Dodado startup error:', err);
+      const loader = document.getElementById('m3-expressive-loader');
+      if (loader) loader.style.display = 'none';
+      const banner = document.getElementById('sync-error-banner');
+      const msg = document.getElementById('sync-error-message');
+      if (banner && msg) {
+        msg.textContent = 'Startup warning: ' + (err && err.message ? err.message : String(err));
+        banner.hidden = false;
+      }
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootFrostApp);
   } else {
-    window.frostApp = new FrostApp();
+    bootFrostApp();
   }
 })();

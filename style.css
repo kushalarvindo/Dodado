@@ -573,6 +573,10 @@ body[data-pitch-black="true"] ::-webkit-scrollbar-thumb:hover {
   background: var(--md-sys-color-primary);
 }
 
+html {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-family-base);
   background-color: var(--md-sys-color-surface-dim);
@@ -581,7 +585,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .material-symbols-rounded {
@@ -2855,7 +2859,7 @@ input[type="checkbox"]:checked::after,
   background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  z-index: 1000;
+  z-index: 1100;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3751,7 +3755,7 @@ input[type="checkbox"]:checked::after,
    -------------------------------------------------------------------------- */
 body.zen-mode-active {
   overflow-y: auto !important;
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
 }
 
@@ -7416,4 +7420,3740 @@ body[data-pitch-black="true"] .vault-compact-btn:hover {
   font-size: 0.74rem;
   color: var(--md-sys-color-outline);
   margin-right: auto;
+}
+
+/* ==========================================================================
+   DODADO UI/UX PRO MAX DESIGN SYSTEM (V3)
+   Sources: UI/UX Pro Max (pro-rules), Vercel Web Interface Guidelines, M3 Dark
+   Dials: Variance=3 (Symmetrical) | Motion=4 (Crisp) | Density=6 (Balanced)
+   Strict 4/8px Rhythm • WCAG AA >=4.5:1 Dark Contrast • Optical Hairlines
+   ========================================================================== */
+
+:root {
+  /* Luminance-Stepped Surface Hierarchy */
+  --surface-canvas: #090a0f;
+  --surface-low: #10121a;
+  --surface-mid: #161923;
+  --surface-high: #1d212e;
+  --surface-hover: #242938;
+
+  /* Crisp Separators & Optical Top-Edge Highlights */
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.14);
+  --optical-top: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+
+  /* WCAG AA Verified Dark-Mode Text Tokens (>= 4.5:1 on #161923) */
+  --text-primary: #f2f4fa;      /* ~15.8:1 */
+  --text-secondary: #aeb6cb;    /* ~8.1:1  */
+  --text-muted: #8b93a8;        /* ~5.4:1  */
+
+  /* Strict 4/8px Spacing Scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Consistent Icon Size Tokens */
+  --icon-xs: 14px;
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon-lg: 20px;
+
+  /* Shared Motion Tokens */
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --dur-press: 110ms;
+  --dur-hover: 160ms;
+  --dur-panel: 220ms;
+}
+
+/* Global Typography, Tabular Numerals & Safe Scroll Clearance */
+html {
+  scroll-padding-top: 84px;
+}
+
+body {
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, .card-headline, .dialog-heading {
+  text-wrap: balance;
+}
+
+p, .card-description, .toggle-row-sub {
+  text-wrap: pretty;
+}
+
+.pill-score,
+.chip-badge,
+.quadrant-count-badge,
+.digital-time-readout,
+.daily-stats-value,
+.clock-digital-time,
+.card-deadline-text,
+.subtask-progress-text,
+.lap-time,
+.lap-delta,
+#discipline-val,
+#clock-digital-display,
+#mobile-fab-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible Keyboard Focus & Sticky Header Clearance */
+button,
+input,
+select,
+textarea,
+a,
+[tabindex] {
+  scroll-margin-top: 84px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+/* Stable Tactile Press Feedback (No Layout Shift) */
+button:not(:disabled):active {
+  opacity: 0.9;
+  transition-duration: var(--dur-press);
+}
+
+/* App Shell: Safe-Area Aware + Generous Bottom Clearance */
+.m3-app-shell {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top, 0px) var(--sp-6) calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Inline Error Recovery & System Notices */
+.app-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: 10px var(--sp-5);
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--surface-mid);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-primary);
+}
+.app-notice[hidden] {
+  display: none;
+}
+.app-notice-error {
+  background: rgba(104, 18, 21, 0.42);
+  border-bottom-color: rgba(255, 180, 171, 0.32);
+  color: #ffdad6;
+}
+.app-notice-error .material-symbols-rounded {
+  font-size: var(--icon-md);
+  color: var(--md-sys-color-error);
+}
+.notice-action-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-hover) var(--ease-ui);
+}
+.notice-action-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.notice-dismiss-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.8;
+  padding: 2px 6px;
+}
+.notice-dismiss-btn:hover {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   2. MAIN WORKSPACE & CHRONO SPLIT (8px Rhythm + Optical Surfaces)
+   ========================================================================== */
+.m3-main-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+.m3-workspace-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.m3-workspace-container {
+  padding-bottom: 64px;
+}
+
+/* Workspace Heading + Symmetrical Inline New Task CTA */
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+
+.workspace-heading h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.workspace-heading p {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 2px 0 0;
+}
+
+.workspace-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.m3-workspace-new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(var(--primary-rgb), 0.34);
+  background: rgba(var(--primary-rgb), 0.14);
+  color: var(--md-sys-color-primary);
+  font-family: var(--font-family-base);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--optical-top);
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui);
+}
+
+.m3-workspace-new-btn:hover {
+  background: rgba(var(--primary-rgb), 0.22);
+  border-color: rgba(var(--primary-rgb), 0.5);
+}
+
+.m3-workspace-new-btn .material-symbols-rounded {
+  font-size: var(--icon-md);
+}
+
+.m3-workspace-new-btn kbd {
+  font-family: var(--font-family-mono);
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(var(--primary-rgb), 0.3);
+  color: var(--md-sys-color-primary);
+}
+
+/* 0-CLS Skeleton Loading State */
+.tasks-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+.tasks-skeleton-grid.hidden {
+  display: none;
+}
+.skeleton-card {
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 180px;
+}
+.sk-line {
+  height: 12px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%);
+  background-size: 200% 100%;
+  animation: skShimmer 1.4s infinite linear;
+}
+.sk-lg { height: 18px; }
+.sk-btn { height: 36px; margin-top: auto; border-radius: 12px; }
+.sk-w-40 { width: 40%; }
+.sk-w-50 { width: 50%; }
+.sk-w-60 { width: 60%; }
+.sk-w-75 { width: 75%; }
+.sk-w-80 { width: 80%; }
+.sk-w-100 { width: 100%; }
+
+/* ==========================================================================
+   3. TIMELINE CARD, UNIFIED 40PX TOOLBAR & COMMAND-STYLE QUICK-ADD BAR
+   ========================================================================== */
+.m3-timeline-card {
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  padding: var(--sp-4) var(--sp-5);
+  box-shadow: var(--optical-top);
+}
+
+.m3-timeline-card .card-headline-row {
+  margin-bottom: var(--sp-3);
+}
+
+.m3-timeline-card .headline-texts h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.m3-timeline-card .headline-caption {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.m3-decay-scrubber-pill {
+  background: var(--surface-mid);
+  border: 1px solid var(--hairline);
+  padding: 4px 12px;
+  gap: var(--sp-2);
+}
+
+.m3-milestone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.m3-milestone-chips .m3-chip {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-mid);
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui), color var(--dur-hover) var(--ease-ui);
+}
+
+.m3-milestone-chips .m3-chip:hover {
+  background: var(--surface-high);
+  border-color: var(--hairline-strong);
+  color: var(--text-primary);
+  transform: none;
+}
+
+.m3-milestone-chips .m3-chip.active {
+  background: rgba(var(--primary-rgb), 0.16);
+  border-color: rgba(var(--primary-rgb), 0.36);
+  color: var(--md-sys-color-primary);
+}
+
+/* Toolbar Row: Unified 40px Height & Clean Alignment */
+.m3-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.m3-search-bar {
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  border-radius: 9999px;
+  height: 40px;
+  min-width: 220px;
+  flex: 1 1 220px;
+  box-shadow: var(--optical-top);
+  transition: border-color var(--dur-hover) var(--ease-ui), box-shadow var(--dur-hover) var(--ease-ui);
+}
+
+.m3-search-bar input {
+  color: var(--text-primary);
+  font-size: 0.84rem;
+}
+
+.m3-search-bar input::placeholder {
+  color: var(--text-muted);
+}
+
+.m3-search-bar:focus-within {
+  border-color: rgba(var(--primary-rgb), 0.5);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.12);
+}
+
+.m3-status-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.m3-filter-chip {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui), color var(--dur-hover) var(--ease-ui);
+}
+
+.m3-filter-chip:hover {
+  background: var(--surface-high);
+  color: var(--text-primary);
+}
+
+.m3-filter-chip.active {
+  background: rgba(var(--primary-rgb), 0.16);
+  border-color: rgba(var(--primary-rgb), 0.36);
+  color: var(--md-sys-color-primary);
+}
+
+.m3-selectors-group {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.m3-selectors-group .m3-native-select {
+  height: 38px;
+  font-size: 0.8rem;
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  border-radius: 9999px;
+  padding: 0 30px 0 14px;
+}
+
+/* Command-Style Quick-Add Bar */
+.m3-quick-add-wrapper {
+  margin-bottom: var(--sp-4);
+}
+
+.m3-quick-add-bar {
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  gap: var(--sp-2);
+  box-shadow: var(--optical-top);
+  transition: border-color var(--dur-hover) var(--ease-ui), box-shadow var(--dur-hover) var(--ease-ui);
+}
+
+.m3-quick-add-bar:focus-within {
+  border-color: rgba(var(--primary-rgb), 0.48);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.11);
+}
+
+.quick-add-input {
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.quick-add-input::placeholder {
+  color: var(--text-muted);
+}
+
+.quick-pill-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-mid);
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui), color var(--dur-hover) var(--ease-ui);
+}
+
+.quick-pill-btn:hover {
+  background: var(--surface-high);
+  border-color: var(--hairline-strong);
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   4. TASK CARDS & 4-BOX MATRIX (Zero Cracks • Crisp Semantic Borders • Stable)
+   ========================================================================== */
+.card-crack-layer,
+.m3-task-card.decay-2 .card-crack-layer,
+.m3-task-card.decay-3 .card-crack-layer {
+  display: none;
+  opacity: 0;
+  background-image: none;
+}
+
+.m3-tasks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: var(--sp-4);
+  align-items: stretch;
+}
+
+.m3-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  align-items: stretch;
+}
+
+.m3-matrix-quadrant {
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  padding: var(--sp-4);
+  box-shadow: var(--optical-top);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 224px;
+}
+
+.quadrant-overdue {
+  border-color: rgba(255, 180, 171, 0.24);
+  background: linear-gradient(180deg, rgba(104, 18, 21, 0.16) 0%, var(--surface-low) 112px);
+}
+
+.quadrant-cracking {
+  border-color: rgba(255, 183, 124, 0.24);
+  background: linear-gradient(180deg, rgba(93, 53, 5, 0.16) 0%, var(--surface-low) 112px);
+}
+
+.quadrant-pristine {
+  border-color: rgba(var(--primary-rgb), 0.22);
+  background: linear-gradient(180deg, rgba(var(--primary-rgb), 0.07) 0%, var(--surface-low) 112px);
+}
+
+.quadrant-completed {
+  border-color: rgba(166, 240, 186, 0.2);
+  background: linear-gradient(180deg, rgba(0, 83, 39, 0.14) 0%, var(--surface-low) 112px);
+}
+
+.quadrant-header {
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.quadrant-title-group h4 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.quadrant-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.m3-task-card {
+  background: var(--surface-mid);
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  padding: var(--sp-4) var(--sp-5);
+  box-shadow: var(--optical-top);
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui), box-shadow var(--dur-hover) var(--ease-ui);
+}
+
+.m3-task-card:hover {
+  background: var(--surface-high);
+  border-color: var(--hairline-strong);
+  transform: none;
+  box-shadow: var(--optical-top), 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+/* Crisp 3px Semantic Left Accents (No Cracked-Ice Artifacts) */
+.m3-task-card.decay-2 {
+  border-left: 3px solid var(--md-sys-color-tertiary);
+  background: linear-gradient(90deg, rgba(255, 183, 124, 0.06) 0%, var(--surface-mid) 36%);
+}
+
+.m3-task-card.decay-3 {
+  border-left: 3px solid var(--md-sys-color-error);
+  background: linear-gradient(90deg, rgba(255, 180, 171, 0.07) 0%, var(--surface-mid) 36%);
+}
+
+.m3-task-card.is-completed {
+  opacity: 0.68;
+  border-left: 3px solid var(--md-sys-color-success);
+}
+
+.m3-task-card.is-completed:hover {
+  opacity: 0.9;
+}
+
+.card-headline {
+  font-size: 0.98rem;
+  font-weight: 650;
+  line-height: 1.38;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.card-description {
+  font-size: 0.84rem;
+  line-height: 1.52;
+  color: var(--text-secondary);
+  max-width: 65ch;
+}
+
+.card-meta-row,
+.card-deadline-row {
+  color: var(--text-secondary);
+}
+
+.subtask-progress-text {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+/* Desktop uses the clean inline workspace header "+ New Task [N]" button — hide duplicate floating FAB on desktop so it NEVER blocks cards */
+#bottom-new-task-fab.m3-bottom-action-fab {
+  display: none;
+  left: auto;
+  right: var(--sp-4);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--surface-high);
+  border: 1px solid rgba(var(--primary-rgb), 0.36);
+  box-shadow: var(--optical-top), 0 10px 28px rgba(0, 0, 0, 0.48);
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui);
+}
+
+#bottom-new-task-fab.m3-bottom-action-fab:hover {
+  background: rgba(var(--primary-rgb), 0.18);
+  border-color: rgba(var(--primary-rgb), 0.56);
+  transform: none;
+}
+
+/* ==========================================================================
+   5. CHRONO SUITE SIDEBAR (Machined Precision, Zero Clipping)
+   ========================================================================== */
+.m3-clock-sidebar {
+  position: sticky;
+  top: 84px;
+}
+
+.clock-sidebar-card {
+  background: var(--surface-low);
+  border: 1px solid var(--hairline);
+  border-radius: 22px;
+  padding: var(--sp-4);
+  box-shadow: var(--optical-top);
+  gap: var(--sp-3);
+}
+
+.clock-mode-tabs {
+  background: var(--surface-canvas);
+  border: 1px solid var(--hairline);
+  border-radius: 9999px;
+  padding: 3px;
+}
+
+.chrono-tab-btn {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.chrono-tab-btn.active {
+  background: rgba(var(--primary-rgb), 0.16);
+  color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), 0.28);
+}
+
+.clock-task-binding {
+  background: var(--surface-mid);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.clock-task-binding .binding-label {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+}
+
+.clock-dial-container {
+  padding: 4px 0;
+}
+.clock-dial-container .dial-interaction-wrapper,
+.clock-dial-container svg.chrono-svg {
+  max-width: 196px;
+  max-height: 196px;
+}
+.soundscape-chips-row {
+  align-items: stretch;
+}
+.soundscape-chip,
+.tick-toggle-btn {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.clock-presets-grid {
+  gap: var(--sp-2);
+}
+
+.clock-preset-chip {
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-mid);
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui), color var(--dur-hover) var(--ease-ui);
+}
+
+.clock-preset-chip:hover {
+  background: var(--surface-high);
+  border-color: var(--hairline-strong);
+  color: var(--text-primary);
+  transform: none;
+}
+
+/* ==========================================================================
+   6. SYMMETRICAL MODALS & ZERO SPURIOUS SCROLLBARS
+   ========================================================================== */
+.m3-modal-scrim {
+  background: rgba(4, 5, 10, 0.76);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: var(--sp-5);
+}
+
+.m3-dialog {
+  background: var(--surface-low);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 22px;
+  box-shadow: var(--optical-top), 0 28px 72px rgba(0, 0, 0, 0.72);
+  max-height: calc(100vh - 40px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.m3-dialog .dialog-header {
+  padding: var(--sp-5) var(--sp-6) var(--sp-4);
+  border-bottom: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+
+.m3-dialog .dialog-heading {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.m3-dialog .dialog-subtitle {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.m3-dialog .dialog-body,
+.m3-dialog .account-dialog-body,
+.m3-dialog .ai-dialog-body,
+.m3-dialog .customizer-body {
+  padding: var(--sp-5) var(--sp-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.m3-dialog .dialog-actions-footer {
+  padding: var(--sp-4) var(--sp-6) var(--sp-5);
+  border-top: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+
+.account-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.vault-compact-btn {
+  height: 42px;
+  border-radius: 12px;
+  background: var(--surface-mid);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background var(--dur-hover) var(--ease-ui), border-color var(--dur-hover) var(--ease-ui);
+}
+
+.vault-compact-btn:hover {
+  background: var(--surface-high);
+  border-color: var(--hairline-strong);
+  transform: none;
+}
+
+/* ==========================================================================
+   7. PITCH BLACK OLED HARMONY
+   ========================================================================== */
+body[data-pitch-black="true"] .m3-top-app-bar {
+  background: rgba(0, 0, 0, 0.95);
+  border-bottom-color: rgba(var(--primary-rgb), 0.2);
+}
+
+body[data-pitch-black="true"] .m3-timeline-card,
+body[data-pitch-black="true"] .m3-matrix-quadrant,
+body[data-pitch-black="true"] .clock-sidebar-card,
+body[data-pitch-black="true"] .m3-search-bar,
+body[data-pitch-black="true"] .m3-quick-add-bar,
+body[data-pitch-black="true"] .app-bar-icon-cluster,
+body[data-pitch-black="true"] .m3-dialog {
+  background: #05070a;
+  border-color: rgba(var(--primary-rgb), 0.2);
+}
+
+body[data-pitch-black="true"] .m3-task-card,
+body[data-pitch-black="true"] .vault-compact-btn {
+  background: #0a0c10;
+  border-color: rgba(var(--primary-rgb), 0.2);
+}
+
+body[data-pitch-black="true"] .m3-task-card:hover,
+body[data-pitch-black="true"] .vault-compact-btn:hover {
+  background: #10131a;
+  border-color: rgba(var(--primary-rgb), 0.36);
+}
+
+/* ==========================================================================
+   8. RESPONSIVE BREAKPOINTS & MOBILE TOUCH TARGETS (>= 44px)
+   ========================================================================== */
+@media (max-width: 1120px) {
+  .m3-main-layout {
+    grid-template-columns: 1fr;
+  }
+  .m3-clock-sidebar {
+    position: fixed;
+    top: 0;
+  }
+  .m3-top-app-bar {
+    grid-template-columns: auto 1fr auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .m3-app-shell {
+    padding: env(safe-area-inset-top, 0px) var(--sp-4) calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .m3-top-app-bar {
+    margin: 0 calc(var(--sp-4) * -1) var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--sp-2);
+  }
+  .m3-matrix-grid,
+  .tasks-skeleton-grid,
+  .account-vault-grid {
+    grid-template-columns: 1fr;
+  }
+  #bottom-new-task-fab.m3-bottom-action-fab {
+    display: inline-flex;
+    left: var(--sp-4);
+    right: auto;
+    width: max-content;
+    bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .app-bar-icon-cluster .m3-icon-button,
+  .m3-filter-chip,
+  .m3-milestone-chips .m3-chip,
+  .quick-pill-btn {
+    min-height: 44px;
+  }
+  .app-bar-icon-cluster .m3-icon-button {
+    min-width: 44px;
+  }
+}
+
+/* ==========================================================================
+   9. REDUCED MOTION ACCESSIBILITY (UI/UX Pro Max Pre-Delivery Checklist)
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* ==========================================================================
+   TOP BAR MATTE MONOCHROME PASS (V3.3 — 100% SELF-CONTAINED FLEX LAYOUT)
+   Explicit Flex Row • Zero Wrapping • Zero Stacking • Matte Blur-Only Chrome
+   ========================================================================== */
+.m3-top-app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 16px;
+  margin: 0 calc(var(--sp-6) * -1) var(--sp-6);
+  padding: 12px var(--sp-6);
+  min-height: 62px;
+  background: rgba(13, 15, 21, 0.78);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.m3-top-app-bar::after {
+  display: none;
+}
+
+/* Left: Matte Monochrome Brand Emblem & Wordmark */
+.m3-top-app-bar .app-bar-start {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.m3-top-app-bar .m3-logo-avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: #171a24;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #f2f4fa;
+  box-shadow: none;
+}
+
+.m3-top-app-bar .app-bar-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.m3-top-app-bar .m3-title-headline {
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  white-space: nowrap;
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #f2f4fa;
+}
+
+.m3-top-app-bar .m3-title-sub {
+  display: none;
+}
+
+/* Center: Flat Matte Monochrome Switcher with Sliding Pill */
+.m3-top-app-bar .m3-segmented-button-container {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  background: #131620;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  box-shadow: none;
+}
+
+.m3-top-app-bar .m3-segment-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: #8b93a8;
+  transition: color var(--dur-hover) var(--ease-ui), background var(--dur-hover) var(--ease-ui);
+}
+
+.m3-top-app-bar .m3-segment-btn .material-symbols-rounded {
+  font-size: 16px;
+}
+
+.m3-top-app-bar .m3-segment-btn:hover {
+  color: #f2f4fa;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.m3-top-app-bar .m3-segment-btn.active {
+  background: #202433;
+  color: #f2f4fa;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+}
+
+/* Right: Strictly Horizontal Single-Row Quiet Monochrome Utilities */
+.m3-top-app-bar .app-bar-end {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.m3-top-app-bar .m3-discipline-pill {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  height: 32px;
+  padding: 0 6px;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 8px;
+}
+
+.m3-top-app-bar .m3-discipline-pill .pill-label,
+.m3-top-app-bar .m3-discipline-pill .pill-track {
+  display: none;
+}
+
+.m3-top-app-bar .m3-discipline-pill .pill-icon {
+  color: #9aa2b8;
+  opacity: 1;
+  font-size: 16px;
+}
+
+.m3-top-app-bar .m3-discipline-pill .pill-score {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #d6dbe8;
+}
+
+/* Borderless Horizontal Monochrome Utility Icons */
+.m3-top-app-bar .app-bar-icon-cluster {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 10px;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.m3-top-app-bar .app-bar-icon-cluster .m3-icon-button,
+.m3-top-app-bar .app-bar-icon-cluster .ai-bridge-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #9aa2b8;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.m3-top-app-bar .app-bar-icon-cluster .m3-icon-button .material-symbols-rounded,
+.m3-top-app-bar .app-bar-icon-cluster .ai-bridge-trigger-btn .material-symbols-rounded {
+  font-size: 18px;
+}
+
+.m3-top-app-bar .app-bar-icon-cluster .m3-icon-button:hover,
+.m3-top-app-bar .app-bar-icon-cluster .ai-bridge-trigger-btn:hover {
+  background: #1b1f2c;
+  color: #f2f4fa;
+  transform: none;
+}
+
+/* Streamlined Horizontal Matte Account Trigger */
+.m3-top-app-bar .m3-auth-pill {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 34px;
+  padding: 0 10px 0 4px;
+  gap: 8px;
+  background: #131620;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 9999px;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.m3-top-app-bar .m3-auth-pill:hover {
+  background: #1b1f2c;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.m3-top-app-bar .auth-pill-avatar {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  background: #202433;
+  color: #d6dbe8;
+}
+
+.m3-top-app-bar .auth-pill-info {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.m3-top-app-bar .auth-pill-badge {
+  display: none;
+}
+
+.m3-top-app-bar .auth-pill-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #edf0f7;
+  max-width: 108px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m3-top-app-bar .sync-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  gap: 0;
+}
+
+.m3-top-app-bar .sync-status-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.m3-top-app-bar #install-app-btn {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: #171a24;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e6eaf4;
+}
+
+.m3-top-app-bar #install-app-btn[hidden] {
+  display: none;
+}
+
+.m3-top-app-bar #install-app-btn:hover {
+  background: #202433;
+}
+
+/* Pitch Black OLED Matte Blur Override */
+body[data-pitch-black="true"] .m3-top-app-bar {
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+body[data-pitch-black="true"] .m3-top-app-bar .m3-logo-avatar,
+body[data-pitch-black="true"] .m3-top-app-bar .m3-segmented-button-container,
+body[data-pitch-black="true"] .m3-top-app-bar .m3-auth-pill {
+  background: #0a0c10;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+body[data-pitch-black="true"] .m3-top-app-bar .m3-segment-btn.active {
+  background: #161922;
+  color: #ffffff;
+}
+body[data-pitch-black="true"] .m3-top-app-bar .app-bar-icon-cluster {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+@media (max-width: 820px) {
+  .m3-top-app-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .m3-top-app-bar .app-bar-icon-cluster {
+    border: none;
+    padding: 0;
+  }
+}
+
+/* ==========================================================================
+   HUMANIZED 2-COLUMN CATEGORIZED SETTINGS MODAL (V4)
+   Calm Left Rail • Single-Category Stage • Zero Vertical Bloat
+   ========================================================================== */
+.settings-dialog-v4 {
+  width: min(760px, calc(100vw - 32px));
+  max-width: 760px;
+  height: min(600px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: #10121a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72);
+}
+
+.settings-header-v4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+}
+
+.settings-header-v4 h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f2f4fa;
+  margin: 0;
+}
+
+.settings-header-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: #8b93a8;
+}
+
+.settings-shell {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 12px;
+  background: #0c0e14;
+  border-right: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+.settings-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #8b93a8;
+  font-family: var(--font-family-base);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.settings-nav-btn .material-symbols-rounded {
+  font-size: 18px;
+  opacity: 0.85;
+}
+
+.settings-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.045);
+  color: #e6eaf4;
+}
+
+.settings-nav-btn.active {
+  background: #1a1e2a;
+  color: #f2f4fa;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.settings-stage.customizer-body {
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.settings-pane[hidden] {
+  display: none;
+}
+
+.settings-pane-head {
+  margin-bottom: 18px;
+}
+
+.settings-pane-head h4 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #f2f4fa;
+  margin: 0 0 3px;
+}
+
+.settings-pane-head p {
+  font-size: 0.8rem;
+  color: #8b93a8;
+  margin: 0;
+}
+
+.settings-block-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #8b93a8;
+  letter-spacing: 0.02em;
+  margin: 18px 0 8px;
+}
+
+.settings-oled-row.pitch-black-master-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 4px;
+}
+
+.settings-theme-grid.theme-palettes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-theme-grid .theme-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.settings-theme-grid .custom-theme-card {
+  grid-column: 1 / -1;
+}
+
+.settings-font-grid.font-switcher-group {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-font-grid .font-chip {
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.settings-needle-grid.needle-styles-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.settings-group {
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.settings-group .customizer-toggle-row {
+  padding: 12px 14px;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 14px;
+}
+
+.settings-group .customizer-toggle-row:last-child {
+  border-bottom: none;
+}
+
+.settings-group .toggle-row-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #edf0f7;
+}
+
+.settings-group .toggle-row-sub,
+.settings-group .toggle-row-desc {
+  display: block;
+  font-size: 0.75rem;
+  color: #8b93a8;
+  margin-top: 2px;
+}
+
+.settings-cats-box {
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.settings-footer-v4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: #0d0f16;
+  flex-shrink: 0;
+}
+
+/* Pitch Black OLED Harmony for Settings V4 */
+body[data-pitch-black="true"] .settings-dialog-v4 {
+  background: #05070a;
+}
+body[data-pitch-black="true"] .settings-nav,
+body[data-pitch-black="true"] .settings-footer-v4 {
+  background: #000000;
+}
+body[data-pitch-black="true"] .settings-group,
+body[data-pitch-black="true"] .settings-cats-box,
+body[data-pitch-black="true"] .settings-oled-row.pitch-black-master-card,
+body[data-pitch-black="true"] .settings-theme-grid .theme-card,
+body[data-pitch-black="true"] .settings-font-grid .font-chip {
+  background: #0a0c10;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+@media (max-width: 680px) {
+  .settings-dialog-v4 {
+    height: min(86vh, 660px);
+  }
+  .settings-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 10px 14px;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .settings-nav-btn {
+    width: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .settings-theme-grid.theme-palettes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-font-grid.font-switcher-group {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+
+/* ==========================================================================
+   SETTINGS V4.1 VISUAL REFINEMENT PASS
+   Crisp Proportions • Single-Row Custom Accent • Uniform Select & Toggle Rows
+   ========================================================================== */
+.settings-dialog-v4 {
+  width: min(820px, calc(100vw - 32px));
+  max-width: 820px;
+  height: min(560px, calc(100vh - 56px));
+}
+
+.settings-header-v4 {
+  padding: 16px 22px 14px;
+}
+
+.settings-nav {
+  padding: 14px 10px;
+  gap: 3px;
+}
+
+.settings-nav-btn {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 0.83rem;
+}
+
+.settings-stage.customizer-body {
+  padding: 20px 24px 22px;
+}
+
+.settings-pane-head {
+  margin-bottom: 14px;
+}
+
+.settings-block-label {
+  margin: 14px 0 8px;
+  text-transform: uppercase;
+  font-size: 0.69rem;
+  letter-spacing: 0.06em;
+  color: #7c8499;
+}
+
+/* Uniform Compact Accent Tiles */
+.settings-theme-grid.theme-palettes-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-theme-grid .theme-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: none;
+  transition: background 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.settings-theme-grid .theme-card:hover {
+  background: #1a1e2c;
+  border-color: rgba(255, 255, 255, 0.14);
+  transform: none;
+}
+
+.settings-theme-grid .theme-card.active {
+  background: #1c2030;
+  border-color: rgba(var(--primary-rgb), 0.45);
+}
+
+.settings-theme-grid .theme-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #e8ecf6;
+}
+
+.settings-theme-grid .theme-check {
+  margin-left: auto;
+  font-size: 16px;
+}
+
+/* Clean Single-Row Custom Accent Bar */
+.settings-theme-grid .custom-theme-card {
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+}
+
+.settings-theme-grid .custom-theme-card .theme-info {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.settings-theme-grid .custom-theme-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.settings-theme-grid .custom-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.settings-theme-grid .custom-hex-input {
+  width: 84px;
+  height: 30px;
+  font-size: 0.78rem;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+/* Clean Symmetrical Font Cards */
+.settings-font-grid .font-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: 8px 6px;
+  border-radius: 11px;
+  transition: background 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.settings-font-grid .font-chip:hover {
+  background: #1a1e2c;
+  border-color: rgba(255, 255, 255, 0.14);
+  transform: none;
+}
+
+.settings-font-grid .font-chip.active {
+  background: #1c2030;
+  border-color: rgba(var(--primary-rgb), 0.45);
+}
+
+.settings-font-grid .font-preview {
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+
+.settings-font-grid .font-label {
+  font-size: 0.72rem;
+  color: #aeb6cb;
+}
+
+/* Uniform Grouped Rows, Selects & Sliders */
+.settings-group .customizer-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 11px 16px;
+}
+
+.settings-group .m3-native-select {
+  height: 34px;
+  min-width: 158px;
+  font-size: 0.8rem;
+  border-radius: 9px;
+  background: #1b1f2c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #edf0f7;
+  padding: 0 28px 0 11px;
+}
+
+.settings-group .slider-wrapper {
+  width: 148px;
+  flex-shrink: 0;
+}
+
+.settings-footer-v4 {
+  padding: 12px 22px;
+}
+
+.settings-footer-v4 .m3-text-button {
+  font-size: 0.8rem;
+  color: #8b93a8;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.settings-footer-v4 .m3-text-button:hover {
+  color: #f2f4fa;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.settings-footer-v4 .m3-filled-button {
+  height: 36px;
+  padding: 0 18px;
+  font-size: 0.82rem;
+  border-radius: 9999px;
+}
+
+
+/* ==========================================================================
+   V4.2 INTERACTION CRAFT: SOUND POPOVER • DROPDOWN CHEVRONS • CATEGORY X • HOVERS
+   ========================================================================== */
+
+/* 1. Restore Crisp Chevron Icons on ALL Native Dropdowns */
+.m3-native-select,
+.m3-selectors-group .m3-native-select,
+.settings-group .m3-native-select,
+.clock-task-dropdown {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239aa2b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 14px 14px;
+  padding-right: 32px;
+  cursor: pointer;
+  transition: border-color 150ms var(--ease-ui), background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+}
+
+.m3-native-select:hover,
+.m3-selectors-group .m3-native-select:hover,
+.settings-group .m3-native-select:hover,
+.clock-task-dropdown:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background-color: #1f2433;
+}
+
+/* 2. Crisp Top-Right Settings Close X Icon */
+.settings-header-v4 #close-customizer-modal-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #b8c0d4;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.settings-header-v4 #close-customizer-modal-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.settings-header-v4 #close-customizer-modal-btn .material-symbols-rounded {
+  font-size: 18px;
+}
+
+/* 3. Category Chips & Crisp X Delete Button */
+.custom-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border-radius: 9999px;
+  background: #1a1e2b;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #e6eaf4;
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: border-color 140ms var(--ease-ui), background 140ms var(--ease-ui);
+}
+
+.custom-cat-chip:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: #202536;
+}
+
+.cat-chip-delete {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: #9aa2b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.cat-chip-delete .material-symbols-rounded {
+  font-size: 14px;
+}
+
+.cat-chip-delete:hover {
+  background: rgba(255, 180, 171, 0.2);
+  color: #ffb4ab;
+}
+
+/* 4. Top-Bar Floating Sound & Volume Popover */
+.sound-popover-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.m3-top-app-bar .app-bar-icon-cluster #toggle-sound-btn.is-open {
+  background: #1f2433;
+  color: #ffffff;
+}
+
+.sound-quick-popover {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -24px;
+  width: 256px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(16, 18, 26, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sound-quick-popover.hidden {
+  display: none;
+}
+
+.sound-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sound-pop-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sound-pop-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #f2f4fa;
+}
+
+.sound-pop-pct {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #9aa2b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.sound-pop-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sound-pop-vol-icon {
+  font-size: 16px;
+  color: #8b93a8;
+  flex-shrink: 0;
+}
+
+.sound-pop-range {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.sound-pop-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sound-pop-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #8b93a8;
+}
+
+.sound-pop-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: #0d0f15;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sound-pop-pill {
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #8b93a8;
+  font-family: var(--font-family-base);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.sound-pop-pill:hover {
+  color: #f2f4fa;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sound-pop-pill.active {
+  background: #202433;
+  color: #f2f4fa;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.sound-pop-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 5. Tactile On-Hover Craft Across Cards, Settings Rows & Actions */
+.settings-group .customizer-toggle-row {
+  transition: background 140ms var(--ease-ui);
+}
+.settings-group .customizer-toggle-row:hover {
+  background: rgba(255, 255, 255, 0.028);
+}
+
+.card-actions-row .card-icon-btn,
+.card-actions-row button {
+  color: #8b93a8;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.card-actions-row .card-icon-btn:hover,
+.card-actions-row button:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f2f4fa;
+}
+
+.card-actions-row [data-action="delete"]:hover {
+  background: rgba(255, 180, 171, 0.16);
+  color: #ffb4ab;
+}
+
+.card-actions-row [data-action="focus"]:hover,
+.card-actions-row [data-action="pin"]:hover {
+  background: rgba(var(--primary-rgb), 0.15);
+  color: var(--md-sys-color-primary);
+}
+
+.m3-task-card .card-verify-btn,
+.m3-task-card [data-action="verify"] {
+  transition: background 150ms var(--ease-ui), border-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+}
+
+.m3-task-card .card-verify-btn:hover,
+.m3-task-card [data-action="verify"]:hover {
+  border-color: rgba(var(--primary-rgb), 0.42);
+  background: rgba(var(--primary-rgb), 0.16);
+}
+
+.m3-search-bar:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.m3-quick-add-bar:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.m3-matrix-quadrant {
+  transition: border-color 160ms var(--ease-ui);
+}
+
+.m3-matrix-quadrant:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body[data-pitch-black="true"] .sound-quick-popover {
+  background: rgba(5, 7, 10, 0.96);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+
+/* ==========================================================================
+   V4.3 CLOCK BUTTONS & CHRONO TABS POLISH
+   Cohesive Matte Monochrome Styling Across Top-Bar, Drawer Close & Mobile FAB
+   ========================================================================== */
+
+/* 1. Top-Bar Clock Drawer Toggle Button (matches matte monochrome nav) */
+.m3-top-app-bar .clock-toggle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #131620;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #9aa2b8;
+  box-shadow: none;
+  align-items: center;
+  justify-content: center;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.m3-top-app-bar .clock-toggle-btn:hover {
+  background: #1b1f2c;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f2f4fa;
+  transform: none;
+}
+
+.m3-top-app-bar .clock-toggle-btn .material-symbols-rounded {
+  font-size: 18px;
+}
+
+/* 2. Clock Drawer Close Button (compact pill aligned right, never stretched) */
+@media (max-width: 1140px) {
+  .clock-drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-end;
+    width: auto;
+    min-height: 34px;
+    height: 34px;
+    padding: 0 12px;
+    gap: 6px;
+    margin: 0 0 10px auto;
+    border-radius: 9999px;
+    background: #141722;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cfd6e6;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+  }
+
+  .clock-drawer-close:hover {
+    background: #1f2433;
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+  }
+}
+
+/* 3. Mobile Floating Clock Pill (clean frosted matte, zero neon glow) */
+.mobile-chrono-fab {
+  height: 42px;
+  padding: 0 14px;
+  gap: 8px;
+  border-radius: 9999px;
+  background: rgba(16, 18, 26, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f2f4fa;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.mobile-chrono-fab:hover {
+  background: #1e2230;
+  border-color: rgba(255, 255, 255, 0.24);
+  transform: none;
+}
+
+.mobile-chrono-fab .material-symbols-rounded {
+  font-size: 18px;
+  color: #cfd6e6;
+}
+
+/* 4. Chrono Mode Switcher Tabs (Matches Top-Bar Matte Switcher) */
+.clock-mode-tabs {
+  background: #0d0f15;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.chrono-tab-btn {
+  height: 32px;
+  border-radius: 7px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #8b93a8;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.chrono-tab-btn:hover {
+  color: #f2f4fa;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.chrono-tab-btn.active {
+  background: #202433;
+  color: #f2f4fa;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+}
+
+body[data-pitch-black="true"] .clock-mode-tabs,
+body[data-pitch-black="true"] .m3-top-app-bar .clock-toggle-btn,
+body[data-pitch-black="true"] .clock-drawer-close,
+body[data-pitch-black="true"] .mobile-chrono-fab {
+  background: #0a0c10;
+  border-color: rgba(255, 255, 255, 0.11);
+}
+body[data-pitch-black="true"] .chrono-tab-btn.active {
+  background: #161922;
+  color: #ffffff;
+}
+
+
+/* ==========================================================================
+   V4.4 MICRO-INTERACTION & TACTILE POLISH
+   Crisp Modal & Popover Entrances • Sleek Sliders • Frosted Toasts • Subtasks
+   ========================================================================== */
+@keyframes uiPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.m3-modal-scrim:not(.hidden) .m3-dialog,
+.m3-modal-scrim:not(.hidden) .m3-dialog-card {
+  animation: uiPopIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sound-quick-popover:not(.hidden) {
+  animation: uiPopIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.m3-range-slider,
+.sound-pop-range,
+#time-warp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+
+.m3-range-slider::-webkit-slider-thumb,
+.sound-pop-range::-webkit-slider-thumb,
+#time-warp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #f2f4fa;
+  border: 2px solid #0d0f15;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: transform 120ms var(--ease-ui), background 120ms var(--ease-ui);
+}
+
+.m3-range-slider::-webkit-slider-thumb:hover,
+.sound-pop-range::-webkit-slider-thumb:hover,
+#time-warp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+  background: #ffffff;
+}
+
+.subtask-item {
+  border-radius: 8px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  transition: background 130ms var(--ease-ui);
+}
+
+.subtask-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.frost-toast,
+#frost-toast {
+  background: rgba(16, 19, 28, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  color: #f2f4fa;
+}
+
+
+/* ==========================================================================
+   V5 ZERO-GLOW & ZERO-GLOSS MATTE PASS (KEEP BLUR ONLY)
+   Eliminates all ambient glows, neon shadows, glass sheen & shimmer beams
+   while preserving clean frosted backdrop-filter blur on overlays/nav.
+   ========================================================================== */
+
+/* Kill background ambient glow & loader halo */
+.m3-ambient-glow,
+.serene-halo,
+.m3-bottom-action-fab::after {
+  display: none !important;
+  opacity: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Zero optical glossy top rim & zero accent glows globally */
+:root {
+  --optical-top: none;
+  --theme-glow: transparent;
+}
+
+/* Strip glowing box-shadows & glossy gradients across cards, buttons, dials & badges */
+.m3-logo-avatar,
+.serene-glass-badge,
+.m3-timeline-card,
+.m3-task-card,
+.m3-task-card:hover,
+.m3-matrix-quadrant,
+.clock-sidebar-card,
+.m3-search-bar,
+.m3-quick-add-bar,
+.m3-workspace-new-btn,
+.m3-filled-button,
+.m3-fab-button,
+.m3-btn-tonal-sm,
+.m3-chip,
+.m3-filter-chip,
+.quick-pill-btn,
+.clock-preset-chip,
+.soundscape-chip,
+.tick-toggle-btn,
+.theme-card,
+.font-chip,
+.needle-style-card,
+.vault-compact-btn,
+.settings-oled-row.pitch-black-master-card {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+/* Explicit solid matte fills (never transparent!) when removing glossy gradients */
+.m3-task-card,
+.m3-task-card.decay-2,
+.m3-task-card.decay-3 {
+  background-image: none;
+  background-color: var(--surface-mid);
+}
+
+.m3-task-card:hover,
+.m3-task-card.decay-2:hover,
+.m3-task-card.decay-3:hover {
+  background-color: var(--surface-high);
+}
+
+.m3-matrix-quadrant,
+.quadrant-overdue,
+.quadrant-cracking,
+.quadrant-pristine,
+.quadrant-completed {
+  background-image: none;
+  background-color: var(--surface-low);
+}
+
+.m3-filled-button,
+.m3-fab-button,
+.quick-add-submit-btn {
+  background-image: none;
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+body[data-pitch-black="true"] .m3-task-card,
+body[data-pitch-black="true"] .m3-task-card.decay-2,
+body[data-pitch-black="true"] .m3-task-card.decay-3 {
+  background-color: #0a0c10;
+}
+
+body[data-pitch-black="true"] .m3-task-card:hover,
+body[data-pitch-black="true"] .m3-task-card.decay-2:hover,
+body[data-pitch-black="true"] .m3-task-card.decay-3:hover {
+  background-color: #11141c;
+}
+
+body[data-pitch-black="true"] .m3-matrix-quadrant,
+body[data-pitch-black="true"] .quadrant-overdue,
+body[data-pitch-black="true"] .quadrant-cracking,
+body[data-pitch-black="true"] .quadrant-pristine,
+body[data-pitch-black="true"] .quadrant-completed {
+  background-color: #05070a;
+}
+
+/* Subtle clean shadow only on floating overlays (with frosted blur preserved) */
+.m3-top-app-bar {
+  box-shadow: none !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.m3-dialog,
+.m3-dialog-card,
+.sound-quick-popover,
+.frost-toast,
+#frost-toast,
+.mobile-chrono-fab {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Keep frosted blur cleanly on modal scrim, top bar, popover, toast & mobile clock pill */
+.m3-modal-scrim {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Remove neon glow on clock dial SVG & needle */
+.chrono-svg,
+.clock-dial-container svg,
+.needle-glow-preview {
+  filter: none !important;
+  box-shadow: none !important;
+}
+
+body[data-pitch-black="true"] .m3-task-card,
+body[data-pitch-black="true"] .m3-matrix-quadrant,
+body[data-pitch-black="true"] .clock-sidebar-card,
+body[data-pitch-black="true"] .m3-timeline-card,
+body[data-pitch-black="true"] .m3-dialog,
+body[data-pitch-black="true"] .customizer-dialog {
+  box-shadow: none !important;
+}
+
+
+/* ==========================================================================
+   V6 SMOOTH SCROLLING & WATERMELON-INSPIRED TACTILE COMPONENTS
+   Native Smooth Scroll • Continuous Sliding Tab Pill • Frosted Scroll Island
+   ========================================================================== */
+
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
+.m3-workspace-col,
+.settings-stage,
+.m3-dialog .dialog-body,
+.account-dialog-body,
+.ai-dialog-body {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+/* Watermelon-Inspired Continuous Sliding Tab Pill */
+.has-sliding-pill {
+  position: relative;
+}
+
+.has-sliding-pill .sliding-tab-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 7px;
+  background: #202433;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 160ms ease;
+}
+
+.has-sliding-pill > button {
+  position: relative;
+  z-index: 1;
+}
+
+.has-sliding-pill.pill-ready > button.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body[data-pitch-black="true"] .has-sliding-pill .sliding-tab-pill {
+  background: #161922;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Watermelon-Inspired Frosted Scroll Island */
+.scroll-island {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(14px);
+  z-index: 260;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 8px 0 14px;
+  border-radius: 9999px;
+  background: rgba(15, 18, 26, 0.82);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-ui), transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scroll-island.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.scroll-island[hidden] {
+  display: none;
+}
+
+.scroll-island-progress-track {
+  width: 44px;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.scroll-island-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--md-sys-color-primary);
+  transition: width 120ms linear;
+}
+
+.scroll-island-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #cfd6e6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.scroll-island-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.scroll-island-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 9999px;
+  background: #202433;
+  color: #f2f4fa;
+  font-family: var(--font-family-base);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui);
+}
+
+.scroll-island-btn:hover {
+  background: #2a3044;
+}
+
+.scroll-island-btn .material-symbols-rounded {
+  font-size: 15px;
+}
+
+.scroll-island-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: #9aa2b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.scroll-island-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.scroll-island-icon-btn .material-symbols-rounded {
+  font-size: 16px;
+}
+
+body[data-pitch-black="true"] .scroll-island {
+  background: rgba(5, 7, 10, 0.86);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 820px) {
+  .scroll-island {
+    display: none;
+  }
+}
+
+
+/* ==========================================================================
+   V7 CALIBRATED MOTION CHOREOGRAPHY (SPRINGS TOKENS + STAGGERED ENTRANCES)
+   260ms Enter • 140ms Exit • 32ms List Stagger • GPU-Composited • Matte Blur
+   ========================================================================== */
+:root {
+  --motion-enter: 260ms;
+  --motion-exit: 140ms;
+  --motion-pop: 190ms;
+  --motion-stagger: 32ms;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes cardMotionIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes paneFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scrimFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dialogSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes popoverSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Staggered Card Entrances (capped at 6 items so lists stay snappy) */
+.m3-tasks-grid .m3-task-card,
+.quadrant-body .m3-task-card {
+  animation: cardMotionIn var(--motion-enter) var(--ease-spring) both;
+}
+.m3-tasks-grid .m3-task-card:nth-child(1),
+.quadrant-body .m3-task-card:nth-child(1) { animation-delay: 0ms; }
+.m3-tasks-grid .m3-task-card:nth-child(2),
+.quadrant-body .m3-task-card:nth-child(2) { animation-delay: 32ms; }
+.m3-tasks-grid .m3-task-card:nth-child(3),
+.quadrant-body .m3-task-card:nth-child(3) { animation-delay: 64ms; }
+.m3-tasks-grid .m3-task-card:nth-child(4),
+.quadrant-body .m3-task-card:nth-child(4) { animation-delay: 96ms; }
+.m3-tasks-grid .m3-task-card:nth-child(5),
+.quadrant-body .m3-task-card:nth-child(5) { animation-delay: 128ms; }
+.m3-tasks-grid .m3-task-card:nth-child(n+6),
+.quadrant-body .m3-task-card:nth-child(n+6) { animation-delay: 160ms; }
+
+/* Settings Category Pane Smooth Cross-Fade */
+.settings-pane.active:not([hidden]) {
+  animation: paneFadeSlide 200ms var(--ease-spring) both;
+}
+
+/* Calibrated Modal Scrim & Dialog Spring */
+.m3-modal-scrim:not(.hidden) {
+  animation: scrimFadeIn 180ms var(--ease-snappy) both;
+}
+.m3-modal-scrim:not(.hidden) .m3-dialog,
+.m3-modal-scrim:not(.hidden) .m3-dialog-card {
+  animation: dialogSpringIn var(--motion-enter) var(--ease-spring) both;
+}
+
+/* Sound Popover Spring From Top-Right Anchor */
+.sound-quick-popover {
+  transform-origin: top right;
+}
+.sound-quick-popover:not(.hidden) {
+  animation: popoverSpringIn var(--motion-pop) var(--ease-spring) both;
+}
+
+/* Tactile Spring Switch Thumb */
+.m3-switch .switch-slider {
+  transition: background-color 180ms var(--ease-spring), border-color 180ms var(--ease-spring);
+}
+.m3-switch .switch-slider::before {
+  transition: transform 220ms var(--ease-spring), width 140ms var(--ease-snappy);
+}
+
+/* Progress Bar Smooth Fluid Fill */
+.subtask-progress-fill,
+.daily-progress-fill,
+.pill-fill {
+  transition: width 320ms var(--ease-spring);
+}
+
+/* Preserve full reduced-motion safety at the very bottom of the cascade */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* ==========================================================================
+   V6.1 CRITICAL COLOR, HOVER CONTRAST & PITCH BLACK FIXES
+   ========================================================================== */
+
+/* 1. Fix Mark Done / Verify button hover contrast (never dark-blue on dark-blue!) */
+.m3-task-card .m3-tonal-button,
+.m3-task-card [data-action="verify"] {
+  background-color: rgba(255, 255, 255, 0.055) !important;
+  color: #e6eaf4 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+.m3-task-card .m3-tonal-button:hover,
+.m3-task-card [data-action="verify"]:hover {
+  background-color: rgba(var(--primary-rgb), 0.22) !important;
+  color: #ffffff !important;
+  border-color: rgba(var(--primary-rgb), 0.5) !important;
+}
+
+/* 2. Preserve dropdown chevron SVG in BOTH Dark Mode and Pitch Black Mode */
+.m3-native-select,
+.m3-selectors-group .m3-native-select,
+.settings-group .m3-native-select,
+.clock-task-dropdown,
+body[data-pitch-black="true"] .m3-native-select,
+body[data-pitch-black="true"] .clock-task-dropdown {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239aa2b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 11px center !important;
+  background-size: 14px 14px !important;
+  padding-right: 32px !important;
+}
+
+/* 3. Preserve crisp 3px semantic left accents on Overdue, Urgent & Completed cards in BOTH Dark and Pitch Black */
+.m3-task-card.decay-2,
+body[data-pitch-black="true"] .m3-task-card.decay-2 {
+  border-left: 3px solid var(--md-sys-color-tertiary) !important;
+}
+
+.m3-task-card.decay-3,
+body[data-pitch-black="true"] .m3-task-card.decay-3 {
+  border-left: 3px solid var(--md-sys-color-error) !important;
+}
+
+.m3-task-card.task-completed,
+.m3-task-card.is-completed,
+body[data-pitch-black="true"] .m3-task-card.task-completed,
+body[data-pitch-black="true"] .m3-task-card.is-completed {
+  border-left: 3px solid var(--md-sys-color-success) !important;
+}
+
+/* 4. Keep completed task strikethrough clean and muted instead of a loud neon line */
+.m3-task-card.task-completed .card-headline::after {
+  background: rgba(154, 162, 184, 0.55) !important;
+}
+
+
+/* ==========================================================================
+   V6.1 SCREENSHOT-VERIFIED UI BUG FIXES
+   1. Mark Done hover contrast  2. New Task full-width inputs  3. Clean strikethrough
+   4. Reopen Task button  5. Matte Soundscape/Tick active state  6. Stream table empty min-height
+   ========================================================================== */
+
+/* Fix #1: High-contrast Mark Done hover (never dark-on-dark!) */
+.m3-task-card .card-verify-btn,
+.m3-task-card [data-action="verify"] {
+  background-color: #1c202d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e6eaf4;
+}
+
+.m3-task-card .card-verify-btn:hover,
+.m3-task-card [data-action="verify"]:hover {
+  background-color: #262c3d !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+
+/* Fix #2: New Task modal full-width inputs (Resource Link, Location, Subtasks) */
+.form-dialog {
+  width: min(580px, calc(100vw - 32px));
+  max-width: 580px;
+}
+
+.form-dialog .m3-input-with-icon,
+.form-dialog .m3-text-input,
+.form-dialog .m3-textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-dialog .m3-input-with-icon {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.form-dialog .m3-input-with-icon input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.form-dialog .subtask-input-row,
+.form-dialog .m3-subtask-adder,
+.form-dialog .location-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.form-dialog .subtask-input-row input,
+.form-dialog .m3-subtask-adder input,
+.form-dialog #new-subtask-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Fix #3: Clean multi-line native strikethrough on completed task titles (no misaligned bottom bar!) */
+.m3-task-card.task-completed .card-headline,
+.m3-task-card.is-completed .card-headline {
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.36);
+  text-decoration-thickness: 1.5px;
+  color: #8b93a8;
+}
+
+.m3-task-card.task-completed .card-headline::after,
+.m3-task-card.is-completed .card-headline::after {
+  display: none !important;
+}
+
+/* Fix #4: Style Reopen Task as a clean subtle ghost button instead of bare text */
+.m3-task-card [data-action="reopen"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background-color: #1a1e2a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cfd6e6;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), border-color 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.m3-task-card [data-action="reopen"]:hover {
+  background-color: #242a3a;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Fix #5: Unify Soundscape & Tick active states to clean matte (no harsh blue glow ring) */
+.soundscape-chip.active,
+.tick-toggle-btn.active {
+  background-color: #202433 !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #f2f4fa !important;
+  box-shadow: none !important;
+}
+
+/* Fix #6: Zen Mode clean centering without bottom peek */
+body.zen-mode-active .scroll-island {
+  display: none !important;
+}
+
+
+/* ==========================================================================
+   V6.1 FORM MODAL FOOTER & SUBTASK BUTTON POLISH
+   Seamless Full-Bleed Footer • Crisp Cancel Pill • Single-Line + Add Button
+   ========================================================================== */
+.m3-dialog-card.form-dialog {
+  background: #10121a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+}
+
+.form-dialog .dialog-header {
+  background: #10121a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.form-dialog .m3-dialog-form .dialog-actions-footer {
+  margin: 12px -1.75rem -1.25rem;
+  padding: 14px 1.75rem;
+  background: #0c0e15;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0 0 20px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dialog-actions-footer .m3-text-button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #cfd6e6;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms var(--ease-ui), border-color 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.dialog-actions-footer .m3-text-button:hover {
+  background: #1e2331;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.dialog-actions-footer .m3-filled-button {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#add-subtask-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #1b2030;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e6eaf4;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+#add-subtask-btn:hover {
+  background: #252b3f;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+body[data-pitch-black="true"] .form-dialog .m3-dialog-form .dialog-actions-footer {
+  background: #020305;
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
+
+
+/* ==========================================================================
+   V6.1 SCREENSHOT GLITCH FIXES
+   1. Fix New Task Modal Width, Full-Width Inputs & Zero Clipping
+   2. Fix Overdue/Urgent Card Corner-Bleed Border (Clean Vertical Accent Bar)
+   3. Equalize Soundscape & Tick Button Grid (Off | Rain | 40Hz | Tick)
+   4. Clean Empty-State Padding in Event Stream Table
+   ========================================================================== */
+
+#task-modal .m3-dialog-card,
+#task-modal .form-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-width: 620px;
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#task-modal .m3-dialog-form {
+  max-height: none;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 22px 20px;
+  gap: 14px;
+}
+
+#task-modal .m3-input-with-icon,
+#task-modal .m3-input-action-row,
+#task-modal .subtask-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+#task-modal .m3-input-with-icon input,
+#task-modal .m3-input-action-row input,
+#task-modal .subtask-input-row input,
+#task-modal #task-link-input,
+#task-modal #task-location-input,
+#task-modal #subtask-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+#task-modal #task-deadline-input {
+  width: 100%;
+  min-width: 210px;
+}
+
+/* Fix Card Left-Border Corner Bleed on Rounded Overdue/Urgent/Done Cards */
+.m3-task-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.m3-task-card.decay-2,
+.m3-task-card.decay-3,
+.m3-task-card.is-completed {
+  border-left: 1px solid var(--hairline);
+}
+
+.m3-task-card.decay-2 {
+  border-color: rgba(255, 183, 124, 0.28);
+}
+
+.m3-task-card.decay-3 {
+  border-color: rgba(255, 180, 171, 0.32);
+}
+
+.m3-task-card.is-completed {
+  border-color: rgba(166, 240, 186, 0.24);
+}
+
+.m3-task-card.decay-2::before,
+.m3-task-card.decay-3::before,
+.m3-task-card.is-completed::before,
+.m3-task-card.task-completed::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  pointer-events: none;
+}
+
+.m3-task-card.decay-2::before {
+  background: var(--md-sys-color-tertiary);
+}
+
+.m3-task-card.decay-3::before {
+  background: var(--md-sys-color-error);
+}
+
+.m3-task-card.is-completed::before,
+.m3-task-card.task-completed::before {
+  background: var(--md-sys-color-success);
+}
+
+/* Uniform 4-Column Matte Soundscape & Tick Row (Equal Width & Height) */
+.soundscape-chips-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-items: stretch;
+}
+
+.soundscape-chips-row .soundscape-chip,
+.soundscape-chips-row .tick-toggle-btn {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: #141722;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #9aa2b8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.soundscape-chips-row .soundscape-chip:hover,
+.soundscape-chips-row .tick-toggle-btn:hover {
+  background: #1b1f2e;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f2f4fa;
+}
+
+.soundscape-chips-row .soundscape-chip.active,
+.soundscape-chips-row .tick-toggle-btn.active {
+  background: #202433;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f2f4fa;
+}
+
+.has-sliding-pill .sliding-tab-pill {
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  will-change: transform, width;
+}
+
+#stream-table-mount:empty::after {
+  content: 'No events yet — click Seed Demo Burst or start the local WebSocket engine.';
+  display: block;
+  text-align: center;
+  padding: 48px 16px;
+  color: #8b93a8;
+  font-size: 0.84rem;
+}
+
+
+/* ==========================================================================
+   V7 UNIFIED MODAL ANATOMY FIX (Confirm • Shortcuts • Task • Account • AI)
+   Eliminates Double-Padding, Off-Center Close X, and Nested Footer Boxes
+   ========================================================================== */
+.m3-dialog-card {
+  padding: 0;
+  overflow: hidden;
+  background: #10121a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+}
+
+.m3-dialog-card .dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 16px;
+  margin: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.m3-dialog-card .dialog-titles {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.m3-dialog-card .dialog-header > .m3-icon-button-sm {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #b8c0d4;
+  transition: background 140ms var(--ease-ui), color 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.m3-dialog-card .dialog-header > .m3-icon-button-sm:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: 440px;
+}
+
+.confirm-dialog .confirm-message {
+  margin: 0;
+  padding: 18px 22px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #aeb6cb;
+  text-align: left;
+}
+
+.m3-dialog-card .dialog-actions-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: #0d0f16;
+  border-radius: 0;
+}
+
+.m3-dialog-card .dialog-actions-footer.settings-footer-v4 {
+  justify-content: space-between;
+}
+
+.confirm-dialog .m3-text-button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cfd6e6;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.confirm-dialog .m3-text-button:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.confirm-dialog .m3-danger-filled-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+body[data-pitch-black="true"] .m3-dialog-card {
+  background: #05070a;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+body[data-pitch-black="true"] .m3-dialog-card .dialog-actions-footer {
+  background: #000000;
+}
+
+
+/* ==========================================================================
+   V7.1 COMPLETE 10-MODAL ANATOMY & ALIGNMENT UNIFICATION
+   Covers: Verification, Task Form, Confirm, Merge, Shortcuts, Settings,
+   Account, AI Bridge, Auth & Event Stream — Zero Edge-Clipping, Zero Dead Gap
+   ========================================================================== */
+.m3-dialog-card {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #10121a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+}
+
+.m3-dialog-card .dialog-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding: 16px 22px;
+  margin: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.m3-dialog-card .dialog-icon-badge {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #171a24;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e6eaf4;
+  box-shadow: none;
+}
+
+.m3-dialog-card .dialog-actions-footer,
+.m3-dialog-card .dialog-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  background: #0d0f16;
+  border-radius: 0;
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.m3-dialog-card .dialog-actions-footer > button,
+.m3-dialog-card .dialog-actions > button {
+  white-space: nowrap;
+  flex-shrink: 0;
+  height: 36px;
+}
+
+/* 1. Verification Modal (#verification-modal) */
+.verification-dialog {
+  width: min(460px, calc(100vw - 32px));
+  max-width: 460px;
+}
+.verification-dialog .dialog-task-summary {
+  margin: 18px 22px 0;
+}
+.verification-dialog .m3-swiper-container {
+  margin: 16px 22px 18px;
+}
+
+/* 2. Shortcuts Modal (#shortcuts-modal) */
+.shortcuts-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: 560px;
+}
+.shortcuts-dialog .shortcuts-grid {
+  padding: 18px 22px;
+  overflow-y: auto;
+}
+
+/* 3. Confirm & Merge Modals (#confirm-modal, #merge-account-modal) */
+.confirm-dialog .confirm-dialog-body {
+  padding: 18px 22px;
+  overflow-y: auto;
+}
+
+/* 4. Account & Auth Modals (#account-modal, #auth-modal) */
+.account-dialog,
+.auth-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-width: 480px;
+}
+.account-dialog .account-dialog-body,
+.auth-dialog .auth-dialog-body {
+  padding: 18px 22px;
+  overflow-y: auto;
+}
+
+/* 5. AI Bridge Modal (#ai-bridge-modal) */
+.ai-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-width: 640px;
+}
+.ai-dialog .ai-tabs-container {
+  padding: 12px 22px 0;
+  flex-shrink: 0;
+}
+.ai-dialog .ai-tabs-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.ai-dialog .ai-dialog-body {
+  padding: 16px 22px 20px;
+  overflow-y: auto;
+}
+
+/* 6. Event Stream Modal (#stream-modal) */
+.stream-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-width: 860px;
+}
+.stream-dialog .stream-telemetry-banner,
+.stream-dialog .stream-toolbar-row {
+  padding: 12px 22px;
+  flex-shrink: 0;
+}
+.stream-dialog .stream-table-mount {
+  padding: 0 22px 16px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+body[data-pitch-black="true"] .m3-dialog-card .dialog-actions {
+  background: #000000;
+}
+body[data-pitch-black="true"] .m3-dialog-card .dialog-icon-badge {
+  background: #0a0c10;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+
+/* ==========================================================================
+   V6.1 RESPONSIVE, OVERFLOW & EDGE-CASE HARDENING
+   Zero Horizontal Overflow (360px–1920px) • Safe Popover Bounds • Zen Guard
+   ========================================================================== */
+
+.m3-tasks-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+
+.sound-quick-popover {
+  right: 0;
+  max-width: calc(100vw - 24px);
+}
+
+body.zen-mode-active .scroll-island {
+  display: none !important;
+}
+
+@media (max-width: 1040px) {
+  .m3-top-app-bar {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+  .m3-top-app-bar .auth-pill-name {
+    display: none;
+  }
+  .m3-top-app-bar .m3-auth-pill {
+    padding: 0 8px 0 4px;
+    gap: 6px;
+  }
+  .m3-top-app-bar .app-bar-icon-cluster {
+    padding: 0 6px;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 680px) {
+  .m3-quick-add-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .m3-quick-add-bar .quick-add-input {
+    min-width: 160px;
+    flex: 1 1 160px;
+  }
+  .m3-quick-add-bar .quick-add-pills {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .sound-quick-popover {
+    position: fixed;
+    top: 72px;
+    right: 12px;
+    left: auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .m3-top-app-bar {
+    margin: 0 calc(var(--sp-4) * -1) var(--sp-4);
+    padding: 10px var(--sp-4);
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: none;
+  }
+  .m3-top-app-bar .app-bar-end {
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 768px) {
+  .m3-toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .m3-search-bar {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    height: 44px;
+  }
+}
+
+.m3-task-card,
+.m3-matrix-quadrant,
+.quadrant-body {
+  min-width: 0;
+}
+
+.card-headline,
+.card-description,
+.subtask-text,
+.attachment-name {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+
+/* ==========================================================================
+   V6.1 SILKY SMOOTH CARD CORNERS, SINGLE STRIKETHROUGH & ALIGNED FOOTERS
+   Fixes jagged border-left miter wedge, double-strikethrough, & uneven CTA row
+   ========================================================================== */
+
+/* 1. Uniform 1px border all around = 100% smooth anti-aliased 18px corners */
+.m3-task-card,
+.m3-task-card.decay-2,
+.m3-task-card.decay-3,
+.m3-task-card.is-completed,
+.m3-task-card.task-completed {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-left: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 18px;
+}
+
+.m3-task-card.decay-2 {
+  border-color: rgba(255, 183, 124, 0.22);
+}
+
+.m3-task-card.decay-3 {
+  border-color: rgba(255, 180, 171, 0.24);
+}
+
+.m3-task-card.is-completed,
+.m3-task-card.task-completed {
+  border-color: rgba(166, 240, 186, 0.2);
+}
+
+/* Smooth inset vertical accent pill (never touches rounded corner curves!) */
+.m3-task-card.decay-2::before,
+.m3-task-card.decay-3::before,
+.m3-task-card.is-completed::before,
+.m3-task-card.task-completed::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  pointer-events: none;
+}
+
+.m3-task-card.decay-2::before {
+  background: var(--md-sys-color-tertiary);
+}
+
+.m3-task-card.decay-3::before {
+  background: var(--md-sys-color-error);
+}
+
+.m3-task-card.is-completed::before,
+.m3-task-card.task-completed::before {
+  background: var(--md-sys-color-success);
+}
+
+/* 2. Fix double-strikethrough on completed subtasks (keep single animated ::after line on subtasks, crisp multi-line text-decoration on completed card headlines) */
+.subtask-item.is-done .subtask-text,
+.subtask-item input:checked ~ .subtask-text,
+.subtask-text.done {
+  text-decoration: none !important;
+}
+.m3-task-card.task-completed .card-headline,
+.m3-task-card.is-completed .card-headline {
+  text-decoration: line-through !important;
+  text-decoration-color: rgba(255, 255, 255, 0.36);
+  text-decoration-thickness: 1.5px;
+}
+
+/* 3. Align "Mark Done" CTA cleanly to the bottom of every card in a row */
+.m3-task-card .card-verify-btn,
+.m3-task-card .card-actions-footer,
+.m3-task-card .card-footer-cta {
+  margin-top: auto;
+}
+
+
+/* ==========================================================================
+   V6.1 DYNAMIC THEME SURFACE BINDING (ALL 7 THEMES + CUSTOM + PITCH BLACK)
+   Binds V3-V6 surface tokens dynamically on body to active M3 theme tokens
+   so every card, quadrant, sidebar, toolbar & Settings panel adapts cleanly.
+   ========================================================================== */
+body {
+  --surface-canvas: var(--md-sys-color-surface, #090a0f);
+  --surface-low: var(--md-sys-color-surface-container-low, var(--md-sys-color-surface-dim, #10121a));
+  --surface-mid: var(--md-sys-color-surface-container, #161923);
+  --surface-high: var(--md-sys-color-surface-container-high, #1d212e);
+  --surface-hover: var(--md-sys-color-surface-container-highest, #242938);
+  background-color: var(--surface-canvas);
+}
+
+body[data-theme="emerald-mint"] { --md-sys-color-surface-container-low: #121c16; }
+body[data-theme="amethyst-violet"] { --md-sys-color-surface-container-low: #17131e; }
+body[data-theme="amber-sunset"] { --md-sys-color-surface-container-low: #1b1610; }
+body[data-theme="rose-quartz"] { --md-sys-color-surface-container-low: #1c1317; }
+body[data-theme="onyx-carbon"] { --md-sys-color-surface-container-low: #121316; }
+
+body[data-pitch-black="true"] {
+  --surface-canvas: #000000;
+  --surface-low: #05070a;
+  --surface-mid: #0a0c10;
+  --surface-high: #11141c;
+  --surface-hover: #171b26;
+}
+
+/* Make Settings V4 surfaces adapt dynamically to the active theme too */
+.settings-dialog-v4 {
+  background-color: var(--surface-low);
+}
+.settings-nav,
+.settings-footer-v4 {
+  background-color: var(--surface-canvas);
+}
+.settings-group,
+.settings-cats-box,
+.settings-oled-row.pitch-black-master-card,
+.settings-theme-grid .theme-card,
+.settings-font-grid .font-chip,
+.settings-needle-grid .needle-style-card {
+  background-color: var(--surface-mid);
+}
+.settings-theme-grid .theme-card:hover,
+.settings-font-grid .font-chip:hover,
+.settings-theme-grid .theme-card.active,
+.settings-font-grid .font-chip.active {
+  background-color: var(--surface-high);
+}
+
+
+/* ==========================================================================
+   V6.1 PITCH BLACK OLED MATTE SEAL (NEUTRALIZE LEGACY !important GLOW LEAKS)
+   ========================================================================== */
+body[data-pitch-black="true"] .m3-top-app-bar {
+  background: rgba(0, 0, 0, 0.82) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+
+body[data-pitch-black="true"] .m3-task-card,
+body[data-pitch-black="true"] .m3-matrix-quadrant,
+body[data-pitch-black="true"] .clock-sidebar-card,
+body[data-pitch-black="true"] .m3-timeline-card,
+body[data-pitch-black="true"] .m3-search-bar,
+body[data-pitch-black="true"] .m3-quick-add-bar,
+body[data-pitch-black="true"] .m3-auth-pill,
+body[data-pitch-black="true"] .pitch-black-master-card,
+body[data-pitch-black="true"] .theme-card,
+body[data-pitch-black="true"] .font-chip,
+body[data-pitch-black="true"] .account-dialog,
+body[data-pitch-black="true"] .ai-dialog,
+body[data-pitch-black="true"] .customizer-dialog,
+body[data-pitch-black="true"] .m3-dialog,
+body[data-pitch-black="true"] .m3-dialog-card {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: none !important;
+}
+
+body[data-pitch-black="true"] .m3-task-card:hover,
+body[data-pitch-black="true"] .m3-auth-pill:hover {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: none !important;
+}
+
+body[data-pitch-black="true"] .m3-dialog,
+body[data-pitch-black="true"] .m3-dialog-card,
+body[data-pitch-black="true"] .account-dialog,
+body[data-pitch-black="true"] .ai-dialog,
+body[data-pitch-black="true"] .customizer-dialog {
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.85) !important;
+}
+
+
+body.zen-mode-active .sound-quick-popover {
+  display: none !important;
+}
+
+/* ==========================================================================
+   V7.2 ERGONOMIC FINISHING TOUCHES (Search Ctrl+K Hint & Interactive Undo Toast)
+   ========================================================================== */
+.search-kbd-hint {
+  font-family: var(--font-family-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #7e869b;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+  padding: 2px 6px;
+  margin-right: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  flex-shrink: 0;
+  transition: opacity 140ms var(--ease-ui);
+}
+
+.m3-search-bar:focus-within .search-kbd-hint {
+  opacity: 0;
+}
+
+.toast-action-btn {
+  margin-left: 8px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(var(--primary-rgb), 0.36);
+  background: rgba(var(--primary-rgb), 0.16);
+  color: var(--md-sys-color-primary);
+  font-family: var(--font-family-base);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+
+.toast-action-btn:hover {
+  background: rgba(var(--primary-rgb), 0.28);
+  border-color: rgba(var(--primary-rgb), 0.55);
+}
+
+.toast-action-btn.hidden {
+  display: none;
+}
+
+
+/* ==========================================================================
+   V7.3 COMPLETE PITCH BLACK OLED MATTE SEAL (FINAL 5 LEGACY LEAKS CLOSED)
+   ========================================================================== */
+body[data-pitch-black="true"] .m3-top-app-bar .m3-discipline-pill {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+body[data-pitch-black="true"] .m3-top-app-bar .m3-segmented-button-container {
+  background: #0a0c10 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: none !important;
+}
+
+body[data-pitch-black="true"] .zen-task-spotlight,
+body[data-pitch-black="true"] .frost-toast,
+body[data-pitch-black="true"] #frost-toast {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72) !important;
+}
+
+body[data-pitch-black="true"] .soundscape-chip.active,
+body[data-pitch-black="true"] .tick-toggle-btn.active,
+body[data-pitch-black="true"] .preset-chip.active {
+  box-shadow: none !important;
 }

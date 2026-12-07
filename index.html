@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d12">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' ws://127.0.0.1:* wss://127.0.0.1:* https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src 'self' https://www.youtube-nocookie.com https://maps.google.com https://accounts.google.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -17,9 +19,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
   
   <!-- Firebase Web SDK (Compat mode for Google Authentication & Cloud Firestore) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   
   <!-- Official Google Identity Services (GIS) & Google Drive API SDK -->
   <script src="https://accounts.google.com/gsi/client" async defer onload="window.onGoogleLibraryLoad && window.onGoogleLibraryLoad()"></script>
@@ -30,6 +32,12 @@
 <body>
   <p id="offline-notice" class="app-notice" role="status" hidden>You're offline. You can keep working on this device; cloud sync needs a connection.</p>
   <p id="app-update-notice" class="app-notice" role="status" hidden>An update is ready. Close all Dodado windows and reopen to use it.</p>
+  <div id="sync-error-banner" class="app-notice app-notice-error" role="alert" hidden>
+    <span class="material-symbols-rounded" aria-hidden="true">cloud_off</span>
+    <span id="sync-error-message">Cloud sync hit a snag. Your edits are safe locally.</span>
+    <button type="button" id="sync-retry-btn" class="notice-action-btn">Retry sync</button>
+    <button type="button" id="sync-error-dismiss-btn" class="notice-dismiss-btn" aria-label="Dismiss">&times;</button>
+  </div>
 
   <!-- Ambient Dynamic Tonal Glow -->
   <div class="m3-ambient-glow" aria-hidden="true"></div>
@@ -84,7 +92,7 @@
         </button>
         <button id="view-matrix-btn" class="m3-segment-btn" title="4-Box Quadrant Matrix">
           <span class="material-symbols-rounded">space_dashboard</span>
-          <span>4-Box Matrix</span>
+          <span>Matrix</span>
         </button>
       </div>
 
@@ -115,25 +123,61 @@
           </div>
         </div>
 
-        <button id="toggle-sound-btn" class="m3-icon-button" title="Toggle audio feedback" aria-label="Toggle sound">
-          <span id="sound-on-svg" class="material-symbols-rounded">volume_up</span>
-          <span id="sound-off-svg" class="material-symbols-rounded hidden">volume_off</span>
-        </button>
+        <div class="app-bar-icon-cluster" role="toolbar" aria-label="Workspace tools">
+          <div class="sound-popover-anchor">
+            <button id="toggle-sound-btn" class="m3-icon-button" title="Sound &amp; Volume (M to mute)" aria-label="Sound and volume controls" aria-expanded="false" aria-controls="sound-quick-popover">
+              <span id="sound-on-svg" class="material-symbols-rounded">volume_up</span>
+              <span id="sound-off-svg" class="material-symbols-rounded hidden">volume_off</span>
+            </button>
+            <div id="sound-quick-popover" class="sound-quick-popover hidden" role="region" aria-label="Sound controls">
+              <div class="sound-pop-head">
+                <div class="sound-pop-title-group">
+                  <span class="sound-pop-title">Sound</span>
+                  <span id="sound-pop-pct" class="sound-pop-pct">80%</span>
+                </div>
+                <label class="m3-switch sound-pop-switch" title="Mute or unmute all audio">
+                  <input type="checkbox" id="sound-pop-mute-toggle" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="sound-pop-slider-row">
+                <span class="material-symbols-rounded sound-pop-vol-icon" aria-hidden="true">volume_down</span>
+                <input type="range" id="sound-pop-volume" min="0" max="100" value="80" class="m3-range-slider sound-pop-range" aria-label="Volume percentage">
+                <span class="material-symbols-rounded sound-pop-vol-icon" aria-hidden="true">volume_up</span>
+              </div>
+              <div class="sound-pop-section">
+                <span class="sound-pop-label">Background</span>
+                <div class="sound-pop-pills" role="group" aria-label="Background sound">
+                  <button type="button" class="sound-pop-pill active" data-pop-soundscape="off">Off</button>
+                  <button type="button" class="sound-pop-pill" data-pop-soundscape="rain">Rain</button>
+                  <button type="button" class="sound-pop-pill" data-pop-soundscape="gamma">40Hz</button>
+                </div>
+              </div>
+              <div class="sound-pop-footer-row">
+                <span class="sound-pop-label">Clock tick</span>
+                <label class="m3-switch sound-pop-switch" title="Toggle second hand ticking">
+                  <input type="checkbox" id="sound-pop-tick-toggle">
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
 
-        <!-- Toggle Zen Focus Mode -->
-        <button id="toggle-zen-btn" class="m3-icon-button" title="Toggle Zen Focus Mode (Press 'Z')" aria-label="Zen Mode">
-          <span class="material-symbols-rounded">filter_center_focus</span>
-        </button>
+          <!-- Toggle Zen Focus Mode -->
+          <button id="toggle-zen-btn" class="m3-icon-button" title="Zen Focus Mode (Z)" aria-label="Zen Mode">
+            <span class="material-symbols-rounded">filter_center_focus</span>
+          </button>
 
-        <!-- Workspace Customization Suite (Theme, Font, Sound) -->
-        <button id="open-customizer-btn" class="m3-icon-button" title="Workspace Customization Suite (Press 'T')" aria-label="Theme & Customization">
-          <span class="material-symbols-rounded">palette</span>
-        </button>
+          <!-- Workspace Customization Suite (Theme, Font, Sound) -->
+          <button id="open-customizer-btn" class="m3-icon-button" title="Settings (T)" aria-label="Settings">
+            <span class="material-symbols-rounded">settings</span>
+          </button>
 
-        <!-- Gemini & AI Agent Bridge -->
-        <button id="open-ai-bridge-btn" class="m3-icon-button ai-bridge-trigger-btn" title="Gemini &amp; AI Agent Bridge (Sync tasks via Gemini, ChatGPT, or Drive)" aria-label="Gemini &amp; AI Bridge">
-          <span class="material-symbols-rounded">auto_awesome</span>
-        </button>
+          <!-- Gemini & AI Agent Bridge -->
+          <button id="open-ai-bridge-btn" class="m3-icon-button ai-bridge-trigger-btn" title="AI Task Parser (Gemini, ChatGPT, Drive)" aria-label="Gemini &amp; AI Bridge">
+            <span class="material-symbols-rounded">auto_awesome</span>
+          </button>
+        </div>
 
         <!-- Real-Time WebSocket Event Stream & Telemetry (Hidden from top bar per ergonomic cleanup) -->
         <button id="open-stream-modal-btn" class="m3-icon-button stream-trigger-btn" hidden aria-hidden="true" style="display: none !important;" title="Live Event Stream &amp; Telemetry (WebSocket Feed)" aria-label="Live Event Stream">
@@ -161,14 +205,14 @@
               <span class="material-symbols-rounded accent-icon">tune</span>
               <div class="headline-texts">
                 <h3>Timeline</h3>
-                <span class="headline-caption" id="timeline-status-badge">All Horizons</span>
+                <span class="headline-caption" id="timeline-status-badge">All dates</span>
               </div>
             </div>
 
             <!-- Time Acceleration Scrubber -->
             <div class="m3-decay-scrubber-pill" title="Preview tasks over time">
               <span class="material-symbols-rounded">hourglass_top</span>
-              <span class="scrubber-caption">Simulate:</span>
+              <span class="scrubber-caption">Preview:</span>
               <input type="range" id="time-warp-slider" min="0" max="72" value="0" step="6" aria-label="Decay Simulation Offset">
               <span class="scrubber-tag" id="warp-label">Now</span>
             </div>
@@ -221,6 +265,7 @@
           <div class="m3-search-bar">
             <span class="material-symbols-rounded search-leading-icon">search</span>
             <input type="text" id="search-input" aria-label="Search tasks" placeholder="Search tasks or tags..." autocomplete="off">
+            <kbd id="search-kbd-hint" class="search-kbd-hint" aria-hidden="true">Ctrl K</kbd>
             <button id="clear-search-btn" class="m3-icon-button-sm hidden" aria-label="Clear search">
               <span class="material-symbols-rounded">close</span>
             </button>
@@ -266,14 +311,27 @@
         <main class="m3-workspace-container">
           <div class="workspace-heading">
             <div><h2>Your tasks</h2><p id="task-results-summary" role="status" aria-live="polite" aria-atomic="true"></p></div>
-            <button type="button" id="reset-task-filters-btn" class="quick-pill-btn" hidden>Clear filters</button>
+            <div class="workspace-heading-actions">
+              <button type="button" id="reset-task-filters-btn" class="quick-pill-btn" hidden>Clear filters</button>
+              <button type="button" id="header-new-task-btn" class="m3-workspace-new-btn" title="Create New Task (N)">
+                <span class="material-symbols-rounded">add</span>
+                <span>New Task</span>
+                <kbd>N</kbd>
+              </button>
+            </div>
+          </div>
+
+          <!-- 0-CLS Skeleton Loading State (shown during cloud restore / initial hydration) -->
+          <div id="tasks-skeleton" class="tasks-skeleton-grid hidden" aria-hidden="true">
+            <div class="skeleton-card"><div class="sk-line sk-w-40"></div><div class="sk-line sk-w-80 sk-lg"></div><div class="sk-line sk-w-60"></div><div class="sk-line sk-w-100 sk-btn"></div></div>
+            <div class="skeleton-card"><div class="sk-line sk-w-40"></div><div class="sk-line sk-w-75 sk-lg"></div><div class="sk-line sk-w-50"></div><div class="sk-line sk-w-100 sk-btn"></div></div>
           </div>
           
           <!-- Effortless Student-Minimal Quick-Add Bar -->
           <div class="m3-quick-add-wrapper">
             <form id="quick-add-form" class="m3-quick-add-bar">
               <span class="material-symbols-rounded quick-add-icon">add_task</span>
-              <input type="text" id="quick-add-input" aria-label="New task title" class="quick-add-input" placeholder="Quick add task... (Enter to save, / to focus)" autocomplete="off">
+              <input type="text" id="quick-add-input" aria-label="New task title" class="quick-add-input" placeholder="Add a task... (Enter to save, / to focus)" autocomplete="off">
               <div class="quick-add-pills">
                 <button type="button" class="quick-pill-btn" id="quick-due-btn" title="Due date: Click to cycle (Today, Tomorrow, Weekend, Next Week)">
                   <span class="material-symbols-rounded pill-icon">event</span>
@@ -324,7 +382,7 @@
               <div class="quadrant-header">
                 <div class="quadrant-title-group">
                   <span class="material-symbols-rounded quad-icon">warning</span>
-                  <h4>Urgent (&lt; 6h)</h4>
+                  <h4>Due soon (&lt; 6h)</h4>
                 </div>
                 <div class="quadrant-header-actions">
                   <button type="button" class="quadrant-quick-add-btn" data-priority="high" title="Quick add High Priority task">
@@ -341,7 +399,7 @@
               <div class="quadrant-header">
                 <div class="quadrant-title-group">
                   <span class="material-symbols-rounded quad-icon">verified</span>
-                  <h4>Active &amp; On Track</h4>
+                  <h4>On track</h4>
                 </div>
                 <div class="quadrant-header-actions">
                   <button type="button" class="quadrant-quick-add-btn" data-priority="medium" title="Quick add Medium Priority task">
@@ -358,7 +416,7 @@
               <div class="quadrant-header">
                 <div class="quadrant-title-group">
                   <span class="material-symbols-rounded quad-icon">task_alt</span>
-                  <h4>Completed</h4>
+                  <h4>Done</h4>
                 </div>
                 <div class="quadrant-header-actions">
                   <button id="quadrant-clear-completed-btn" class="quadrant-clear-btn hidden" title="Clear all completed tasks">
@@ -410,12 +468,12 @@
           <div class="clock-task-binding" id="clock-task-binding">
             <div class="binding-left">
               <div class="binding-header-row">
-                <span class="binding-label">Current Focus Task</span>
+                <span class="binding-label">Focusing on</span>
               </div>
               <div class="binding-select-wrapper">
                 <span class="material-symbols-rounded binding-icon">target</span>
                 <select id="clock-task-select" class="clock-task-dropdown" aria-label="Select task to focus on">
-                  <option value="">General Focus</option>
+                  <option value="">General focus</option>
                   <!-- Dynamically populated with active tasks -->
                 </select>
               </div>
@@ -561,7 +619,7 @@
             </div>
 
             <div class="session-label-row">
-              <div class="digital-sub-label" id="clock-session-label">Deep Focus Sprint</div>
+              <div class="digital-sub-label" id="clock-session-label">Focus session</div>
               
               <!-- 12H / 24H Ambient Time Format Segmented Toggle -->
               <div class="time-format-toggle-wrap hidden" id="clock-time-format-wrap" role="group" aria-label="Time format selector">
@@ -597,7 +655,7 @@
 
           <!-- Focus Soundscapes & Independent Mechanical Tick Controls -->
           <div class="soundscape-selector-container">
-            <span class="soundscape-title">Soundscape &amp; Audio</span>
+            <span class="soundscape-title">Background sound</span>
             <div class="sound-controls-row">
               <!-- Ambient Soundscapes: Mutually Exclusive (Off, Rain, 40Hz) -->
               <div class="soundscape-chips-row" role="group" aria-label="Ambient Soundscapes">
@@ -696,8 +754,8 @@
           </div>
           
           <div class="zen-spotlight-body">
-            <h3 class="zen-task-title" id="zen-spotlight-title">General Deep Focus</h3>
-            <p class="zen-task-desc" id="zen-spotlight-desc">Select or bind a task to display its milestones, companion media, location map, and attachments in this cockpit.</p>
+            <h3 class="zen-task-title" id="zen-spotlight-title">General focus</h3>
+            <p class="zen-task-desc" id="zen-spotlight-desc">Pick a task to view its checklist, links, location, and files here.</p>
             
             <div class="zen-meta-tags" id="zen-spotlight-meta"></div>
 
@@ -721,7 +779,7 @@
 
             <!-- Attached Deliverables in Zen Mode -->
             <div class="zen-attachments-container hidden" id="zen-attachments-wrap">
-              <span class="zen-subhead-title">Attached Deliverables</span>
+              <span class="zen-subhead-title">Attachments</span>
               <div class="zen-attachments-list" id="zen-attachments-list"></div>
             </div>
           </div>
@@ -754,7 +812,7 @@
         </label>
         <button id="footer-customizer-btn" class="footer-action-btn" title="Customize Themes, Fonts &amp; Sound Preferences">
           <span class="material-symbols-rounded">palette</span>
-          <span>Theme &amp; Customization</span>
+          <span>Settings</span>
         </button>
         <button id="shortcuts-help-btn" class="footer-action-btn" title="Keyboard Shortcuts (?)">
           <span class="material-symbols-rounded">keyboard</span>
@@ -771,6 +829,23 @@
     <span>Exit Zen Mode</span>
     <span class="zen-kbd">Z</span>
   </button>
+
+
+  <!-- Watermelon-Inspired Floating Scroll Island (appears gracefully after scrolling) -->
+  <div id="scroll-island" class="scroll-island" aria-label="Scroll navigation" hidden>
+    <div class="scroll-island-progress-track" aria-hidden="true">
+      <div id="scroll-island-progress-fill" class="scroll-island-progress-fill"></div>
+    </div>
+    <span id="scroll-island-count" class="scroll-island-count">0 open</span>
+    <span class="scroll-island-sep" aria-hidden="true"></span>
+    <button type="button" id="scroll-island-add-btn" class="scroll-island-btn" title="New Task (N)">
+      <span class="material-symbols-rounded" aria-hidden="true">add</span>
+      <span>Add</span>
+    </button>
+    <button type="button" id="scroll-island-top-btn" class="scroll-island-icon-btn" title="Back to top" aria-label="Scroll to top">
+      <span class="material-symbols-rounded" aria-hidden="true">arrow_upward</span>
+    </button>
+  </div>
 
   <!-- Floating Bottom New Task Action Button (Matches Dark Glass UI) -->
   <button id="bottom-new-task-fab" class="m3-bottom-action-fab" title="Create New Task (Press 'N')">
@@ -1044,36 +1119,44 @@
 
       <div class="shortcuts-grid">
         <div class="shortcut-item">
-          <div class="shortcut-keys"><kbd>Ctrl/⌘</kbd>+<kbd>K</kbd></div>
-          <span class="shortcut-desc">Search tasks or focus quick-add</span>
+          <div class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>K</kbd></div>
+          <span class="shortcut-desc">Search tasks</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>N</kbd></div>
-          <span class="shortcut-desc">Create new task protocol</span>
+          <span class="shortcut-desc">Create a new task</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>1</kbd> / <kbd>2</kbd></div>
+          <span class="shortcut-desc">Switch between Grid and Matrix view</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>Space</kbd></div>
-          <span class="shortcut-desc">Start / Pause Pomodoro timer</span>
+          <span class="shortcut-desc">Start or pause timer</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>R</kbd></div>
-          <span class="shortcut-desc">Reset chrono to target interval</span>
+          <span class="shortcut-desc">Reset timer</span>
+        </div>
+        <div class="shortcut-item">
+          <div class="shortcut-keys"><kbd>S</kbd></div>
+          <span class="shortcut-desc">Skip active break</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>Z</kbd></div>
-          <span class="shortcut-desc">Toggle Zen Focus Mode</span>
+          <span class="shortcut-desc">Toggle Zen Mode</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>T</kbd></div>
-          <span class="shortcut-desc">Open Theme &amp; Customization Suite</span>
+          <span class="shortcut-desc">Open Settings</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>M</kbd></div>
-          <span class="shortcut-desc">Mute / unmute audio soundscape</span>
+          <span class="shortcut-desc">Mute or unmute sound</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>?</kbd></div>
-          <span class="shortcut-desc">Open shortcuts cheat sheet</span>
+          <span class="shortcut-desc">Open keyboard shortcuts</span>
         </div>
         <div class="shortcut-item">
           <div class="shortcut-keys"><kbd>Esc</kbd></div>
@@ -1091,352 +1174,356 @@
   <!-- MODAL: MATERIAL 3 WORKSPACE CUSTOMIZATION SUITE                   -->
   <!-- ================================================================= -->
   <div id="customizer-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="customizer-heading">
-    <div class="m3-dialog-card customizer-dialog">
-      <div class="dialog-header">
-        <div class="dialog-icon-badge">
-          <span class="material-symbols-rounded">palette</span>
-        </div>
+    <div class="m3-dialog-card customizer-dialog settings-dialog-v4">
+      <div class="dialog-header settings-header-v4">
         <div class="dialog-titles">
-          <span class="dialog-overhead">Preferences &amp; Styling</span>
-          <h3 id="customizer-heading">Workspace Customization</h3>
+          <h3 id="customizer-heading">Settings</h3>
+          <span class="settings-header-sub">Appearance, timer, sound, and categories</span>
         </div>
-        <button id="close-customizer-modal-btn" class="m3-icon-button-sm" aria-label="Close customization modal">
+        <button id="close-customizer-modal-btn" class="m3-icon-button-sm" aria-label="Close settings">
           <span class="material-symbols-rounded">close</span>
         </button>
       </div>
 
-      <div class="customizer-body">
-        <!-- 1. Color Themes -->
-        <section class="customizer-section">
-          <div class="customizer-section-header">
-            <span class="material-symbols-rounded section-icon">palette</span>
-            <div>
-              <h4 class="customizer-section-title">Color Palette Theme</h4>
+      <div class="settings-shell">
+        <!-- Left Category Rail -->
+        <nav class="settings-nav" role="tablist" aria-label="Settings categories">
+          <button type="button" class="settings-nav-btn active" role="tab" aria-selected="true" data-settings-tab="appearance">
+            <span class="material-symbols-rounded" aria-hidden="true">palette</span>
+            <span>Appearance</span>
+          </button>
+          <button type="button" class="settings-nav-btn" role="tab" aria-selected="false" data-settings-tab="timer">
+            <span class="material-symbols-rounded" aria-hidden="true">schedule</span>
+            <span>Timer</span>
+          </button>
+          <button type="button" class="settings-nav-btn" role="tab" aria-selected="false" data-settings-tab="sound">
+            <span class="material-symbols-rounded" aria-hidden="true">volume_up</span>
+            <span>Sound</span>
+          </button>
+          <button type="button" class="settings-nav-btn" role="tab" aria-selected="false" data-settings-tab="categories">
+            <span class="material-symbols-rounded" aria-hidden="true">category</span>
+            <span>Categories</span>
+          </button>
+          <button type="button" class="settings-nav-btn" role="tab" aria-selected="false" data-settings-tab="advanced">
+            <span class="material-symbols-rounded" aria-hidden="true">tune</span>
+            <span>Advanced</span>
+          </button>
+        </nav>
+
+        <!-- Right Single-Category Stage -->
+        <div class="customizer-body settings-stage">
+
+          <!-- PANE 1: APPEARANCE -->
+          <div class="settings-pane active" data-settings-pane="appearance" role="tabpanel">
+            <div class="settings-pane-head">
+              <h4>Appearance</h4>
+              <p>Pick a surface tone, accent color, and typeface.</p>
             </div>
-          </div>
 
-          <!-- Universal Pitch Black (True OLED Mode) Master Card -->
-          <div class="pitch-black-master-card" id="pitch-black-master-card">
-            <div class="pitch-black-master-info">
-              <div class="pitch-black-badge-row">
-                <span class="material-symbols-rounded oled-icon">dark_mode</span>
-                <span class="pitch-black-title">Pitch Black (OLED)</span>
-                <span class="oled-chip">0% Light</span>
-              </div>
-            </div>
-            <label class="m3-switch" title="Toggle True OLED Pitch Black mode across all themes">
-              <input type="checkbox" id="pref-pitch-black">
-              <span class="switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="theme-palettes-grid">
-            <button type="button" class="theme-card active" data-theme="frost-blue">
-              <div class="theme-swatch frost-blue-swatch">
-                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
-              </div>
-              <div class="theme-info">
-                <span class="theme-name">Frost Ice Blue</span>
-              </div>
-              <span class="material-symbols-rounded theme-check">check_circle</span>
-            </button>
-
-            <button type="button" class="theme-card" data-theme="emerald-mint">
-              <div class="theme-swatch emerald-mint-swatch">
-                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
-              </div>
-              <div class="theme-info">
-                <span class="theme-name">Emerald Mint</span>
-              </div>
-              <span class="material-symbols-rounded theme-check">check_circle</span>
-            </button>
-
-            <button type="button" class="theme-card" data-theme="amethyst-violet">
-              <div class="theme-swatch amethyst-violet-swatch">
-                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
-              </div>
-              <div class="theme-info">
-                <span class="theme-name">Amethyst Violet</span>
-              </div>
-              <span class="material-symbols-rounded theme-check">check_circle</span>
-            </button>
-
-            <button type="button" class="theme-card" data-theme="amber-sunset">
-              <div class="theme-swatch amber-sunset-swatch">
-                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
-              </div>
-              <div class="theme-info">
-                <span class="theme-name">Amber Sunset</span>
-              </div>
-              <span class="material-symbols-rounded theme-check">check_circle</span>
-            </button>
-
-            <button type="button" class="theme-card" data-theme="rose-quartz">
-              <div class="theme-swatch rose-quartz-swatch">
-                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
-              </div>
-              <div class="theme-info">
-                <span class="theme-name">Rose Quartz</span>
-              </div>
-              <span class="material-symbols-rounded theme-check">check_circle</span>
-            </button>
-
-            <button type="button" class="theme-card" data-theme="onyx-carbon">
-              <div class="theme-swatch onyx-carbon-swatch">
-                <span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span>
-              </div>
-              <div class="theme-info">
-                <span class="theme-name">Onyx Carbon</span>
-              </div>
-              <span class="material-symbols-rounded theme-check">check_circle</span>
-            </button>
-
-            <!-- 7. Custom User Color -->
-            <div class="theme-card custom-theme-card" data-theme="custom" id="custom-theme-card">
-              <div class="theme-swatch custom-swatch" id="custom-swatch-preview">
-                <span class="swatch-custom-dot" id="custom-dot-indicator"></span>
-              </div>
-              <div class="theme-info flex-1">
-                <div class="custom-theme-header">
-                  <span class="theme-name">Custom Accent</span>
-                  <span class="material-symbols-rounded theme-check">check_circle</span>
+            <div class="pitch-black-master-card settings-oled-row" id="pitch-black-master-card">
+              <div class="pitch-black-master-info">
+                <div class="pitch-black-badge-row">
+                  <span class="material-symbols-rounded oled-icon" aria-hidden="true">dark_mode</span>
+                  <span class="pitch-black-title">Pitch Black (OLED)</span>
+                  <span class="oled-chip">True black</span>
                 </div>
-                <div class="custom-picker-row">
-                  <label class="custom-color-picker-label" title="Click to pick custom color">
-                    <input type="color" id="custom-theme-picker" value="#38bdf8" class="custom-color-input" aria-label="Choose custom theme color">
-                    <span class="material-symbols-rounded picker-icon">colorize</span>
-                  </label>
-                  <input type="text" id="custom-theme-hex" class="custom-hex-input" value="#38bdf8" maxlength="7" placeholder="#38bdf8" spellcheck="false">
+              </div>
+              <label class="m3-switch" title="Toggle true black OLED mode">
+                <input type="checkbox" id="pref-pitch-black">
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="settings-block-label">Accent color</div>
+            <div class="theme-palettes-grid settings-theme-grid">
+              <button type="button" class="theme-card active" data-theme="frost-blue">
+                <div class="theme-swatch frost-blue-swatch"><span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span></div>
+                <div class="theme-info"><span class="theme-name">Frost</span></div>
+                <span class="material-symbols-rounded theme-check">check_circle</span>
+              </button>
+              <button type="button" class="theme-card" data-theme="emerald-mint">
+                <div class="theme-swatch emerald-mint-swatch"><span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span></div>
+                <div class="theme-info"><span class="theme-name">Mint</span></div>
+                <span class="material-symbols-rounded theme-check">check_circle</span>
+              </button>
+              <button type="button" class="theme-card" data-theme="amethyst-violet">
+                <div class="theme-swatch amethyst-violet-swatch"><span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span></div>
+                <div class="theme-info"><span class="theme-name">Violet</span></div>
+                <span class="material-symbols-rounded theme-check">check_circle</span>
+              </button>
+              <button type="button" class="theme-card" data-theme="amber-sunset">
+                <div class="theme-swatch amber-sunset-swatch"><span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span></div>
+                <div class="theme-info"><span class="theme-name">Amber</span></div>
+                <span class="material-symbols-rounded theme-check">check_circle</span>
+              </button>
+              <button type="button" class="theme-card" data-theme="rose-quartz">
+                <div class="theme-swatch rose-quartz-swatch"><span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span></div>
+                <div class="theme-info"><span class="theme-name">Rose</span></div>
+                <span class="material-symbols-rounded theme-check">check_circle</span>
+              </button>
+              <button type="button" class="theme-card" data-theme="onyx-carbon">
+                <div class="theme-swatch onyx-carbon-swatch"><span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span></div>
+                <div class="theme-info"><span class="theme-name">Carbon</span></div>
+                <span class="material-symbols-rounded theme-check">check_circle</span>
+              </button>
+              <div class="theme-card custom-theme-card" data-theme="custom" id="custom-theme-card">
+                <div class="theme-swatch custom-swatch" id="custom-swatch-preview">
+                  <span class="swatch-custom-dot" id="custom-dot-indicator"></span>
+                </div>
+                <div class="theme-info flex-1">
+                  <div class="custom-theme-header">
+                    <span class="theme-name">Custom</span>
+                    <span class="material-symbols-rounded theme-check">check_circle</span>
+                  </div>
+                  <div class="custom-picker-row">
+                    <label class="custom-color-picker-label" title="Pick a custom color">
+                      <input type="color" id="custom-theme-picker" value="#38bdf8" class="custom-color-input" aria-label="Choose custom accent color">
+                      <span class="material-symbols-rounded picker-icon">colorize</span>
+                    </label>
+                    <input type="text" id="custom-theme-hex" class="custom-hex-input" value="#38bdf8" maxlength="7" placeholder="#38bdf8" spellcheck="false">
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </section>
 
-        <!-- 2. Typography Font -->
-        <section class="customizer-section">
-          <div class="customizer-section-header">
-            <span class="material-symbols-rounded section-icon">text_fields</span>
-            <div>
-              <h4 class="customizer-section-title">Workspace Typography</h4>
-            </div>
-          </div>
-          <div class="font-switcher-group">
-            <button type="button" class="font-chip active" data-font="plus-jakarta">
-              <span class="font-preview" style="font-family: 'Plus Jakarta Sans', sans-serif;">Ag</span>
-              <span class="font-label">Plus Jakarta</span>
-            </button>
-            <button type="button" class="font-chip" data-font="inter">
-              <span class="font-preview" style="font-family: 'Inter', sans-serif;">Ag</span>
-              <span class="font-label">Inter</span>
-            </button>
-            <button type="button" class="font-chip" data-font="outfit">
-              <span class="font-preview" style="font-family: 'Outfit', sans-serif;">Ag</span>
-              <span class="font-label">Outfit</span>
-            </button>
-            <button type="button" class="font-chip" data-font="jetbrains-mono">
-              <span class="font-preview" style="font-family: 'JetBrains Mono', monospace;">Ag</span>
-              <span class="font-label">JetBrains Mono</span>
-            </button>
-            <button type="button" class="font-chip" data-font="cinzel">
-              <span class="font-preview" style="font-family: 'Cinzel', serif;">Ag</span>
-              <span class="font-label">Cinzel</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- 3. Sound Controls & Audio Engine -->
-        <section class="customizer-section">
-          <div class="customizer-section-header">
-            <span class="material-symbols-rounded section-icon">volume_up</span>
-            <div>
-              <h4 class="customizer-section-title">Audio &amp; Soundscapes</h4>
-            </div>
-          </div>
-          <div class="customizer-toggle-list">
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Master Audio Engine</span>
-              </div>
-              <label class="m3-switch">
-                <input type="checkbox" id="pref-master-sound" checked>
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Master Volume</span>
-                <span class="toggle-row-desc" id="pref-volume-val">Volume: 80%</span>
-              </div>
-              <div class="slider-wrapper">
-                <input type="range" id="pref-master-volume" min="0" max="100" value="80" class="m3-range-slider" aria-label="Master Volume">
-              </div>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Tactile Mechanical Clicks</span>
-              </div>
-              <label class="m3-switch">
-                <input type="checkbox" id="pref-ratchet-sound" checked>
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Tibetan Singing Bowl Chimes</span>
-              </div>
-              <label class="m3-switch">
-                <input type="checkbox" id="pref-chime-sound" checked>
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Focus Soundscape</span>
-              </div>
-              <div class="sound-mode-select-wrap">
-                <select id="pref-soundscape-mode" class="m3-native-select">
-                  <option value="off" selected>Off (Silent Cockpit)</option>
-                  <option value="rain">Soft Rain / Brown Noise</option>
-                  <option value="gamma">40Hz Binaural Gamma Focus</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 4. Chrono & Pomodoro Needle Style -->
-        <section class="customizer-section">
-          <div class="customizer-section-header">
-            <span class="material-symbols-rounded section-icon">schedule</span>
-            <div>
-              <h4 class="customizer-section-title">Chrono Dial &amp; Intervals</h4>
-            </div>
-          </div>
-          <div class="needle-styles-group">
-            <button type="button" class="needle-style-card active" data-needle="sword">
-              <div class="needle-preview-box">
-                <span class="needle-preview-line needle-sword-preview"></span>
-              </div>
-              <span class="needle-label">Sword Blade</span>
-            </button>
-            <button type="button" class="needle-style-card" data-needle="pin">
-              <div class="needle-preview-box">
-                <span class="needle-preview-line needle-pin-preview"></span>
-              </div>
-              <span class="needle-label">Minimal Pin</span>
-            </button>
-            <button type="button" class="needle-style-card" data-needle="glow">
-              <div class="needle-preview-box">
-                <span class="needle-preview-line needle-glow-preview"></span>
-              </div>
-              <span class="needle-label">Neon Glow</span>
-            </button>
-          </div>
-
-          <div class="customizer-toggle-list" style="margin-top: 1rem;">
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Skip Breaks (Continuous Flow)</span>
-              </div>
-              <label class="m3-switch">
-                <input type="checkbox" id="pref-skip-breaks-entirely">
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Auto-start Breaks</span>
-              </div>
-              <label class="m3-switch">
-                <input type="checkbox" id="pref-autostart-breaks">
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Continuous Swiss Pocket Ticking</span>
-              </div>
-              <label class="m3-switch">
-                <input type="checkbox" id="pref-mechanical-ticking">
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Needle Sweep Motion</span>
-              </div>
-              <div class="sound-mode-select-wrap">
-                <select id="pref-needle-sweep" class="m3-native-select">
-                  <option value="smooth">60fps Butter Smooth Sweep</option>
-                  <option value="quartz">Discrete Quartz Step (1s)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Ambient Time Format</span>
-              </div>
-              <div class="sound-mode-select-wrap">
-                <select id="pref-time-format" class="m3-native-select">
-                  <option value="12h">12-Hour (08:30 PM)</option>
-                  <option value="24h">24-Hour (20:30)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="customizer-toggle-row">
-              <div class="toggle-row-text">
-                <span class="toggle-row-title">Scroll &amp; Stepper Step</span>
-              </div>
-              <div class="sound-mode-select-wrap">
-                <select id="pref-scroll-step" class="m3-native-select">
-                  <option value="1">1 minute</option>
-                  <option value="5" selected>5 minutes</option>
-                  <option value="10">10 minutes</option>
-                  <option value="15">15 minutes</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5. Task Categories & Custom Tags Management -->
-        <section class="customizer-section">
-          <div class="customizer-section-header">
-            <span class="material-symbols-rounded section-icon">category</span>
-            <div>
-              <h4 class="customizer-section-title">Task Categories &amp; Tags</h4>
-            </div>
-          </div>
-          <div class="customizer-categories-container">
-            <div id="customizer-category-chips" class="customizer-category-chips">
-              <!-- Dynamically populated -->
-            </div>
-            <div class="customizer-add-cat-row">
-              <input type="text" id="customizer-cat-name-input" class="m3-text-input flex-1" placeholder="Add custom category (e.g. Design, Research)" maxlength="24">
-              <button type="button" id="customizer-cat-add-btn" class="m3-btn-tonal-sm">
-                <span class="material-symbols-rounded">add</span>
-                <span>Add</span>
+            <div class="settings-block-label">Font</div>
+            <div class="font-switcher-group settings-font-grid">
+              <button type="button" class="font-chip active" data-font="plus-jakarta">
+                <span class="font-preview" style="font-family: 'Plus Jakarta Sans', sans-serif;">Aa</span>
+                <span class="font-label">Jakarta</span>
+              </button>
+              <button type="button" class="font-chip" data-font="inter">
+                <span class="font-preview" style="font-family: 'Inter', sans-serif;">Aa</span>
+                <span class="font-label">Inter</span>
+              </button>
+              <button type="button" class="font-chip" data-font="outfit">
+                <span class="font-preview" style="font-family: 'Outfit', sans-serif;">Aa</span>
+                <span class="font-label">Outfit</span>
+              </button>
+              <button type="button" class="font-chip" data-font="jetbrains-mono">
+                <span class="font-preview" style="font-family: 'JetBrains Mono', monospace;">Aa</span>
+                <span class="font-label">Mono</span>
+              </button>
+              <button type="button" class="font-chip" data-font="cinzel">
+                <span class="font-preview" style="font-family: 'Cinzel', serif;">Aa</span>
+                <span class="font-label">Serif</span>
               </button>
             </div>
           </div>
-        </section>
+
+          <!-- PANE 2: TIMER -->
+          <div class="settings-pane" data-settings-pane="timer" role="tabpanel" hidden>
+            <div class="settings-pane-head">
+              <h4>Timer &amp; Clock</h4>
+              <p>Dial style, break flow, and time increments.</p>
+            </div>
+
+            <div class="settings-block-label">Clock hand</div>
+            <div class="needle-styles-group settings-needle-grid">
+              <button type="button" class="needle-style-card active" data-needle="sword">
+                <div class="needle-preview-box"><span class="needle-preview-line needle-sword-preview"></span></div>
+                <span class="needle-label">Sword</span>
+              </button>
+              <button type="button" class="needle-style-card" data-needle="pin">
+                <div class="needle-preview-box"><span class="needle-preview-line needle-pin-preview"></span></div>
+                <span class="needle-label">Minimal</span>
+              </button>
+              <button type="button" class="needle-style-card" data-needle="glow">
+                <div class="needle-preview-box"><span class="needle-preview-line needle-glow-preview"></span></div>
+                <span class="needle-label">Glow</span>
+              </button>
+            </div>
+
+            <div class="settings-group">
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Hand motion</span>
+                  <span class="toggle-row-sub">Smooth sweep or classic 1-second tick</span>
+                </div>
+                <div class="sound-mode-select-wrap">
+                  <select id="pref-needle-sweep" class="m3-native-select">
+                    <option value="smooth">Smooth sweep</option>
+                    <option value="quartz">Tick every second</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Clock format</span>
+                </div>
+                <div class="sound-mode-select-wrap">
+                  <select id="pref-time-format" class="m3-native-select">
+                    <option value="12h">12-hour (8:30 PM)</option>
+                    <option value="24h">24-hour (20:30)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Time step</span>
+                  <span class="toggle-row-sub">Increment for scroll wheel and +/- buttons</span>
+                </div>
+                <div class="sound-mode-select-wrap">
+                  <select id="pref-scroll-step" class="m3-native-select">
+                    <option value="1">1 min</option>
+                    <option value="5" selected>5 min</option>
+                    <option value="10">10 min</option>
+                    <option value="15">15 min</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Skip breaks</span>
+                  <span class="toggle-row-sub">Roll straight into your next focus session</span>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="pref-skip-breaks-entirely">
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Auto-start breaks</span>
+                  <span class="toggle-row-sub">Begin a 5-minute rest automatically when done</span>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="pref-autostart-breaks">
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 3: SOUND -->
+          <div class="settings-pane" data-settings-pane="sound" role="tabpanel" hidden>
+            <div class="settings-pane-head">
+              <h4>Sound</h4>
+              <p>Keep focus quiet or layer gentle cues and background audio.</p>
+            </div>
+
+            <div class="settings-group">
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Audio</span>
+                  <span class="toggle-row-sub">Master switch for all app sounds</span>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="pref-master-sound" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Volume</span>
+                  <span class="toggle-row-desc" id="pref-volume-val">Volume: 80%</span>
+                </div>
+                <div class="slider-wrapper">
+                  <input type="range" id="pref-master-volume" min="0" max="100" value="80" class="m3-range-slider" aria-label="Volume">
+                </div>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Background sound</span>
+                </div>
+                <div class="sound-mode-select-wrap">
+                  <select id="pref-soundscape-mode" class="m3-native-select">
+                    <option value="off" selected>Off</option>
+                    <option value="rain">Soft rain</option>
+                    <option value="gamma">40Hz focus hum</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Button clicks</span>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="pref-ratchet-sound" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Completion chime</span>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="pref-chime-sound" checked>
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Clock ticking</span>
+                  <span class="toggle-row-sub">Subtle second tick while timer runs</span>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="pref-mechanical-ticking">
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 4: CATEGORIES -->
+          <div class="settings-pane" data-settings-pane="categories" role="tabpanel" hidden>
+            <div class="settings-pane-head">
+              <h4>Categories</h4>
+              <p>Create labels for your classes, projects, or routines.</p>
+            </div>
+
+            <div class="customizer-categories-container settings-cats-box">
+              <div id="customizer-category-chips" class="customizer-category-chips">
+                <!-- Dynamically populated -->
+              </div>
+              <div class="customizer-add-cat-row">
+                <input type="text" id="customizer-cat-name-input" class="m3-text-input flex-1" placeholder="New category (e.g. Design, Reading)" maxlength="24">
+                <button type="button" id="customizer-cat-add-btn" class="m3-btn-tonal-sm">
+                  <span class="material-symbols-rounded">add</span>
+                  <span>Add</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 5: ADVANCED -->
+          <div class="settings-pane" data-settings-pane="advanced" role="tabpanel" hidden>
+            <div class="settings-pane-head">
+              <h4>Advanced</h4>
+              <p>Diagnostics and workspace reset.</p>
+            </div>
+
+            <div class="settings-group">
+              <div class="customizer-toggle-row">
+                <div class="toggle-row-text">
+                  <span class="toggle-row-title">Event log</span>
+                  <span class="toggle-row-sub">Inspect live sync and local stream events</span>
+                </div>
+                <button type="button" id="open-stream-from-settings-btn" class="m3-btn-tonal-sm">
+                  <span class="material-symbols-rounded">stream</span>
+                  <span>Open</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
       </div>
 
-      <div class="dialog-actions-footer">
-        <button type="button" id="reset-customizer-btn" class="m3-text-button">Reset Defaults</button>
+      <div class="dialog-actions-footer settings-footer-v4">
+        <button type="button" id="reset-customizer-btn" class="m3-text-button">Reset defaults</button>
         <button type="button" id="close-customizer-done-btn" class="m3-filled-button">
           <span class="material-symbols-rounded">check</span>
-          <span>Apply &amp; Done</span>
+          <span>Done</span>
         </button>
       </div>
     </div>
@@ -1458,7 +1545,7 @@
         </div>
         <div class="dialog-header-text">
           <h3 id="account-modal-heading" class="dialog-heading">Google Account &amp; Sync</h3>
-          <span class="dialog-subheading">Personal Workspace • Cloud Sync</span>
+          <span class="dialog-subheading">Sync your tasks across devices</span>
         </div>
         <button type="button" id="close-account-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -1613,7 +1700,7 @@
         </div>
         <div class="dialog-header-text">
           <h3 id="ai-bridge-modal-heading" class="dialog-heading">AI Task Parser</h3>
-          <span class="dialog-subheading">Turn unstructured notes, checklists, or chat exports into tasks</span>
+          <span class="dialog-subheading">Paste notes or a checklist to turn them into tasks.</span>
         </div>
         <button type="button" id="close-ai-bridge-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -1974,10 +2061,11 @@
   <div id="frost-toast" class="frost-toast hidden" role="status" aria-live="polite">
     <span class="material-symbols-rounded toast-icon" id="toast-icon">info</span>
     <span class="toast-message" id="toast-message">Notification</span>
+    <button type="button" id="toast-action-btn" class="toast-action-btn hidden">Undo</button>
   </div>
 
-  <script src="src/lib/stream_client.js"></script>
-  <script src="app.js"></script>
-  <script src="pwa.js"></script>
+  <script defer src="src/lib/stream_client.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="pwa.js"></script>
 </body>
 </html>
