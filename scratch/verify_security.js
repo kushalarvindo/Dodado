@@ -34,6 +34,13 @@ check(html.includes("base-uri 'self'"), 'CSP restricts base-uri to self');
 check(html.includes('name="referrer" content="strict-origin-when-cross-origin"'), 'Strict Referrer-Policy set');
 check(!html.includes('rel="noopener" '), 'No target=_blank links missing noreferrer in index.html');
 check(js.includes('sandbox="allow-scripts allow-same-origin"'), 'Map iframes use sandbox attribute');
+check(
+  html.includes('firebase-app-compat.js" integrity="sha384-')
+  && html.includes('firebase-auth-compat.js" integrity="sha384-')
+  && html.includes('firebase-firestore-compat.js" integrity="sha384-')
+  && (html.match(/firebase-(?:app|auth|firestore)-compat\.js"[^>]*crossorigin="anonymous"/g) || []).length === 3,
+  'Firebase CDN scripts enforce SHA-384 SRI and crossorigin=anonymous'
+);
 
 // 2. DOM Sink & Sanitizer Checks
 check(js.includes('function sanitizeUrl('), 'sanitizeUrl helper present');
