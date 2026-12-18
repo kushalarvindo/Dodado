@@ -331,7 +331,7 @@
           <div class="m3-quick-add-wrapper">
             <form id="quick-add-form" class="m3-quick-add-bar">
               <span class="material-symbols-rounded quick-add-icon">add_task</span>
-              <input type="text" id="quick-add-input" aria-label="New task title" class="quick-add-input" placeholder="Add a task... (Enter to save, / to focus)" autocomplete="off">
+              <input type="text" id="quick-add-input" aria-label="New task title" class="quick-add-input" placeholder="Add a task... (Enter to save)" autocomplete="off">
               <div class="quick-add-pills">
                 <button type="button" class="quick-pill-btn" id="quick-due-btn" title="Due date: Click to cycle (Today, Tomorrow, Weekend, Next Week)">
                   <span class="material-symbols-rounded pill-icon">event</span>
@@ -557,10 +557,10 @@
 
                 <!-- Dial Hour / Minute Numbers -->
                 <g class="dial-numbers" id="dial-numbers-group">
-                  <text x="120" y="38" class="dial-num dial-num-12" id="dial-top-label">60</text>
-                  <text x="202" y="124" class="dial-num" id="dial-right-label">15</text>
-                  <text x="120" y="210" class="dial-num" id="dial-bottom-label">30</text>
-                  <text x="38" y="124" class="dial-num" id="dial-left-label">45</text>
+                  <text x="120" y="42" class="dial-num dial-num-12" id="dial-top-label">60</text>
+                  <text x="198" y="120" class="dial-num" id="dial-right-label">15</text>
+                  <text x="120" y="198" class="dial-num" id="dial-bottom-label">30</text>
+                  <text x="42" y="120" class="dial-num" id="dial-left-label">45</text>
                 </g>
 
                 <!-- Date Aperture Window (Shown in Ambient Clock Mode at 3 o'clock) -->
@@ -1061,12 +1061,12 @@
           </div>
           <ul id="subtasks-preview" class="m3-subtasks-preview"></ul>
         </div>
-
-        <div class="dialog-actions-footer">
-          <button type="button" id="cancel-task-btn" class="m3-text-button">Cancel</button>
-          <button type="submit" class="m3-filled-button" id="save-task-btn">Save Task</button>
-        </div>
       </form>
+
+      <div class="dialog-actions-footer">
+        <button type="button" id="cancel-task-btn" class="m3-text-button">Cancel</button>
+        <button type="submit" form="task-form" class="m3-filled-button" id="save-task-btn">Save Task</button>
+      </div>
     </div>
   </div>
 
