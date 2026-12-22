@@ -953,7 +953,9 @@
     normalizeTask(t) {
       if (!t || typeof t !== 'object') return null;
       const now = this.getEffectiveTime();
-      const id = t.id ? String(t.id) : (`task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+      const safeIdRe = /^[A-Za-z0-9_-]{1,80}$/;
+      const rawId = t.id !== undefined && t.id !== null ? String(t.id) : '';
+      const id = safeIdRe.test(rawId) ? rawId : (`task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
       const createdAt = typeof t.createdAt === 'number' ? t.createdAt : (t.createdAt ? new Date(t.createdAt).getTime() || now : now);
       const updatedAt = typeof t.updatedAt === 'number' ? t.updatedAt : (t.updatedAt ? new Date(t.updatedAt).getTime() || createdAt : createdAt);
       const deadline = typeof t.deadline === 'number' ? t.deadline : (t.deadline ? new Date(t.deadline).getTime() || (now + 24 * 3600 * 1000) : (now + 24 * 3600 * 1000));
@@ -984,11 +986,15 @@
         completed: Boolean(t.completed),
         pinned: Boolean(t.pinned),
         subtasks: Array.isArray(t.subtasks)
-          ? t.subtasks.map((s, idx) => ({
-              id: s.id || `sub-${id}-${idx}`,
-              text: (s.text || '').trim(),
-              completed: Boolean(s.completed)
-            }))
+          ? t.subtasks.map((s, idx) => {
+              const rawSubId = s && s.id !== undefined && s.id !== null ? String(s.id) : '';
+              const fallbackSubId = `sub-${id}-${idx}`.slice(0, 80);
+              return {
+                id: safeIdRe.test(rawSubId) ? rawSubId : (safeIdRe.test(fallbackSubId) ? fallbackSubId : `sub-${Date.now()}-${idx}`),
+                text: (s?.text || '').trim(),
+                completed: Boolean(s?.completed)
+              };
+            })
           : []
       };
     }
@@ -3972,8 +3978,9 @@
             const changedDocIds = snapshot.docChanges().map(c => c.doc?.id).filter(Boolean);
             setTimeout(() => {
               changedDocIds.forEach(id => {
-                const card = document.querySelector(`.task-card[data-task-id="${id}"]`) ||
-                             document.querySelector(`.m3-task-card[data-task-id="${id}"]`);
+                const safeDomId = CSS.escape(String(id));
+                const card = document.querySelector(`.task-card[data-task-id="${safeDomId}"]`) ||
+                             document.querySelector(`.m3-task-card[data-task-id="${safeDomId}"]`);
                 if (card) {
                   card.classList.add('remote-sync-highlight');
                   setTimeout(() => card.classList.remove('remote-sync-highlight'), 1500);
@@ -4980,13 +4987,74 @@
       return count;
     }
 
+    confirmURLImport(pendingTasks, sourceName) {
+      if (!Array.isArray(pendingTasks) || pendingTasks.length === 0) return;
+      const existing = document.getElementById('url-intent-confirm-dialog');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'url-intent-confirm-dialog';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', 'Confirm task import');
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,0.65);backdrop-filter:blur(8px);';
+
+      const card = document.createElement('div');
+      card.style.cssText = 'width:min(440px,100%);background:#141821;color:#edf2f7;border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.5);font-family:inherit;';
+
+      const heading = document.createElement('h3');
+      heading.textContent = `Import ${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'}?`;
+      heading.style.cssText = 'margin:0 0 6px;font-size:18px;font-weight:700;';
+
+      const desc = document.createElement('p');
+      desc.textContent = `Source: ${sourceName}. Confirm only if you recognize this link.`;
+      desc.style.cssText = 'margin:0 0 14px;font-size:13px;color:rgba(237,242,247,0.72);';
+
+      const list = document.createElement('ul');
+      list.style.cssText = 'margin:0 0 16px;padding:10px 14px 10px 26px;max-height:200px;overflow:auto;background:rgba(255,255,255,0.04);border-radius:10px;font-size:13px;line-height:1.5;';
+      pendingTasks.forEach(item => {
+        const li = document.createElement('li');
+        const title = item && typeof item === 'object' ? String(item.title || item.name || item.task || 'Untitled Task') : 'Untitled Task';
+        li.textContent = title.slice(0, 140);
+        list.appendChild(li);
+      });
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.style.cssText = 'padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.16);background:transparent;color:#edf2f7;cursor:pointer;font-size:13px;';
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.textContent = 'Confirm Import';
+      confirmBtn.style.cssText = 'padding:8px 14px;border-radius:9px;border:none;background:#38bdf8;color:#081018;font-weight:700;cursor:pointer;font-size:13px;';
+
+      const close = () => overlay.remove();
+      cancelBtn.addEventListener('click', close);
+      confirmBtn.addEventListener('click', () => {
+        close();
+        this.importTasksBatch(pendingTasks, sourceName);
+      });
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+      actions.append(cancelBtn, confirmBtn);
+      card.append(heading, desc, list, actions);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+      confirmBtn.focus();
+    }
+
     checkURLIntents() {
       try {
         const search = window.location.search;
         if (!search) return;
 
         const params = new URLSearchParams(search);
-        let imported = false;
+        let foundIntent = false;
+        const pendingGroups = [];
 
         // 1. Single Task Intent: ?add=Task+Title&category=work&priority=high&time=30
         const addTitle = params.get('add') || params.get('title');
@@ -4994,8 +5062,8 @@
           const category = params.get('cat') || params.get('category') || 'personal';
           const priority = params.get('prio') || params.get('priority') || 'medium';
           const time = parseInt(params.get('time') || params.get('est') || '30', 10);
-          this.importTasksBatch([{ title: addTitle, category, priority, estimatedMinutes: time }], 'Web Intent URL');
-          imported = true;
+          pendingGroups.push({ tasks: [{ title: addTitle, category, priority, estimatedMinutes: time }], source: 'Web Intent URL' });
+          foundIntent = true;
         }
 
         // 2. Batch AI JSON Intent: ?action=import_ai&tasks=[...] or ?batch=[...]
@@ -5009,8 +5077,8 @@
             const parsed = stripUnsafeKeys(JSON.parse(decoded));
             const taskList = (Array.isArray(parsed) ? parsed : (parsed.tasks || [])).slice(0, 25);
             if (taskList.length > 0) {
-              this.importTasksBatch(taskList, 'Gemini Deep-Link');
-              imported = true;
+              pendingGroups.push({ tasks: taskList, source: 'Gemini Deep-Link' });
+              foundIntent = true;
             }
           } catch (e) {
             console.warn('Batch task decode error', e);
@@ -5018,8 +5086,11 @@
         }
 
         // Clean up URL query parameters cleanly without refreshing page
-        if (imported) {
+        if (foundIntent) {
           window.history.replaceState({}, document.title, window.location.pathname);
+          const mergedTasks = pendingGroups.flatMap(g => g.tasks).slice(0, 25);
+          const sourceLabel = [...new Set(pendingGroups.map(g => g.source))].join(' + ');
+          this.confirmURLImport(mergedTasks, sourceLabel);
         }
       } catch (e) {
         console.warn('URL intent checking error', e);
@@ -5027,13 +5098,13 @@
     }
 
     initMessageListener() {
+      const ALLOWED_EXTENSION_ORIGINS = [];
       window.addEventListener('message', (event) => {
-        // OWASP A01/A08: strictly validate postMessage origin (same-origin or browser extensions only)
+        // OWASP A01/A08: strictly validate postMessage origin (same-origin or explicit allowlist only)
         const origin = event.origin || '';
         const isTrustedOrigin =
           origin === window.location.origin ||
-          origin.startsWith('chrome-extension://') ||
-          origin.startsWith('moz-extension://');
+          ALLOWED_EXTENSION_ORIGINS.includes(origin);
         if (!isTrustedOrigin) return;
 
         if (event.data && typeof event.data === 'object' && (event.data.type === 'DODADO_ADD_TASKS' || event.data.type === 'DODADO_IMPORT_TASKS' || event.data.action === 'import_ai')) {
@@ -6946,7 +7017,7 @@
               <span>Map</span>
             </button>
           </div>
-          <div class="card-map-drawer hidden" data-map-drawer="${task.id}">
+          <div class="card-map-drawer hidden" data-map-drawer="${escapeAttr(task.id)}">
             <iframe width="100%" height="160" frameborder="0" scrolling="no" src="https://maps.google.com/maps?q=${encodeURIComponent(task.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>
             <div class="osm-map-bar">
               <span class="osm-location-text">${this.escapeHTML(task.location)}</span>
@@ -6967,7 +7038,7 @@
                   <span class="material-symbols-rounded">play_circle</span>
                   <span>Play YouTube Video</span>
                 </button>
-                <div class="card-media-preview hidden" data-yt-drawer="${task.id}">
+                <div class="card-media-preview hidden" data-yt-drawer="${escapeAttr(task.id)}">
                   ${this.buildYouTubeEmbedHTML(ytId, task.title)}
                 </div>
               </div>
@@ -7003,7 +7074,7 @@
         ` : ''}
 
         <div class="card-timeline-row">
-          <div class="time-pill" data-timer-id="${task.id}">
+          <div class="time-pill" data-timer-id="${escapeAttr(task.id)}">
             <span class="material-symbols-rounded">schedule</span>
             <span>${task.completed ? 'Completed' : this.formatTime(decay.remainingMs)}</span>
           </div>
@@ -7016,7 +7087,7 @@
           </div>
           <ul class="m3-subtasks-list">
             ${subtasks.map(s => `
-              <li class="subtask-row ${s.completed ? 'done' : ''}" data-sub-id="${s.id}">
+              <li class="subtask-row ${s.completed ? 'done' : ''}" data-sub-id="${escapeAttr(s.id)}">
                 <label class="m3-checkbox-container" title="${s.completed ? 'Mark milestone incomplete' : 'Mark milestone complete'}">
                   <input type="checkbox" class="m3-checkbox-input" ${s.completed ? 'checked' : ''} ${task.completed ? 'disabled' : ''}>
                 </label>
@@ -7110,7 +7181,7 @@
       if (typeof StreamClientManager === 'undefined') return;
 
       this.streamClient = new StreamClientManager({
-        wsUrl: 'ws://127.0.0.1:8765',
+        wsUrl: null,
         container: this.dom.streamTableMount,
         onStateChange: (state) => this.updateStreamStateUI(state),
         onMetrics: (metrics) => this.updateStreamMetricsUI(metrics)
@@ -7273,14 +7344,14 @@
       // Map Drawer Toggle
       card.querySelector('[data-action="toggle-card-map"]')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        const drawer = card.querySelector(`[data-map-drawer="${task.id}"]`);
+        const drawer = card.querySelector(`[data-map-drawer="${CSS.escape(task.id)}"]`);
         drawer?.classList.toggle('hidden');
       });
 
       // YouTube Video Drawer Toggle
       card.querySelector('[data-action="toggle-card-yt"]')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        const drawer = card.querySelector(`[data-yt-drawer="${task.id}"]`);
+        const drawer = card.querySelector(`[data-yt-drawer="${CSS.escape(task.id)}"]`);
         drawer?.classList.toggle('hidden');
       });
 

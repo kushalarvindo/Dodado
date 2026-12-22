@@ -26,6 +26,7 @@ const STATIC_FILES = [
   'index.html',
   'style.css',
   'app.js',
+  'gis-init.js',
   'sw.js',
   'pwa.js',
   'manifest.webmanifest',

@@ -10,7 +10,7 @@
 
 class StreamClientManager {
   constructor(options = {}) {
-    this.wsUrl = options.wsUrl || 'ws://127.0.0.1:8765';
+    this.wsUrl = options.wsUrl || null;
     this.maxRows = options.maxRows || 100;
     this.container = options.container || null;
     this.onStateChange = options.onStateChange || null;
@@ -48,6 +48,13 @@ class StreamClientManager {
   connect() {
     if (this.socket) {
       try { this.socket.close(); } catch (e) {}
+    }
+
+    if (!this.wsUrl) {
+      this.metrics.connected = false;
+      this.setState('degraded');
+      this.notifyMetrics();
+      return;
     }
 
     try {
@@ -364,9 +371,14 @@ class StreamClientManager {
       return;
     }
 
-    const rowsHtml = this.events.map(e => `
-      <tr class="stream-row sev-${e.severity}" data-id="${e.id}">
-        <td class="col-seq font-tabular">#${e.seq}</td>
+    const allowedSeverities = ['info', 'success', 'warn', 'error'];
+    const rowsHtml = this.events.map(e => {
+      const safeSev = allowedSeverities.includes(e.severity) ? e.severity : 'info';
+      const safeId = this.escapeHTML(String(e.id ?? ''));
+      const safeSeq = this.escapeHTML(String(e.seq ?? ''));
+      return `
+      <tr class="stream-row sev-${this.escapeHTML(safeSev)}" data-id="${safeId}">
+        <td class="col-seq font-tabular">#${safeSeq}</td>
         <td class="col-time font-tabular">${this.formatTimestamp(e.timestamp)}</td>
         <td class="col-cat">
           <span class="stream-chip cat-${this.escapeHTML(String(e.category || ""))}">${this.escapeHTML(String(e.category || ""))}</span>
@@ -377,12 +389,13 @@ class StreamClientManager {
         <td class="col-source">${this.escapeHTML(e.source)}</td>
         <td class="col-latency font-tabular">${e.latencyMs.toFixed(1)}ms</td>
         <td class="col-ops">
-          <button type="button" class="stream-row-del-btn" data-delete-id="${this.escapeHTML(String(e.id || ""))}" title="Delete row (Optimistic)" aria-label="Delete telemetry event #${this.escapeHTML(String(e.seq || ""))}">
+          <button type="button" class="stream-row-del-btn" data-delete-id="${safeId}" title="Delete row (Optimistic)" aria-label="Delete telemetry event #${safeSeq}">
             <span class="material-symbols-rounded">delete</span>
           </button>
         </td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
     this.container.innerHTML = `
       <div class="stream-table-wrapper">
