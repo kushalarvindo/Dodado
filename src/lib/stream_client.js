@@ -237,8 +237,8 @@ class StreamClientManager {
     this.setState('streaming');
     this.render();
 
-    if (window.FrostAppInstance?.showToast) {
-      window.FrostAppInstance.showToast(`Rollback: ${reason}`, 'warning');
+    if (window.frostApp?.showToast) {
+      window.frostApp.showToast(`Rollback: ${reason}`, 'warning');
     }
   }
 
@@ -308,7 +308,14 @@ class StreamClientManager {
           payload: { batchIndex: i }
         });
       }
-      this.setState('streaming');
+      if (this.events.length > this.maxRows) {
+        this.events.length = this.maxRows;
+      }
+      this.metrics.totalEvents += count;
+      this.metrics.bufferCount = this.events.length;
+      this.metrics.latencyMs = 2.4;
+      this.setState(this.socket?.readyState === WebSocket.OPEN ? 'streaming' : 'degraded');
+      this.notifyMetrics();
       this.render();
     }
   }
@@ -351,18 +358,18 @@ class StreamClientManager {
       return;
     }
 
-    if (this.state === 'empty') {
+    if (this.state === 'empty' || (this.state === 'degraded' && this.events.length === 0)) {
       this.container.innerHTML = `
         <div class="stream-empty-state">
           <div class="empty-icon-wrap">
             <span class="material-symbols-rounded">sync_alt</span>
           </div>
-          <h4>No Telemetry Events In Buffer</h4>
-          <p>Start your WebSocket server or trigger a deterministic demo burst to stream live telemetry.</p>
+          <h4>No events yet</h4>
+          <p>Add a few sample events to see how the log looks.</p>
           <div class="empty-actions">
             <button type="button" class="m3-filled-button stream-seed-btn" data-action="seed-burst">
               <span class="material-symbols-rounded">bolt</span>
-              <span>Seed 10 Demo Events</span>
+              <span>Add 10 sample events</span>
             </button>
           </div>
         </div>
@@ -387,7 +394,7 @@ class StreamClientManager {
           <span class="action-code">${this.escapeHTML(e.action)}</span>
         </td>
         <td class="col-source">${this.escapeHTML(e.source)}</td>
-        <td class="col-latency font-tabular">${e.latencyMs.toFixed(1)}ms</td>
+        <td class="col-latency font-tabular">${Number(e.latencyMs ?? 0).toFixed(1)}ms</td>
         <td class="col-ops">
           <button type="button" class="stream-row-del-btn" data-delete-id="${safeId}" title="Delete row (Optimistic)" aria-label="Delete telemetry event #${safeSeq}">
             <span class="material-symbols-rounded">delete</span>

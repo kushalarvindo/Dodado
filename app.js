@@ -198,7 +198,7 @@
 
     // Precision mechanical pocket-watch tick (independent escapement acoustic click)
     playPocketTick() {
-      if (!this.enabled || !this.tickingEnabled || !this.clicksEnabled) return;
+      if (!this.enabled || !this.tickingEnabled) return;
       try {
         this.init();
         if (!this.ctx) return;
@@ -234,9 +234,10 @@
     setMasterVolume(vol) {
       const clamped = Math.max(0, Math.min(1, Number(vol) || 0));
       this.masterVolume = clamped;
-      if (this.activeSoundscapeNodes && this.activeSoundscapeNodes.masterGain && this.ctx) {
+      if (this.activeSoundscapeNodes && this.activeSoundscapeNodes.gain && this.ctx) {
+        const base = this.activeSoundscape === 'rain' ? 0.04 : 0.065;
         try {
-          this.activeSoundscapeNodes.masterGain.gain.setTargetAtTime(0.08 * clamped, this.ctx.currentTime, 0.05);
+          this.activeSoundscapeNodes.gain.gain.setTargetAtTime(base * clamped, this.ctx.currentTime, 0.05);
         } catch (e) {}
       }
       return clamped;
@@ -247,6 +248,20 @@
       this.setSoundscape(this.soundscapeMode);
     }
 
+    previewSoundscape(type, durationMs = 2200) {
+      if (this.previewTimer) {
+        clearTimeout(this.previewTimer);
+        this.previewTimer = null;
+      }
+      this.setSoundscape(type);
+      if (this.enabled && this.soundscapeMode !== 'off') {
+        this.previewTimer = setTimeout(() => {
+          this.previewTimer = null;
+          this.stopSoundscape();
+        }, durationMs);
+      }
+    }
+
     setTicking(enabled) {
       this.tickingEnabled = Boolean(enabled);
     }
@@ -255,6 +270,10 @@
     // Focus Soundscapes Engine (Web Audio Synthesis: Mutually Exclusive)
     // ------------------------------------------------------------------------
     setSoundscape(type) {
+      if (this.previewTimer) {
+        clearTimeout(this.previewTimer);
+        this.previewTimer = null;
+      }
       this.stopSoundscape();
       const norm = (type === 'rain' || type === 'pink-noise') ? 'rain' :
                    (type === 'gamma' || type === 'gamma-40' || type === 'theta' || type === 'theta-6') ? 'gamma' : 'off';
@@ -364,7 +383,7 @@
 
         const gain = this.ctx.createGain();
         gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.04, this.ctx.currentTime + 1.2);
+        gain.gain.linearRampToValueAtTime(0.04 * this.masterVolume, this.ctx.currentTime + 1.2);
 
         noise.connect(filter);
         filter.connect(gain);
@@ -411,7 +430,7 @@
         // Master Volume Fade Gain (Decoupled from 40Hz audio-rate modulation to prevent WebKit clipping)
         const masterFadeGain = this.ctx.createGain();
         masterFadeGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-        masterFadeGain.gain.linearRampToValueAtTime(0.065, this.ctx.currentTime + 1.2);
+        masterFadeGain.gain.linearRampToValueAtTime(0.065 * this.masterVolume, this.ctx.currentTime + 1.2);
 
         // Stereo Panning for Binaural Entrainment
         if (this.ctx.createStereoPanner) {
@@ -762,10 +781,10 @@
   const TOMBSTONES_KEY = 'dodado_task_tombstones';
   const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
   const DEFAULT_CATEGORIES = [
-    { id: 'academic', name: 'Academic / Study', color: '#60a5fa' },
-    { id: 'engineering', name: 'Engineering / Code', color: '#34d399' },
-    { id: 'work', name: 'Career / Work', color: '#f59e0b' },
-    { id: 'personal', name: 'Personal Growth', color: '#a855f7' }
+    { id: 'academic', name: 'Academic', color: '#60a5fa' },
+    { id: 'engineering', name: 'Engineering', color: '#34d399' },
+    { id: 'work', name: 'Work', color: '#f59e0b' },
+    { id: 'personal', name: 'Personal', color: '#a855f7' }
   ];
 
   class FrostStore {
@@ -1079,12 +1098,15 @@
       this.mode = 'pomodoro';
 
       // Pomodoro Session State
+      this.chronoPrefsKey = 'dodado_chrono_prefs';
+      this.baseDocumentTitle = document.title || 'Dodado — Tasks & Focus';
       this.durationMinutes = 25;
       this.remainingSeconds = 25 * 60;
       this.isRunning = false;
       this.cycleCount = 1; // 1 to 4
       this.sessionType = 'focus'; // 'focus' | 'break'
       this.lastSecondRecorded = -1;
+      this.loadChronoPrefs();
 
       // Stopwatch Mode State
       this.isStopwatchRunning = false;
@@ -1101,14 +1123,16 @@
 
       // Rotational Needle Physics & Drag State
       this.isDraggingNeedle = false;
-      this.currentAngle = 150; // 25 mins * 6 deg = 150 deg
-      this.lastMinuteNotched = 25;
+      this.currentAngle = (this.durationMinutes / 60) * 360;
+      this.lastMinuteNotched = this.durationMinutes;
 
       this.cacheDOM();
       this.generateDialTicks();
       this.bindEvents();
       this.initDialRotationalDrag();
       this.updateDialDisplay(this.durationMinutes, 0);
+      this.updatePresetChipsActive(this.durationMinutes);
+      this.updateCycleDots();
       this.updateDailyStatsUI();
     }
 
@@ -1224,9 +1248,22 @@
 
     bindEvents() {
       // Chrono Mode Tabs (Focus, Stopwatch, Ambient Clock)
-      this.dom.tabModePomodoro?.addEventListener('click', () => this.setClockMode('pomodoro'));
-      this.dom.tabModeStopwatch?.addEventListener('click', () => this.setClockMode('stopwatch'));
-      this.dom.tabModeAmbient?.addEventListener('click', () => this.setClockMode('ambient'));
+      const clockTabs = [
+        [this.dom.tabModePomodoro, 'pomodoro'],
+        [this.dom.tabModeStopwatch, 'stopwatch'],
+        [this.dom.tabModeAmbient, 'ambient']
+      ].filter(([el]) => Boolean(el));
+      clockTabs.forEach(([el, mode], idx) => {
+        el.addEventListener('click', () => this.setClockMode(mode));
+        el.addEventListener('keydown', (e) => {
+          if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+          e.preventDefault();
+          const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+          const [nextEl, nextMode] = clockTabs[(idx + dir + clockTabs.length) % clockTabs.length];
+          nextEl?.focus();
+          this.setClockMode(nextMode);
+        });
+      });
 
       // Soundscape Chips: Mutually Exclusive Ambient Audio (Off, Rain, 40Hz)
       this.dom.soundscapeChips.forEach(chip => {
@@ -1247,19 +1284,21 @@
           }
 
           // If actively in deep focus sprint, transition soundscape immediately
+          const labels = { off: 'Off', rain: 'Soft rain', gamma: '40Hz hum' };
           if (this.isRunning && this.sessionType === 'focus') {
             if (type !== 'off') {
               this.sound.setSoundscape(type);
             } else {
               this.sound.stopSoundscape();
             }
+            this.app.showToast(`Ambience: ${labels[type] || type}`, 'graphic_eq');
+          } else if (type !== 'off' && this.sound.enabled) {
+            this.sound.previewSoundscape(type);
+            this.app.showToast(`Ambience: ${labels[type] || type} (preview)`, 'graphic_eq');
           } else {
-            // Never play ambient audio when timer is paused or stopped
             this.sound.stopSoundscape();
+            this.app.showToast(`Ambience: ${labels[type] || type}`, 'graphic_eq');
           }
-
-          const labels = { off: 'Muted', rain: 'Soft Rain', gamma: '40Hz Gamma Focus' };
-          this.app.showToast(`Soundscape: ${labels[type] || type}`, 'graphic_eq');
         });
       });
 
@@ -1280,10 +1319,10 @@
 
         if (nextState) {
           this.sound.playPocketTick();
-          this.app.showToast('Mechanical Tick: On', 'schedule');
+          this.app.showToast('Clock tick on', 'schedule');
         } else {
           this.sound.playClick();
-          this.app.showToast('Mechanical Tick: Muted', 'volume_off');
+          this.app.showToast('Clock tick off', 'volume_off');
         }
       });
 
@@ -1292,13 +1331,13 @@
         const selectedId = e.target.value;
         if (!selectedId) {
           this.unbindTask();
-          this.app.showToast('Cleared active focus target');
+          this.app.showToast('Unlinked task');
         } else {
           const task = this.app.store.tasks.find(t => t.id === selectedId);
           if (task) {
             this.bindTask(task);
             this.sound.playClick();
-            this.app.showToast(`Bound focus: "${task.title}"`);
+            this.app.showToast(`Focusing on "${task.title}"`);
           }
         }
       });
@@ -1341,7 +1380,7 @@
       this.dom.clockMinusBtn?.addEventListener('click', () => {
         if (this.mode !== 'pomodoro') return;
         if (this.isRunning) {
-          this.app.showToast('Pause timer before adjusting duration');
+          this.app.showToast('Pause the timer first to change the length.');
           this.highlightPauseButton();
           return;
         }
@@ -1355,7 +1394,7 @@
       this.dom.clockPlusBtn?.addEventListener('click', () => {
         if (this.mode !== 'pomodoro') return;
         if (this.isRunning) {
-          this.app.showToast('Pause timer before adjusting duration');
+          this.app.showToast('Pause the timer first to change the length.');
           this.highlightPauseButton();
           return;
         }
@@ -1424,11 +1463,11 @@
       // Tap on Time Display to Type Duration Directly (With 1-120 min Limits)
       this.dom.digitalTimeWrap?.addEventListener('click', () => {
         if (this.mode !== 'pomodoro') {
-          this.app.showToast('Time typing is available in Focus Pomodoro mode.');
+          this.app.showToast('Switch to Focus to type a custom length.');
           return;
         }
         if (this.isRunning) {
-          this.app.showToast('Pause timer first before editing duration.', 'lock_clock');
+          this.app.showToast('Pause the timer first to type a length.', 'lock_clock');
           this.highlightPauseButton();
           return;
         }
@@ -1450,6 +1489,8 @@
             sp.classList.add('hidden');
             sb?.setAttribute('aria-expanded', 'false');
             sb?.classList.remove('is-open');
+            e.preventDefault();
+            return;
           }
           e.preventDefault();
           this.closeTimeTypeEditor();
@@ -1473,7 +1514,8 @@
       this.dom.presetChips.forEach(chip => {
         chip.addEventListener('click', (e) => {
           const mins = parseInt(e.currentTarget.getAttribute('data-mins'), 10);
-          this.setDurationPreset(mins);
+          const presetType = e.currentTarget.getAttribute('data-session-type') || 'focus';
+          this.setDurationPreset(mins, false, presetType);
         });
       });
 
@@ -1503,6 +1545,9 @@
       this.dom.tabModePomodoro?.classList.toggle('active', newMode === 'pomodoro');
       this.dom.tabModeStopwatch?.classList.toggle('active', newMode === 'stopwatch');
       this.dom.tabModeAmbient?.classList.toggle('active', newMode === 'ambient');
+      this.dom.tabModePomodoro?.setAttribute('aria-selected', String(newMode === 'pomodoro'));
+      this.dom.tabModeStopwatch?.setAttribute('aria-selected', String(newMode === 'stopwatch'));
+      this.dom.tabModeAmbient?.setAttribute('aria-selected', String(newMode === 'ambient'));
 
       // Unconditionally hide skip break button unless actively in pomodoro resting break
       if (newMode !== 'pomodoro' || this.sessionType !== 'break') {
@@ -1544,7 +1589,7 @@
         this.dom.clockPlayText.textContent = this.isRunning ? 'Pause Focus' : 'Start Focus';
         this.dom.clockPlayIcon.textContent = this.isRunning ? 'pause' : 'play_arrow';
 
-        this.setDurationPreset(this.durationMinutes);
+        this.setDurationPreset(this.durationMinutes, false, this.sessionType);
       } else if (newMode === 'stopwatch') {
         this.dom.dialDragTooltip?.classList.add('hidden');
         this.dom.clockSidebarCard?.classList.remove('is-extended-duration');
@@ -1643,7 +1688,7 @@
 
         // If timer is actively running, prevent accidental needle dragging and prompt user
         if (this.isRunning) {
-          this.app.showToast('Focus session in progress. Pause timer first to adjust duration.', 'lock_clock');
+          this.app.showToast('Pause the timer first to drag the dial.', 'lock_clock');
           this.highlightPauseButton();
           return;
         }
@@ -1671,6 +1716,9 @@
 
         this.durationMinutes = mins;
         this.remainingSeconds = mins * 60;
+        this.sessionType = 'focus';
+        this.dom.clockSessionLabel.textContent = 'Focus session';
+        this.dom.clockSkipBreakBtn?.classList.add('hidden');
 
         // 1:1 Instantaneous Rotational Tracking
         this.dom.pomodoroNeedleGroup.style.transform = `rotate(${angle}deg)`;
@@ -1689,6 +1737,7 @@
         this.currentAngle = exactAngle;
         this.dom.pomodoroNeedleGroup.style.transform = `rotate(${exactAngle}deg)`;
         this.updateArcWedge(exactAngle);
+        this.saveChronoPrefs();
       };
 
       zone.addEventListener('mousedown', handleStart);
@@ -1700,10 +1749,10 @@
       window.addEventListener('touchend', handleEnd);
     }
 
-    // Smooth Butter Preset Gliding
-    setDurationPreset(minutes, force = false) {
+    // Preset / Duration Gliding (explicitSessionType keeps short focus sprints from flipping into breaks)
+    setDurationPreset(minutes, force = false, explicitSessionType = null) {
       if (this.isRunning && !force) {
-        this.app.showToast('Active session running. Pause or reset timer to switch duration.', 'lock_clock');
+        this.app.showToast('Pause the timer first to change the length.', 'lock_clock');
         this.highlightPauseButton();
         return;
       }
@@ -1713,12 +1762,13 @@
 
       this.durationMinutes = minutes;
       this.remainingSeconds = minutes * 60;
-      this.sessionType = minutes <= 15 ? 'break' : 'focus';
-      this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Focus session' : 'Resting Break';
+      this.sessionType = explicitSessionType || this.sessionType || 'focus';
+      this.dom.clockSessionLabel.textContent = this.sessionType === 'focus' ? 'Focus session' : 'Break';
       if (this.sessionType === 'break') {
         this.dom.clockSkipBreakBtn?.classList.remove('hidden');
       } else {
         this.dom.clockSkipBreakBtn?.classList.add('hidden');
+        this.saveChronoPrefs();
       }
 
       const targetAngle = (minutes / 60) * 360;
@@ -1741,24 +1791,24 @@
       this.sound.playClick();
       if (this.app.store.boundTask) {
         const targetMins = Math.max(5, Math.min(60, this.app.store.boundTask.estimatedMinutes || 25));
-        this.setDurationPreset(targetMins, true);
+        this.setDurationPreset(targetMins, true, 'focus');
       } else {
-        this.setDurationPreset(25, true);
+        this.setDurationPreset(25, true, 'focus');
       }
       this.sessionType = 'focus';
       this.dom.clockSessionLabel.textContent = 'Focus session';
       this.dom.clockSkipBreakBtn?.classList.add('hidden');
-      this.app.showToast('Break skipped. Ready to focus!', 'bolt');
+      this.app.showToast('Break skipped. Back to it.', 'bolt');
     }
 
     adjustDurationMinutes(newMins) {
       if (this.isRunning) {
-        this.app.showToast('Pause focus timer before modifying duration.', 'lock_clock');
+        this.app.showToast('Pause the timer first to change the length.', 'lock_clock');
         this.highlightPauseButton();
         return;
       }
       const clamped = Math.max(1, Math.min(120, newMins));
-      this.setDurationPreset(clamped, true);
+      this.setDurationPreset(clamped, true, 'focus');
     }
 
     openTimeTypeEditor() {
@@ -1791,16 +1841,16 @@
       let clamped = raw;
       if (raw < 1) {
         clamped = 1;
-        this.app.showToast('Minimum duration is 1 minute.');
+        this.app.showToast('Min length is 1 min.');
       } else if (raw > 120) {
         clamped = 120;
-        this.app.showToast('Maximum duration limit is 120 minutes.');
+        this.app.showToast('Max length is 120 min.');
       }
 
       this.sound.playRotaryClick(1.2);
-      this.setDurationPreset(clamped, true);
+      this.setDurationPreset(clamped, true, 'focus');
       this.closeTimeTypeEditor();
-      this.app.showToast(`Focus session calibrated to ${clamped} minutes`);
+      this.app.showToast(`Set to ${clamped} min`);
     }
 
     highlightPauseButton() {
@@ -1870,6 +1920,17 @@
           this.dom.needleTipDot?.setAttribute('fill', '#ffffff');
         }
       }
+    }
+
+    updateTabTitle(totalSeconds = null) {
+      if (totalSeconds === null || !this.isRunning || this.mode !== 'pomodoro') {
+        document.title = this.baseDocumentTitle;
+        return;
+      }
+      const m = Math.floor(totalSeconds / 60);
+      const s = Math.floor(totalSeconds % 60);
+      const prefix = this.sessionType === 'break' ? 'Break · ' : '';
+      document.title = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} · ${prefix}Dodado`;
     }
 
     updateDigitalReadout(totalSeconds) {
@@ -1943,6 +2004,7 @@
       }
       this.sound.playClick();
       this.sound.stopSoundscape();
+      this.updateTabTitle(null);
       this.dom.clockPlayBtn.classList.remove('is-running');
       this.dom.clockPlayIcon.textContent = 'play_arrow';
       this.dom.clockPlayText.textContent = 'Resume Focus';
@@ -1951,7 +2013,7 @@
     resetTimer() {
       this.pauseTimer();
       this.remainingSeconds = this.durationMinutes * 60;
-      this.setDurationPreset(this.durationMinutes);
+      this.setDurationPreset(this.durationMinutes, false, this.sessionType);
     }
 
     // ------------------------------------------------------------------------
@@ -2026,7 +2088,7 @@
       if (!container) return;
 
       if (this.stopwatchLaps.length === 0) {
-        container.innerHTML = '<div class="laps-empty">No laps recorded yet. Press the flag icon while running.</div>';
+        container.innerHTML = '<div class="laps-empty">No laps yet. Tap the flag while it\'s running.</div>';
         return;
       }
 
@@ -2128,9 +2190,10 @@
       this.updateArcWedge(currentAngle);
       this.updateDigitalReadout(Math.ceil(currentRemaining));
 
-      // Pocket tick sound on integer second boundary (if mechanical ticking is enabled)
+      // Pocket tick sound + tab countdown on integer second boundary
       const currentIntSec = Math.floor(currentRemaining);
       if (currentIntSec !== this.lastSecondRecorded) {
+        this.updateTabTitle(Math.ceil(currentRemaining));
         if (this.app.customizer?.prefs?.mechanicalTicking !== false) {
           this.sound.playPocketTick();
         }
@@ -2182,6 +2245,7 @@
       // Cycle completion increment
       this.cycleCount = (this.cycleCount % 4) + 1;
       this.updateCycleDots();
+      this.saveChronoPrefs();
 
       // If a task was bound, prompt to verify!
       if (this.app.store.boundTask) {
@@ -2199,8 +2263,8 @@
 
       // Check if Continuous Flow (Skip Breaks Entirely) is enabled
       if (this.app.customizer?.prefs?.skipBreaksEntirely) {
-        this.app.showToast('Continuous Flow: Break skipped! Starting focus...', 'fast_forward');
-        this.setDurationPreset(this.durationMinutes || 25, false);
+        this.app.showToast('Skipped break. Next focus block ready.', 'fast_forward');
+        this.setDurationPreset(this.durationMinutes || 25, false, 'focus');
         this.dom.clockSkipBreakBtn?.classList.add('hidden');
         if (this.app.customizer?.prefs?.autostartBreaks) {
           setTimeout(() => this.startTimer(), 400);
@@ -2209,7 +2273,7 @@
       }
 
       // Switch to break duration and display skip break option
-      this.setDurationPreset(5, true);
+      this.setDurationPreset(5, true, 'break');
       this.dom.clockSkipBreakBtn?.classList.remove('hidden');
 
       // Auto-start breaks if enabled in Customization preferences
@@ -2221,6 +2285,32 @@
     // ------------------------------------------------------------------------
     // Daily Stats Local Storage Persistence
     // ------------------------------------------------------------------------
+    loadChronoPrefs() {
+      try {
+        const raw = localStorage.getItem(this.chronoPrefsKey);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const mins = parseInt(parsed.durationMinutes, 10);
+        const cycle = parseInt(parsed.cycleCount, 10);
+        if (!isNaN(mins) && mins >= 1 && mins <= 120) {
+          this.durationMinutes = mins;
+          this.remainingSeconds = mins * 60;
+        }
+        if (!isNaN(cycle) && cycle >= 1 && cycle <= 4) {
+          this.cycleCount = cycle;
+        }
+      } catch (e) {}
+    }
+
+    saveChronoPrefs() {
+      try {
+        localStorage.setItem(this.chronoPrefsKey, JSON.stringify({
+          durationMinutes: this.durationMinutes,
+          cycleCount: this.cycleCount
+        }));
+      } catch (e) {}
+    }
+
     getTodayStatsKey() {
       const today = new Date().toISOString().split('T')[0];
       return `frost_daily_stats_${today}`;
@@ -2280,7 +2370,7 @@
       // Auto-set duration to task's estimated duration (clamped 5-60)
       const targetMins = Math.max(5, Math.min(60, task.estimatedMinutes || 25));
       this.setClockMode('pomodoro');
-      this.setDurationPreset(targetMins);
+      this.setDurationPreset(targetMins, false, 'focus');
 
       // Smooth scroll into view on mobile or highlight
       this.dom.clockSidebar?.classList.add('drawer-open');
@@ -2451,9 +2541,7 @@
       this.savePrefs();
       if (notify) {
         this.app.sound.playClick();
-        const msg = this.prefs.pitchBlack
-          ? 'Pitch Black enabled'
-          : 'Pitch Black: Off';
+        const msg = this.prefs.pitchBlack ? 'Pitch Black on' : 'Pitch Black off';
         this.app.showToast(msg, 'dark_mode');
       }
     }
@@ -2466,7 +2554,7 @@
       this.savePrefs();
       if (notify) {
         this.app.sound.playClick();
-        this.app.showToast(`Time format set to ${this.prefs.timeFormat.toUpperCase()}`, 'schedule');
+        this.app.showToast(this.prefs.timeFormat === '24h' ? '24-hour clock' : '12-hour clock', 'schedule');
       }
     }
 
@@ -2482,13 +2570,13 @@
 
       if (minusBadge) minusBadge.textContent = `-${this.prefs.scrollStep}m`;
       if (plusBadge) plusBadge.textContent = `+${this.prefs.scrollStep}m`;
-      if (minusBtn) minusBtn.title = `Subtract ${this.prefs.scrollStep} Minutes (-${this.prefs.scrollStep}m)`;
-      if (plusBtn) plusBtn.title = `Add ${this.prefs.scrollStep} Minutes (+${this.prefs.scrollStep}m)`;
+      if (minusBtn) minusBtn.title = `Subtract ${this.prefs.scrollStep} min`;
+      if (plusBtn) plusBtn.title = `Add ${this.prefs.scrollStep} min`;
 
       this.savePrefs();
       if (notify) {
         this.app.sound.playClick();
-        this.app.showToast(`Adjustment step: ${this.prefs.scrollStep} min`, 'tune');
+        this.app.showToast(`Step size: ${this.prefs.scrollStep} min`, 'tune');
       }
     }
 
@@ -2574,15 +2662,15 @@
       if (notify) {
         this.app.sound.playClick();
         const names = {
-          'frost-blue': 'Frost Ice Blue',
-          'emerald-mint': 'Emerald Mint',
-          'amethyst-violet': 'Amethyst Violet',
-          'amber-sunset': 'Amber Sunset',
-          'rose-quartz': 'Rose Quartz',
-          'onyx-carbon': 'Onyx Carbon',
-          'custom': 'Custom User Accent'
+          'frost-blue': 'Frost',
+          'emerald-mint': 'Mint',
+          'amethyst-violet': 'Violet',
+          'amber-sunset': 'Amber',
+          'rose-quartz': 'Rose',
+          'onyx-carbon': 'Carbon',
+          'custom': 'Custom'
         };
-        this.app.showToast(`Applied ${names[themeKey] || themeKey} theme`, 'palette');
+        this.app.showToast(`Theme: ${names[themeKey] || themeKey}`, 'palette');
       }
     }
 
@@ -2600,20 +2688,20 @@
       if (notify) {
         this.app.sound.playClick();
         const names = {
-          'plus-jakarta': 'Plus Jakarta Sans',
+          'plus-jakarta': 'Jakarta',
           'inter': 'Inter',
           'outfit': 'Outfit',
-          'jetbrains-mono': 'JetBrains Mono',
-          'cinzel': 'Cinzel Serif'
+          'jetbrains-mono': 'Mono',
+          'cinzel': 'Serif'
         };
-        this.app.showToast(`Typography set to ${names[fontKey] || fontKey}`, 'text_fields');
+        this.app.showToast(`Font: ${names[fontKey] || fontKey}`, 'text_fields');
       }
     }
 
     applySoundPrefs(notify = true) {
       const snd = this.app.sound;
       snd.enabled = Boolean(this.prefs.masterSound);
-      snd.masterVolume = (this.prefs.masterVolume || 80) / 100;
+      snd.masterVolume = (typeof this.prefs.masterVolume === 'number' ? this.prefs.masterVolume : 80) / 100;
       snd.clicksEnabled = Boolean(this.prefs.ratchetSound);
       snd.chimesEnabled = Boolean(this.prefs.chimeSound);
       snd.setTicking(this.prefs.mechanicalTicking !== false);
@@ -2622,6 +2710,9 @@
 
       if (!snd.enabled) {
         snd.stopSoundscape();
+      }
+      if (this.masterVolumeSlider) {
+        this.masterVolumeSlider.disabled = !snd.enabled;
       }
 
       if (this.app.dom.soundOnSvg && this.app.dom.soundOffSvg) {
@@ -2648,6 +2739,7 @@
         chip.classList.toggle('active', chipMode === mode);
       });
 
+      this.app?.syncSoundPopoverUI?.();
       this.savePrefs();
     }
 
@@ -2665,11 +2757,11 @@
       if (notify) {
         this.app.sound.playClick();
         const names = {
-          'sword': 'Sword Blade',
-          'pin': 'Minimal Pin',
-          'glow': 'Neon Glow'
+          'sword': 'Sword',
+          'pin': 'Minimal',
+          'glow': 'Glow'
         };
-        this.app.showToast(`Chrono needle: ${names[needleKey] || needleKey}`, 'schedule');
+        this.app.showToast(`Hand: ${names[needleKey] || needleKey}`, 'schedule');
       }
     }
 
@@ -2679,8 +2771,8 @@
       this.savePrefs();
       if (notify) {
         this.app.sound.playClick();
-        const msg = sweepKey === 'quartz' ? 'Quartz Step Motion (1s)' : '60fps Butter Smooth Sweep';
-        this.app.showToast(`Needle sweep: ${msg}`, 'timer');
+        const msg = sweepKey === 'quartz' ? '1s tick' : 'Smooth';
+        this.app.showToast(`Hand sweep: ${msg}`, 'timer');
       }
     }
 
@@ -2696,7 +2788,8 @@
       if (this.masterSoundToggle) this.masterSoundToggle.checked = this.prefs.masterSound;
       if (this.masterVolumeSlider) {
         this.masterVolumeSlider.value = this.prefs.masterVolume;
-        if (this.volumeValLabel) this.volumeValLabel.textContent = `Volume: ${this.prefs.masterVolume}%`;
+        this.masterVolumeSlider.disabled = !this.prefs.masterSound;
+        if (this.volumeValLabel) this.volumeValLabel.textContent = `${this.prefs.masterVolume}%`;
       }
       if (this.ratchetToggle) this.ratchetToggle.checked = this.prefs.ratchetSound;
       if (this.chimeToggle) this.chimeToggle.checked = this.prefs.chimeSound;
@@ -2827,8 +2920,9 @@
       this.masterVolumeSlider?.addEventListener('input', (e) => {
         const val = parseInt(e.target.value, 10);
         this.prefs.masterVolume = val;
-        if (this.volumeValLabel) this.volumeValLabel.textContent = `Volume: ${val}%`;
+        if (this.volumeValLabel) this.volumeValLabel.textContent = `${val}%`;
         this.applySoundPrefs(false);
+        this.app.sound.setMasterVolume(val / 100);
       });
 
       this.masterVolumeSlider?.addEventListener('change', () => {
@@ -2858,6 +2952,8 @@
           } else {
             this.app.sound.stopSoundscape();
           }
+        } else if (mode !== 'off' && this.app.sound.enabled) {
+          this.app.sound.previewSoundscape(mode);
         } else {
           this.app.sound.stopSoundscape();
         }
@@ -2867,7 +2963,7 @@
         this.prefs.skipBreaksEntirely = e.target.checked;
         this.savePrefs();
         this.app.sound.playClick();
-        const msg = this.prefs.skipBreaksEntirely ? 'Continuous Flow: Breaks will be skipped' : 'Rest breaks enabled';
+        const msg = this.prefs.skipBreaksEntirely ? 'Breaks off, straight into the next block.' : 'Breaks back on.';
         this.app.showToast(msg, 'fast_forward');
       });
 
@@ -2885,7 +2981,7 @@
         } else {
           this.app.sound.playClick();
         }
-        const msg = this.prefs.mechanicalTicking ? 'Continuous mechanical ticking ON' : 'Mechanical ticking muted';
+        const msg = this.prefs.mechanicalTicking ? 'Clock tick on' : 'Clock tick off';
         this.app.showToast(msg, 'volume_up');
       });
 
@@ -2931,7 +3027,7 @@
       this.app?.syncSoundPopoverUI?.();
       this.savePrefs();
       this.app.sound.playChime();
-      this.app.showToast('Workspace reset to factory defaults', 'restart_alt');
+      this.app.showToast('Settings reset to defaults', 'restart_alt');
     }
   }
 
@@ -3046,6 +3142,7 @@
 
         // Merge Dialog
         mergeAccountModal: document.getElementById('merge-account-modal'),
+        closeMergeModalBtn: document.getElementById('close-merge-modal-btn'),
         mergeModalMsg: document.getElementById('merge-modal-msg'),
         mergeKeepCloudBtn: document.getElementById('merge-keep-cloud-btn'),
         mergeConfirmBtn: document.getElementById('merge-confirm-btn')
@@ -3300,6 +3397,18 @@
           this.pendingMergeCallback = null;
         }
         this.dom.mergeAccountModal?.classList.add('hidden');
+      });
+
+      this.dom.closeMergeModalBtn?.addEventListener('click', () => {
+        this.pendingMergeCallback = null;
+        this.dom.mergeAccountModal?.classList.add('hidden');
+      });
+
+      this.dom.mergeAccountModal?.addEventListener('click', (e) => {
+        if (e.target === this.dom.mergeAccountModal) {
+          this.pendingMergeCallback = null;
+          this.dom.mergeAccountModal?.classList.add('hidden');
+        }
       });
     }
 
@@ -4445,6 +4554,7 @@
           this.dom.accountAvatarImg.classList.remove('hidden');
           this.dom.accountAvatarCircle.classList.add('hidden');
         } else {
+          this.dom.accountAvatarImg.removeAttribute?.('src');
           this.dom.accountAvatarImg.classList.add('hidden');
           this.dom.accountAvatarCircle.classList.remove('hidden');
         }
@@ -4574,9 +4684,9 @@
         if (e.target === this.dom.aiBridgeModal) closeModal();
       });
 
-      // Symmetrical tab switcher
-      const tabBtns = this.dom.aiBridgeModal?.querySelectorAll('.ai-tab-btn') || [];
-      tabBtns.forEach(btn => {
+      // Symmetrical tab switcher (click + Arrow keys)
+      const tabBtns = Array.from(this.dom.aiBridgeModal?.querySelectorAll('.ai-tab-btn') || []);
+      tabBtns.forEach((btn, idx) => {
         btn.addEventListener('click', () => {
           this.app.sound.playClick();
           const target = btn.dataset.tab;
@@ -4591,6 +4701,14 @@
             p.classList.toggle('hidden', !matches);
             p.classList.toggle('active', matches);
           });
+        });
+        btn.addEventListener('keydown', (e) => {
+          if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+          e.preventDefault();
+          const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+          const next = tabBtns[(idx + dir + tabBtns.length) % tabBtns.length];
+          next?.focus();
+          next?.click();
         });
       });
 
@@ -4628,15 +4746,15 @@
             if (clipText && this.dom.aiRawInput) {
               this.dom.aiRawInput.value = clipText;
               this.handleManualParse();
-              this.app.showToast('Pasted and analyzed clipboard content', 'content_paste');
+              this.app.showToast('Pasted and split into tasks', 'content_paste');
             }
           } else {
-            this.app.showToast('Clipboard read not permitted. Please paste manually.', 'info');
+            this.app.showToast('Clipboard blocked. Paste with Ctrl+V.', 'info');
             this.dom.aiRawInput?.focus();
           }
         } catch (err) {
           this.dom.aiRawInput?.focus();
-          this.app.showToast('Please press Ctrl+V to paste', 'info');
+          this.app.showToast('Press Ctrl+V to paste', 'info');
         }
       });
 
@@ -4670,7 +4788,7 @@
               if (this.dom.aiRawInput) this.dom.aiRawInput.value = content;
               this.handleManualParse();
               this.app.sound.playChime();
-              this.app.showToast(`Loaded ${file.name} from Google Drive / storage`, 'folder_open');
+              this.app.showToast(`Loaded ${file.name}`, 'folder_open');
             }
           };
           reader.readAsText(file);
@@ -4684,8 +4802,8 @@
       });
 
       this.dom.aiCopyIntentPromptBtn?.addEventListener('click', () => {
-        const directive = 'When giving me tasks for Dodado, generate a clickable 1-click add link using this template:\nhttps://kushalarvindo.github.io/Dodado/?action=import_ai&tasks=[{"title":"Task Title","priority":"high","category":"work","estimatedMinutes":30}]';
-        this.copyToClipboard(directive, 'Copied 1-Click Link directive to clipboard!');
+        const directive = 'When giving me tasks for Dodado, generate a clickable 1-click add link using this template:\nhttps://kushalarvind.tech/demos/frostfocus/?action=import_ai&tasks=[{"title":"Task Title","priority":"high","category":"work","estimatedMinutes":30}]';
+        this.copyToClipboard(directive, 'Copied prompt');
       });
 
       this.dom.aiTestIntentBtn?.addEventListener('click', () => {
@@ -4785,12 +4903,12 @@
     handleManualParse() {
       const raw = (this.dom.aiRawInput?.value || '').trim();
       if (!raw) {
-        this.app.showToast('Please paste or enter some tasks first', 'warning');
+        this.app.showToast('Paste something first', 'warning');
         return;
       }
       this.parsedTasks = this.parseAIText(raw);
       if (this.parsedTasks.length === 0) {
-        this.app.showToast('No recognizable tasks found. Check formatting.', 'info');
+        this.app.showToast("Couldn't find any tasks there. Try a list or checkboxes.", 'info');
         this.dom.aiParsedPreviewZone?.classList.add('hidden');
         return;
       }
@@ -4799,7 +4917,7 @@
       setTimeout(() => {
         this.dom.aiParsedPreviewZone?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 50);
-      this.app.showToast(`Parsed ${this.parsedTasks.length} task(s)`, 'auto_awesome');
+      this.app.showToast(`Found ${this.parsedTasks.length} task${this.parsedTasks.length === 1 ? '' : 's'}`, 'auto_awesome');
     }
 
     parseAIText(raw) {
@@ -4902,7 +5020,7 @@
 
     renderPreviewChips(tasks) {
       if (!this.dom.aiParsedChipsList || !this.dom.aiPreviewCount) return;
-      this.dom.aiPreviewCount.textContent = `${tasks.length} Task${tasks.length === 1 ? '' : 's'} Detected`;
+      this.dom.aiPreviewCount.textContent = `${tasks.length} task${tasks.length === 1 ? '' : 's'} ready`;
       this.dom.aiParsedChipsList.innerHTML = tasks.map((t, idx) => `
         <div class="ai-parsed-chip" data-idx="${idx}">
           <div class="ai-chip-left">
@@ -4913,7 +5031,7 @@
             <span class="ai-tag-prio ${t.priority}">${t.priority}</span>
             <span class="ai-tag-cat">#${this.escapeHTML(t.category)}</span>
             <span class="ai-tag-time font-tabular">${t.estimatedMinutes}m</span>
-            <button type="button" class="ai-chip-remove-btn" title="Remove task" data-idx="${idx}">
+            <button type="button" class="ai-chip-remove-btn" title="Remove task" aria-label="Remove parsed task" data-idx="${idx}">
               <span class="material-symbols-rounded">close</span>
             </button>
           </div>
@@ -5191,6 +5309,7 @@
       };
       this.populateAllCategorySelects();
       this.bindEvents();
+      this.initModalFocusTrap();
       this.initVerificationSwiper();
       this.startContinuousRenderLoop();
       this.updateFabPosition();
@@ -5386,6 +5505,12 @@
     }
 
     bindEvents() {
+      // Show macOS shortcut glyph on Apple devices
+      const searchKbdHint = document.getElementById('search-kbd-hint');
+      if (searchKbdHint && typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '')) {
+        searchKbdHint.textContent = '⌘K';
+      }
+
       // Sound & Volume Quick Popover
       const soundPop = document.getElementById('sound-quick-popover');
       const soundPopPct = document.getElementById('sound-pop-pct');
@@ -5424,7 +5549,15 @@
         this.dom.toggleSoundBtn.classList.toggle('is-open', opening);
         if (opening) {
           syncSoundPopoverUI();
+          if (window.innerWidth <= 680) {
+            const rect = this.dom.toggleSoundBtn.getBoundingClientRect();
+            soundPop.style.top = `${Math.round(rect.bottom + 8)}px`;
+          } else {
+            soundPop.style.top = '';
+          }
           this.sound.playClick();
+        } else {
+          soundPop.style.top = '';
         }
       });
 
@@ -5451,7 +5584,7 @@
           const prefVol = document.getElementById('pref-master-volume');
           const prefVal = document.getElementById('pref-volume-val');
           if (prefVol) prefVol.value = String(val);
-          if (prefVal) prefVal.textContent = `Volume: ${val}%`;
+          if (prefVal) prefVal.textContent = `${val}%`;
           this.customizer.savePrefs();
         }
         syncSoundPopoverUI();
@@ -5460,7 +5593,14 @@
       soundPopPills.forEach(pill => {
         pill.addEventListener('click', () => {
           const mode = pill.dataset.popSoundscape || 'off';
-          this.sound.setSoundscapeMode(mode);
+          if (this.chronoClock?.isRunning && this.chronoClock?.sessionType === 'focus') {
+            this.sound.setSoundscapeMode(mode);
+          } else if (mode !== 'off' && this.sound.enabled) {
+            this.sound.previewSoundscape(mode);
+          } else {
+            this.sound.soundscapeMode = mode;
+            this.sound.stopSoundscape();
+          }
           if (this.customizer) {
             this.customizer.prefs.soundscapeMode = mode;
             const prefSel = document.getElementById('pref-soundscape-mode');
@@ -5489,6 +5629,7 @@
       const closeSoundPopover = () => {
         if (soundPop && !soundPop.classList.contains('hidden')) {
           soundPop.classList.add('hidden');
+          soundPop.style.top = '';
           this.dom.toggleSoundBtn?.setAttribute('aria-expanded', 'false');
           this.dom.toggleSoundBtn?.classList.remove('is-open');
         }
@@ -5619,13 +5760,12 @@
 
       this.dom.quickCatBtn?.addEventListener('click', () => {
         this.sound.playClick();
-        const cats = this.store.customCategories && this.store.customCategories.length > 0
-          ? this.store.customCategories
-          : [{ id: 'academic', name: 'Academic' }, { id: 'engineering', name: 'Engineering' }, { id: 'work', name: 'Work' }, { id: 'personal', name: 'Personal' }];
+        const cats = this.store.getAllCategories();
+        if (!cats.length) return;
         const curIdx = cats.findIndex(c => c.id === this.quickAddState.category);
         const next = cats[(curIdx + 1) % cats.length];
         this.quickAddState.category = next.id;
-        if (this.dom.quickCatLabel) this.dom.quickCatLabel.textContent = next.name;
+        if (this.dom.quickCatLabel) this.dom.quickCatLabel.textContent = next.name.split('/')[0].trim();
       });
 
       this.dom.quickAddForm?.addEventListener('submit', (e) => {
@@ -5661,7 +5801,7 @@
 
         if (this.dom.quickAddInput) this.dom.quickAddInput.value = '';
         this.sound.playChime();
-        this.showToast('Task added! Press / to add another', 'check_circle');
+        this.showToast('Task added. Press N to add another.', 'check_circle');
         this.render();
       });
 
@@ -5739,8 +5879,12 @@
       this.dom.quickCatColorPicker?.querySelectorAll('.cat-color-dot').forEach(dot => {
         dot.addEventListener('click', (e) => {
           this.sound.playClick();
-          this.dom.quickCatColorPicker.querySelectorAll('.cat-color-dot').forEach(d => d.classList.remove('active'));
+          this.dom.quickCatColorPicker.querySelectorAll('.cat-color-dot').forEach(d => {
+            d.classList.remove('active');
+            d.setAttribute('aria-pressed', 'false');
+          });
           e.currentTarget.classList.add('active');
+          e.currentTarget.setAttribute('aria-pressed', 'true');
           selectedQuickColor = e.currentTarget.getAttribute('data-color') || '#38bdf8';
         });
       });
@@ -5748,7 +5892,7 @@
       this.dom.saveNewCategoryBtn?.addEventListener('click', () => {
         const name = this.dom.newCatNameInput?.value.trim();
         if (!name) {
-          this.showToast('Please enter a category name', 'error');
+          this.showToast('Add a category name first', 'error');
           return;
         }
         const newCat = this.store.addCustomCategory(name, selectedQuickColor);
@@ -5756,14 +5900,14 @@
           this.populateAllCategorySelects(newCat.id);
           this.dom.quickCategoryForm?.classList.add('hidden');
           if (this.dom.newCatNameInput) this.dom.newCatNameInput.value = '';
-          this.showToast(`Category "${newCat.name}" added!`, 'category');
+          this.showToast(`Added "${newCat.name}"`, 'category');
         }
       });
 
       this.dom.newCatNameInput?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          this.dom.saveNewCatBtn?.click();
+          this.dom.saveNewCategoryBtn?.click();
         }
       });
 
@@ -5775,7 +5919,7 @@
         if (newCat) {
           this.populateAllCategorySelects();
           if (this.dom.customizerCatNameInput) this.dom.customizerCatNameInput.value = '';
-          this.showToast(`Category "${newCat.name}" added!`, 'category');
+          this.showToast(`Added "${newCat.name}"`, 'category');
         }
       });
 
@@ -6058,20 +6202,30 @@
       // Settings Category Rail Switcher
       const settingsNavBtns = document.querySelectorAll('.settings-nav-btn');
       const settingsPanes = document.querySelectorAll('.settings-pane');
-      settingsNavBtns.forEach(btn => {
+      const activateSettingsTab = (target) => {
+        settingsNavBtns.forEach(b => {
+          const active = b.dataset.settingsTab === target;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        settingsPanes.forEach(pane => {
+          const active = pane.dataset.settingsPane === target;
+          pane.classList.toggle('active', active);
+          pane.hidden = !active;
+        });
+      };
+      settingsNavBtns.forEach((btn, idx) => {
         btn.addEventListener('click', () => {
-          const target = btn.dataset.settingsTab;
           this.sound.playClick();
-          settingsNavBtns.forEach(b => {
-            const active = b.dataset.settingsTab === target;
-            b.classList.toggle('active', active);
-            b.setAttribute('aria-selected', String(active));
-          });
-          settingsPanes.forEach(pane => {
-            const active = pane.dataset.settingsPane === target;
-            pane.classList.toggle('active', active);
-            pane.hidden = !active;
-          });
+          activateSettingsTab(btn.dataset.settingsTab);
+        });
+        btn.addEventListener('keydown', (e) => {
+          if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+          e.preventDefault();
+          const dir = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+          const next = settingsNavBtns[(idx + dir + settingsNavBtns.length) % settingsNavBtns.length];
+          next?.focus();
+          next?.click();
         });
       });
 
@@ -6314,6 +6468,10 @@
 
       this.dom.confirmModalTitle.textContent = 'Clear Completed Tasks';
       this.dom.confirmModalMessage.textContent = completedCount === 1 ? 'Delete 1 completed task? This cannot be undone.' : `Delete all ${completedCount} completed tasks? This cannot be undone.`;
+      if (this.dom.confirmModalProceed) {
+        this.dom.confirmModalProceed.textContent = 'Delete Permanently';
+      }
+      this.pendingConfirmCallback = null;
       this.pendingConfirmAction = 'clear_completed';
       this.dom.confirmModal.classList.remove('hidden');
     }
@@ -6321,6 +6479,7 @@
     closeConfirmModal() {
       this.dom.confirmModal.classList.add('hidden');
       this.pendingConfirmAction = null;
+      this.pendingConfirmCallback = null;
     }
 
     handleExecuteConfirmedAction() {
@@ -6330,6 +6489,11 @@
         this.closeConfirmModal();
         this.showToast(`Permanently deleted ${cleared} completed task${cleared === 1 ? '' : 's'}.`, 'delete_forever');
         this.render();
+      } else if (this.pendingConfirmAction === 'custom_callback') {
+        const cb = this.pendingConfirmCallback;
+        this.sound.playClick();
+        this.closeConfirmModal();
+        if (typeof cb === 'function') cb();
       }
     }
 
@@ -6344,15 +6508,16 @@
       this.sound.playClick();
 
       if (targetState) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
         this.renderZenSpotlight();
-        this.showToast('Zen Focus Mode Engaged (Press Esc or Z to exit)', 'filter_center_focus');
+        this.showToast('Zen mode on (Esc or Z to exit)', 'filter_center_focus');
       } else {
         if (this.dom.zenTaskSpotlight) {
           this.dom.zenTaskSpotlight.classList.add('hidden');
         }
         const layout = document.querySelector('.m3-main-layout');
         layout?.classList.remove('has-spotlight');
-        this.showToast('Exited Zen Focus Mode', 'fullscreen_exit');
+        this.showToast('Zen mode off', 'fullscreen_exit');
         this.updateFabPosition();
       }
     }
@@ -6366,8 +6531,8 @@
 
       if (!task) {
         layout?.classList.remove('has-spotlight');
-        this.dom.zenSpotlightTitle.textContent = 'General Deep Focus';
-        this.dom.zenSpotlightDesc.textContent = 'Select or bind a task in the Chrono sidebar to see its milestones, companion media, location map, and attachments in this cockpit.';
+        this.dom.zenSpotlightTitle.textContent = 'General focus';
+        this.dom.zenSpotlightDesc.textContent = 'Pick a task in the timer to see its notes, checklist, links, and files here.';
         this.dom.zenSpotlightMeta.innerHTML = '';
         this.dom.zenMilestonesWrap?.classList.add('hidden');
         this.dom.zenMediaWrap?.classList.add('hidden');
@@ -6379,7 +6544,7 @@
 
       layout?.classList.add('has-spotlight');
       this.dom.zenSpotlightTitle.textContent = task.title;
-      this.dom.zenSpotlightDesc.textContent = task.description || 'Active focus deliverable sprint in progress.';
+      this.dom.zenSpotlightDesc.textContent = task.description || 'No notes for this one yet.';
 
       this.dom.zenSpotlightMeta.innerHTML = `
         <span class="m3-assist-chip">${this.escapeHTML(task.category)}</span>
@@ -6397,7 +6562,7 @@
             li.className = s.completed ? 'done' : '';
             li.innerHTML = `
               <label class="m3-checkbox-container">
-                <input type="checkbox" class="m3-checkbox-input" ${s.completed ? 'checked' : ''}>
+                <input type="checkbox" class="m3-checkbox-input" aria-label="${escapeAttr(s.text)}" ${s.completed ? 'checked' : ''}>
               </label>
               <span>${this.escapeHTML(s.text)}</span>
             `;
@@ -6581,10 +6746,10 @@
 
       const captions = [
         'All dates',
-        'Overdue Horizon',
-        'Next 6 Hours (Urgent)',
-        'Next 24 Hours',
-        'Future (72h+)'
+        'Overdue',
+        'Due in 6 hours',
+        'Due in 24 hours',
+        'Later (72h+)'
       ];
       this.dom.timelineStatusBadge.textContent = captions[step] || 'Timeline Filtered';
       this.render();
@@ -6593,6 +6758,72 @@
     // ------------------------------------------------------------------------
     // 6. Tactile Material 3 Friction Swiper ("Slide to Complete")
     // ------------------------------------------------------------------------
+    initModalFocusTrap() {
+      if (typeof MutationObserver === 'undefined') return;
+      const getFocusable = (root) => Array.from(root.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter(el => !el.hidden && el.offsetParent !== null);
+
+      const getTopModal = () => {
+        const open = Array.from(document.querySelectorAll('.m3-modal-scrim:not(.hidden)'));
+        return open.length ? open[open.length - 1] : null;
+      };
+
+      const prevFocusMap = new Map();
+      const scrims = document.querySelectorAll('.m3-modal-scrim');
+      const observer = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          const modal = m.target;
+          const isOpen = !modal.classList.contains('hidden');
+          const wasOpen = modal.dataset.trapOpen === '1';
+          if (isOpen && !wasOpen) {
+            modal.dataset.trapOpen = '1';
+            if (document.activeElement && !modal.contains(document.activeElement)) {
+              prevFocusMap.set(modal, document.activeElement);
+            }
+            setTimeout(() => {
+              if (modal.classList.contains('hidden') || modal.contains(document.activeElement)) return;
+              const focusables = getFocusable(modal);
+              const preferred = modal.querySelector('[autofocus]') || focusables[0];
+              preferred?.focus();
+            }, 30);
+          } else if (!isOpen && wasOpen) {
+            modal.dataset.trapOpen = '0';
+            const returnEl = prevFocusMap.get(modal);
+            prevFocusMap.delete(modal);
+            if (!getTopModal() && returnEl && returnEl.isConnected && typeof returnEl.focus === 'function') {
+              returnEl.focus();
+            }
+          }
+        }
+      });
+
+      scrims.forEach(s => {
+        s.dataset.trapOpen = s.classList.contains('hidden') ? '0' : '1';
+        observer.observe(s, { attributes: true, attributeFilter: ['class'] });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab') return;
+        const modal = getTopModal();
+        if (!modal) return;
+        const focusables = getFocusable(modal);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!modal.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
+    }
+
     initVerificationSwiper() {
       const track = this.dom.sliderTrack;
       const thumb = this.dom.sliderThumb;
@@ -6624,6 +6855,7 @@
           this.dom.sliderTrackText.textContent = 'Slide to complete →';
           this.dom.sliderTrackText.style.color = 'var(--md-sys-color-outline)';
         }
+        thumb.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
       };
 
       const endDrag = () => {
@@ -6632,17 +6864,7 @@
         const ratio = this.sliderCurrentX / this.sliderMaxDist;
 
         if (ratio >= 0.85) {
-          thumb.style.transition = 'transform 0.15s ease';
-          thumb.style.transform = `translateX(${this.sliderMaxDist}px)`;
-          this.dom.sliderFill.style.width = '100%';
-
-          this.sound.playChime();
-          this.confetti.burst();
-
-          setTimeout(() => {
-            this.completeTask(this.activeVerifyingTask);
-            this.closeVerificationModal();
-          }, 240);
+          completeSlider();
         } else {
           thumb.style.transition = 'transform 0.25s cubic-bezier(0.2, 0, 0, 1)';
           this.dom.sliderFill.style.transition = 'width 0.25s cubic-bezier(0.2, 0, 0, 1)';
@@ -6650,9 +6872,54 @@
           this.dom.sliderFill.style.width = '0';
           this.dom.sliderTrackText.textContent = 'Slide to complete →';
           this.dom.sliderTrackText.style.color = 'var(--md-sys-color-outline)';
+          thumb.setAttribute('aria-valuenow', '0');
           this.sliderCurrentX = 0;
         }
       };
+
+      const completeSlider = () => {
+        if (!this.activeVerifyingTask) return;
+        const maxDist = Math.max(0, track.clientWidth - thumb.clientWidth - 8);
+        thumb.style.transition = 'transform 0.15s ease';
+        thumb.style.transform = `translateX(${maxDist}px)`;
+        this.dom.sliderFill.style.width = '100%';
+        thumb.setAttribute('aria-valuenow', '100');
+
+        this.sound.playChime();
+        this.confetti.burst();
+
+        const task = this.activeVerifyingTask;
+        this.activeVerifyingTask = null;
+        setTimeout(() => {
+          this.completeTask(task);
+          this.closeVerificationModal();
+        }, 240);
+      };
+
+      thumb.addEventListener('keydown', (e) => {
+        if (!this.activeVerifyingTask) return;
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'End') {
+          e.preventDefault();
+          completeSlider();
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const maxDist = Math.max(1, track.clientWidth - thumb.clientWidth - 8);
+          this.sliderCurrentX = Math.min(maxDist, this.sliderCurrentX + maxDist * 0.25);
+          thumb.style.transition = 'transform 0.12s ease';
+          thumb.style.transform = `translateX(${this.sliderCurrentX}px)`;
+          this.dom.sliderFill.style.width = `${this.sliderCurrentX + 24}px`;
+          const pct = Math.round((this.sliderCurrentX / maxDist) * 100);
+          thumb.setAttribute('aria-valuenow', String(pct));
+          if (this.sliderCurrentX / maxDist >= 0.85) completeSlider();
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'Home') {
+          e.preventDefault();
+          const maxDist = Math.max(1, track.clientWidth - thumb.clientWidth - 8);
+          this.sliderCurrentX = e.key === 'Home' ? 0 : Math.max(0, this.sliderCurrentX - maxDist * 0.25);
+          thumb.style.transform = `translateX(${this.sliderCurrentX}px)`;
+          this.dom.sliderFill.style.width = this.sliderCurrentX > 0 ? `${this.sliderCurrentX + 24}px` : '0';
+          thumb.setAttribute('aria-valuenow', String(Math.round((this.sliderCurrentX / maxDist) * 100)));
+        }
+      });
 
       thumb.addEventListener('mousedown', startDrag);
       window.addEventListener('mousemove', onDrag);
@@ -6670,12 +6937,14 @@
       this.dom.verifTaskMeta.textContent = `${task.priority.toUpperCase()} Priority • Est. ${task.estimatedMinutes}m`;
 
       this.dom.sliderThumb.style.transform = 'translateX(0)';
+      this.dom.sliderThumb.setAttribute('aria-valuenow', '0');
       this.dom.sliderFill.style.width = '0';
       this.dom.sliderTrackText.textContent = 'Slide to complete →';
       this.dom.sliderTrackText.style.color = 'var(--md-sys-color-outline)';
       this.sliderCurrentX = 0;
 
       this.dom.verificationModal.classList.remove('hidden');
+      setTimeout(() => this.dom.sliderThumb?.focus(), 60);
     }
 
     closeVerificationModal() {
@@ -7088,8 +7357,8 @@
           <ul class="m3-subtasks-list">
             ${subtasks.map(s => `
               <li class="subtask-row ${s.completed ? 'done' : ''}" data-sub-id="${escapeAttr(s.id)}">
-                <label class="m3-checkbox-container" title="${s.completed ? 'Mark milestone incomplete' : 'Mark milestone complete'}">
-                  <input type="checkbox" class="m3-checkbox-input" ${s.completed ? 'checked' : ''} ${task.completed ? 'disabled' : ''}>
+                <label class="m3-checkbox-container" title="${s.completed ? 'Mark incomplete' : 'Mark complete'}">
+                  <input type="checkbox" class="m3-checkbox-input" aria-label="${escapeAttr(s.text)}" ${s.completed ? 'checked' : ''} ${task.completed ? 'disabled' : ''}>
                 </label>
                 <span class="subtask-text">${this.escapeHTML(s.text)}</span>
               </li>
@@ -7226,12 +7495,12 @@
       this.sound.playClick();
       if (this.streamClient.isLocalDemoActive) {
         this.streamClient.stopLocalDemo();
-        if (this.dom.streamToggleDemoText) this.dom.streamToggleDemoText.textContent = 'Auto Stream';
-        this.showToast('Stopped continuous demo streaming');
+        if (this.dom.streamToggleDemoText) this.dom.streamToggleDemoText.textContent = 'Auto-add';
+        this.showToast('Stopped sample events');
       } else {
         this.streamClient.startLocalDemo();
-        if (this.dom.streamToggleDemoText) this.dom.streamToggleDemoText.textContent = 'Pause Auto';
-        this.showToast('Started continuous 1.2s demo stream (seed=42)', 'bolt');
+        if (this.dom.streamToggleDemoText) this.dom.streamToggleDemoText.textContent = 'Pause';
+        this.showToast('Auto-adding sample events', 'bolt');
       }
     }
 
@@ -7244,17 +7513,17 @@
       pill.classList.remove('is-connected', 'is-degraded');
       if (state === 'streaming') {
         pill.classList.add('is-connected');
-        text.textContent = 'Connected (RFC 6455)';
+        text.textContent = 'Live';
         if (dot) dot.style.background = '#4ade80';
       } else if (state === 'degraded') {
         pill.classList.add('is-degraded');
-        text.textContent = 'Degraded (Local Mode)';
+        text.textContent = 'Offline (local)';
         if (dot) dot.style.background = '#fbbf24';
       } else if (state === 'skeleton') {
-        text.textContent = 'Connecting...';
+        text.textContent = 'Starting…';
         if (dot) dot.style.background = '#94a3b8';
       } else if (state === 'empty') {
-        text.textContent = 'Buffer Empty';
+        text.textContent = 'Empty';
         if (dot) dot.style.background = '#4ade80';
       }
     }
@@ -7628,7 +7897,7 @@
         const li = document.createElement('li');
         li.innerHTML = `
           <span>${this.escapeHTML(s.text)}</span>
-          <button type="button" class="m3-icon-button-sm" data-idx="${idx}">
+          <button type="button" class="m3-icon-button-sm" data-idx="${idx}" title="Remove subtask" aria-label="Remove subtask">
             <span class="material-symbols-rounded">close</span>
           </button>
         `;
@@ -7659,7 +7928,7 @@
       const attachments = this.pendingAttachments || [];
 
       if (!title) {
-        this.showToast('Please enter a task title to proceed', 'warning');
+        this.showToast('Add a title first', 'warning');
         this.dom.taskTitleInput.focus();
         return;
       }
@@ -7702,7 +7971,7 @@
       }
 
       this.sound.playChime();
-      this.showToast(id ? 'Task updated' : 'New task recorded', 'check_circle');
+      this.showToast(id ? 'Task updated' : 'Task added', 'check_circle');
       this.closeTaskModal();
       this.render();
       if (document.body.classList.contains('zen-mode-active')) {
@@ -7985,7 +8254,7 @@
           `}
           <span class="attachment-name">${this.escapeHTML(att.name)}</span>
           <span class="attachment-size">${this.escapeHTML(String(att.size || ""))}</span>
-          <button type="button" class="attachment-remove-btn" title="Remove attachment" data-att-idx="${idx}">
+          <button type="button" class="attachment-remove-btn" title="Remove attachment" aria-label="Remove attachment" data-att-idx="${idx}">
             <span class="material-symbols-rounded" style="font-size:14px;">close</span>
           </button>
         `;

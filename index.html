@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <title>Dodado — Tasks &amp; Focus</title>
-  <meta name="description" content="Dodado &bull; Your tasks and focus timer, together.. Engineered with Material You design, Eisenhower matrix, Swiss precision chronometer suite, and true OLED pitch black mode.">
+  <meta name="description" content="Dodado — your tasks and focus timer in one calm workspace, with a matrix view, analog timer, and true OLED black mode.">
   
   <!-- Material Symbols & Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -146,8 +146,8 @@
                 <span class="material-symbols-rounded sound-pop-vol-icon" aria-hidden="true">volume_up</span>
               </div>
               <div class="sound-pop-section">
-                <span class="sound-pop-label">Background</span>
-                <div class="sound-pop-pills" role="group" aria-label="Background sound">
+                <span class="sound-pop-label">Ambience</span>
+                <div class="sound-pop-pills" role="group" aria-label="Ambience">
                   <button type="button" class="sound-pop-pill active" data-pop-soundscape="off">Off</button>
                   <button type="button" class="sound-pop-pill" data-pop-soundscape="rain">Rain</button>
                   <button type="button" class="sound-pop-pill" data-pop-soundscape="gamma">40Hz</button>
@@ -174,19 +174,19 @@
           </button>
 
           <!-- Gemini & AI Agent Bridge -->
-          <button id="open-ai-bridge-btn" class="m3-icon-button ai-bridge-trigger-btn" title="AI Task Parser (Gemini, ChatGPT, Drive)" aria-label="Gemini &amp; AI Bridge">
+          <button id="open-ai-bridge-btn" class="m3-icon-button ai-bridge-trigger-btn" title="Paste notes into tasks" aria-label="Paste notes into tasks">
             <span class="material-symbols-rounded">auto_awesome</span>
           </button>
         </div>
 
         <!-- Real-Time WebSocket Event Stream & Telemetry (Hidden from top bar per ergonomic cleanup) -->
-        <button id="open-stream-modal-btn" class="m3-icon-button stream-trigger-btn" hidden aria-hidden="true" style="display: none !important;" title="Live Event Stream &amp; Telemetry (WebSocket Feed)" aria-label="Live Event Stream">
+        <button id="open-stream-modal-btn" class="m3-icon-button stream-trigger-btn" hidden aria-hidden="true" style="display: none !important;" title="Event log" aria-label="Event log">
           <span class="material-symbols-rounded">stream</span>
           <span class="stream-pulse-dot" id="stream-pulse-dot"></span>
         </button>
 
         <!-- Toggle Clock Sidebar for mobile/narrow view -->
-        <button id="toggle-clock-sidebar-btn" class="m3-icon-button clock-toggle-btn" title="Toggle Pomodoro Clock" aria-label="Toggle Clock">
+        <button id="toggle-clock-sidebar-btn" class="m3-icon-button clock-toggle-btn" title="Open timer" aria-label="Open timer">
           <span class="material-symbols-rounded">schedule</span>
         </button>
       </div>
@@ -210,10 +210,10 @@
             </div>
 
             <!-- Time Acceleration Scrubber -->
-            <div class="m3-decay-scrubber-pill" title="Preview tasks over time">
+            <div class="m3-decay-scrubber-pill" title="Preview tasks further out in time">
               <span class="material-symbols-rounded">hourglass_top</span>
-              <span class="scrubber-caption">Preview:</span>
-              <input type="range" id="time-warp-slider" min="0" max="72" value="0" step="6" aria-label="Decay Simulation Offset">
+              <span class="scrubber-caption">Preview</span>
+              <input type="range" id="time-warp-slider" min="0" max="72" value="0" step="6" aria-label="Preview future time">
               <span class="scrubber-tag" id="warp-label">Now</span>
             </div>
           </div>
@@ -331,7 +331,7 @@
           <div class="m3-quick-add-wrapper">
             <form id="quick-add-form" class="m3-quick-add-bar">
               <span class="material-symbols-rounded quick-add-icon">add_task</span>
-              <input type="text" id="quick-add-input" aria-label="New task title" class="quick-add-input" placeholder="Add a task... (Enter to save)" autocomplete="off">
+              <input type="text" id="quick-add-input" aria-label="New task title" class="quick-add-input" placeholder="Add a task… (Enter)" autocomplete="off">
               <div class="quick-add-pills">
                 <button type="button" class="quick-pill-btn" id="quick-due-btn" title="Due date: Click to cycle (Today, Tomorrow, Weekend, Next Week)">
                   <span class="material-symbols-rounded pill-icon">event</span>
@@ -683,16 +683,16 @@
 
           <!-- Focus Duration Presets (Focus Mode Only) -->
           <div class="clock-preset-chips" id="clock-presets-group">
-            <button class="m3-chip preset-chip active" data-mins="25">
+            <button class="m3-chip preset-chip active" data-mins="25" data-session-type="focus">
               <span>25m Focus</span>
             </button>
-            <button class="m3-chip preset-chip" data-mins="50">
+            <button class="m3-chip preset-chip" data-mins="50" data-session-type="focus">
               <span>50m Flow</span>
             </button>
-            <button class="m3-chip preset-chip" data-mins="5">
+            <button class="m3-chip preset-chip" data-mins="5" data-session-type="break">
               <span>5m Break</span>
             </button>
-            <button class="m3-chip preset-chip" data-mins="15">
+            <button class="m3-chip preset-chip" data-mins="15" data-session-type="break">
               <span>15m Rest</span>
             </button>
           </div>
@@ -733,7 +733,7 @@
               <button id="clear-laps-btn" class="m3-text-button-mini">Clear</button>
             </div>
             <div class="laps-list" id="clock-laps-list">
-              <div class="laps-empty">No laps recorded yet. Press the flag icon while running.</div>
+              <div class="laps-empty">No laps yet. Tap the flag while it's running.</div>
             </div>
           </div>
 
@@ -787,7 +787,7 @@
           <div class="zen-spotlight-footer hidden" id="zen-spotlight-footer">
             <button id="zen-complete-task-btn" class="m3-filled-button">
               <span class="material-symbols-rounded">check_circle</span>
-              <span>Verify &amp; Complete Task</span>
+              <span>Mark done</span>
             </button>
           </div>
         </div>
@@ -818,7 +818,7 @@
           <span class="material-symbols-rounded">keyboard</span>
           <span>Shortcuts</span>
         </button>
-        <span class="footer-sync" id="footer-system-status">Storage Synced</span>
+        <span class="footer-sync" id="footer-system-status">Saved on device</span>
       </div>
     </footer>
   </div>
@@ -863,15 +863,15 @@
   <!-- ================================================================= -->
   <!-- MODAL: TACTILE MATERIAL YOU "SLIDE TO COMPLETE" VERIFICATION -->
   <!-- ================================================================= -->
-  <div id="verification-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+  <div id="verification-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="verif-modal-heading">
     <div class="m3-dialog-card verification-dialog">
       <div class="dialog-header">
         <div class="dialog-icon-badge">
           <span class="material-symbols-rounded">verified_user</span>
         </div>
         <div class="dialog-titles">
-          <span class="dialog-overhead">Task Check</span>
-          <h3>Ready to mark this done?</h3>
+          <span class="dialog-overhead">Quick check</span>
+          <h3 id="verif-modal-heading">Ready to mark this done?</h3>
         </div>
         <button id="close-verif-btn" class="m3-icon-button-sm" aria-label="Close dialog">
           <span class="material-symbols-rounded">close</span>
@@ -893,7 +893,7 @@
         <div class="m3-swiper-track" id="slider-track">
           <div class="m3-swiper-progress" id="slider-fill"></div>
           <span class="m3-swiper-label" id="slider-track-text">Slide to complete &rarr;</span>
-          <div class="m3-swiper-thumb" id="slider-thumb" tabindex="0" role="slider" aria-label="Slide to confirm task">
+          <div class="m3-swiper-thumb" id="slider-thumb" tabindex="0" role="slider" aria-label="Slide to confirm task" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <span class="material-symbols-rounded">chevron_right</span>
           </div>
         </div>
@@ -901,7 +901,7 @@
 
       <div class="dialog-actions">
         <button id="cancel-verif-action-btn" class="m3-text-button">
-          Cancel (Keep in progress)
+          Not yet
         </button>
       </div>
     </div>
@@ -910,7 +910,7 @@
   <!-- ================================================================= -->
   <!-- MODAL: MATERIAL YOU CREATE / EDIT TASK -->
   <!-- ================================================================= -->
-  <div id="task-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+  <div id="task-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="task-modal-heading">
     <div class="m3-dialog-card form-dialog">
       <div class="dialog-header">
         <h3 id="task-modal-heading" class="dialog-heading">New Task</h3>
@@ -971,12 +971,12 @@
           <div class="quick-cat-body">
             <input type="text" id="new-cat-name-input" class="m3-text-input" placeholder="Category Name (e.g. Design, Research)" maxlength="24">
             <div class="quick-cat-colors" id="quick-cat-color-picker">
-              <button type="button" class="cat-color-dot active" data-color="#38bdf8" style="background:#38bdf8;" title="Sky Blue"></button>
-              <button type="button" class="cat-color-dot" data-color="#a855f7" style="background:#a855f7;" title="Purple"></button>
-              <button type="button" class="cat-color-dot" data-color="#34d399" style="background:#34d399;" title="Emerald"></button>
-              <button type="button" class="cat-color-dot" data-color="#fbbf24" style="background:#fbbf24;" title="Amber"></button>
-              <button type="button" class="cat-color-dot" data-color="#f87171" style="background:#f87171;" title="Coral"></button>
-              <button type="button" class="cat-color-dot" data-color="#ec4899" style="background:#ec4899;" title="Pink"></button>
+              <button type="button" class="cat-color-dot active" data-color="#38bdf8" style="background:#38bdf8;" title="Sky Blue" aria-label="Sky Blue" aria-pressed="true"></button>
+              <button type="button" class="cat-color-dot" data-color="#a855f7" style="background:#a855f7;" title="Purple" aria-label="Purple" aria-pressed="false"></button>
+              <button type="button" class="cat-color-dot" data-color="#34d399" style="background:#34d399;" title="Emerald" aria-label="Emerald" aria-pressed="false"></button>
+              <button type="button" class="cat-color-dot" data-color="#fbbf24" style="background:#fbbf24;" title="Amber" aria-label="Amber" aria-pressed="false"></button>
+              <button type="button" class="cat-color-dot" data-color="#f87171" style="background:#f87171;" title="Coral" aria-label="Coral" aria-pressed="false"></button>
+              <button type="button" class="cat-color-dot" data-color="#ec4899" style="background:#ec4899;" title="Pink" aria-label="Pink" aria-pressed="false"></button>
             </div>
             <button type="button" id="save-new-category-btn" class="m3-btn-tonal-sm">
               <span class="material-symbols-rounded">check</span>
@@ -992,7 +992,7 @@
           </div>
 
           <div class="m3-input-field flex-1">
-            <label>Estimated Duration (H : M : S)</label>
+            <label for="task-est-hours">Time estimate</label>
             <div class="m3-hms-row">
               <div class="hms-box">
                 <input type="number" id="task-est-hours" class="m3-hms-input" min="0" max="23" value="0" placeholder="00" aria-label="Hours">
@@ -1014,23 +1014,23 @@
 
         <!-- Resource Link / YouTube Video -->
         <div class="m3-input-field">
-          <label for="task-link-input">Resource Link / Video (YouTube, Docs, Repo...)</label>
+          <label for="task-link-input">Link or video</label>
           <div class="m3-input-with-icon">
             <span class="material-symbols-rounded input-leading-icon">link</span>
-            <input type="url" id="task-link-input" class="m3-text-input" placeholder="https://www.youtube.com/watch?v=... or https://...">
+            <input type="url" id="task-link-input" class="m3-text-input" placeholder="https://www.youtube.com/watch?v=... or any link">
           </div>
           <div id="task-link-preview-box" class="m3-inline-preview hidden"></div>
         </div>
 
         <!-- Location & OpenStreetMap Preview -->
         <div class="m3-input-field">
-          <label for="task-location-input">Location Context (Campus, Room, City...)</label>
+          <label for="task-location-input">Place</label>
           <div class="m3-input-with-icon location-input-group">
             <span class="material-symbols-rounded input-leading-icon">location_on</span>
-            <input type="text" id="task-location-input" class="m3-text-input flex-1" placeholder="e.g. Stanford Green Library, Room 402 or Tokyo, Japan">
+            <input type="text" id="task-location-input" class="m3-text-input flex-1" placeholder="e.g. Library room 402, or Tokyo">
             <button type="button" id="locate-map-btn" class="m3-tonal-button btn-sm" title="Preview on OpenStreetMap">
               <span class="material-symbols-rounded">map</span>
-              <span>Find Map</span>
+              <span>Show map</span>
             </button>
           </div>
           <div id="task-map-preview-box" class="m3-inline-preview hidden"></div>
@@ -1038,14 +1038,14 @@
 
         <!-- File Attachments & Drag and Drop Zone -->
         <div class="m3-input-field">
-          <label>File Attachments (Drag &amp; Drop or Browse)</label>
+          <label for="task-file-input">Files</label>
           <div class="m3-dropzone" id="task-dropzone">
             <input type="file" id="task-file-input" class="hidden" multiple accept="image/*,.pdf,.doc,.docx,.txt,.json,.zip,.md">
             <div class="dropzone-center">
               <span class="material-symbols-rounded dropzone-icon">cloud_upload</span>
               <div class="dropzone-text-block">
-                <span class="dropzone-primary-text">Drag &amp; drop files here</span>
-                <span class="dropzone-secondary-text">or <button type="button" id="browse-files-btn" class="dropzone-browse-btn">browse device</button></span>
+                <span class="dropzone-primary-text">Drop files here</span>
+                <span class="dropzone-secondary-text">or <button type="button" id="browse-files-btn" class="dropzone-browse-btn">browse</button></span>
               </div>
             </div>
           </div>
@@ -1054,9 +1054,9 @@
 
         <!-- Subtasks Milestone List -->
         <div class="m3-input-field">
-          <label>Subtasks</label>
+          <label for="new-subtask-input">Subtasks</label>
           <div class="m3-subtask-creator">
-            <input type="text" id="new-subtask-input" class="m3-text-input" placeholder="Add a step...">
+            <input type="text" id="new-subtask-input" class="m3-text-input" placeholder="Add a step…">
             <button type="button" id="add-subtask-btn" class="m3-tonal-button btn-sm">+ Add</button>
           </div>
           <ul id="subtasks-preview" class="m3-subtasks-preview"></ul>
@@ -1073,14 +1073,14 @@
   <!-- ================================================================= -->
   <!-- MODAL: PERMANENT DELETION CONFIRMATION (CLEAR COMPLETED TASKS)   -->
   <!-- ================================================================= -->
-  <div id="confirm-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+  <div id="confirm-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
     <div class="m3-dialog-card confirm-dialog">
       <div class="dialog-header">
         <div class="dialog-icon-badge danger-badge">
           <span class="material-symbols-rounded">delete_forever</span>
         </div>
         <div class="dialog-titles">
-          <span class="dialog-overhead">Permanent Deletion</span>
+          <span class="dialog-overhead">Heads up</span>
           <h3 id="confirm-modal-title">Clear Completed Tasks</h3>
         </div>
         <button id="close-confirm-modal-btn" class="m3-icon-button-sm" aria-label="Close dialog">
@@ -1102,15 +1102,15 @@
   <!-- ================================================================= -->
   <!-- MODAL: KEYBOARD SHORTCUTS REFERENCE                               -->
   <!-- ================================================================= -->
-  <div id="shortcuts-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+  <div id="shortcuts-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-heading">
     <div class="m3-dialog-card shortcuts-dialog">
       <div class="dialog-header">
         <div class="dialog-icon-badge">
           <span class="material-symbols-rounded">keyboard</span>
         </div>
         <div class="dialog-titles">
-          <span class="dialog-overhead">Quick Reference</span>
-          <h3>Keyboard Shortcuts</h3>
+          <span class="dialog-overhead">Cheat sheet</span>
+          <h3 id="shortcuts-modal-heading">Keyboard Shortcuts</h3>
         </div>
         <button id="close-shortcuts-modal-btn" class="m3-icon-button-sm" aria-label="Close shortcuts">
           <span class="material-symbols-rounded">close</span>
@@ -1178,7 +1178,7 @@
       <div class="dialog-header settings-header-v4">
         <div class="dialog-titles">
           <h3 id="customizer-heading">Settings</h3>
-          <span class="settings-header-sub">Appearance, timer, sound, and categories</span>
+          <span class="settings-header-sub">Tweak how Dodado looks, sounds, and ticks.</span>
         </div>
         <button id="close-customizer-modal-btn" class="m3-icon-button-sm" aria-label="Close settings">
           <span class="material-symbols-rounded">close</span>
@@ -1217,15 +1217,15 @@
           <div class="settings-pane active" data-settings-pane="appearance" role="tabpanel">
             <div class="settings-pane-head">
               <h4>Appearance</h4>
-              <p>Pick a surface tone, accent color, and typeface.</p>
+              <p>Pick a look, accent color, and font.</p>
             </div>
 
             <div class="pitch-black-master-card settings-oled-row" id="pitch-black-master-card">
               <div class="pitch-black-master-info">
                 <div class="pitch-black-badge-row">
                   <span class="material-symbols-rounded oled-icon" aria-hidden="true">dark_mode</span>
-                  <span class="pitch-black-title">Pitch Black (OLED)</span>
-                  <span class="oled-chip">True black</span>
+                  <span class="pitch-black-title">Pitch Black</span>
+                  <span class="oled-chip">OLED</span>
                 </div>
               </div>
               <label class="m3-switch" title="Toggle true black OLED mode">
@@ -1234,7 +1234,7 @@
               </label>
             </div>
 
-            <div class="settings-block-label">Accent color</div>
+            <div class="settings-block-label">Accent</div>
             <div class="theme-palettes-grid settings-theme-grid">
               <button type="button" class="theme-card active" data-theme="frost-blue">
                 <div class="theme-swatch frost-blue-swatch"><span class="swatch-c1"></span><span class="swatch-c2"></span><span class="swatch-c3"></span></div>
@@ -1314,11 +1314,11 @@
           <!-- PANE 2: TIMER -->
           <div class="settings-pane" data-settings-pane="timer" role="tabpanel" hidden>
             <div class="settings-pane-head">
-              <h4>Timer &amp; Clock</h4>
-              <p>Dial style, break flow, and time increments.</p>
+              <h4>Timer</h4>
+              <p>Dial style, breaks, and how fast it steps.</p>
             </div>
 
-            <div class="settings-block-label">Clock hand</div>
+            <div class="settings-block-label">Hand style</div>
             <div class="needle-styles-group settings-needle-grid">
               <button type="button" class="needle-style-card active" data-needle="sword">
                 <div class="needle-preview-box"><span class="needle-preview-line needle-sword-preview"></span></div>
@@ -1337,23 +1337,23 @@
             <div class="settings-group">
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Hand motion</span>
-                  <span class="toggle-row-sub">Smooth sweep or classic 1-second tick</span>
+                  <span class="toggle-row-title">Hand sweep</span>
+                  <span class="toggle-row-sub">Smooth glide or one tick per second</span>
                 </div>
                 <div class="sound-mode-select-wrap">
-                  <select id="pref-needle-sweep" class="m3-native-select">
-                    <option value="smooth">Smooth sweep</option>
-                    <option value="quartz">Tick every second</option>
+                  <select id="pref-needle-sweep" class="m3-native-select" aria-label="Hand sweep">
+                    <option value="smooth">Smooth</option>
+                    <option value="quartz">1s tick</option>
                   </select>
                 </div>
               </div>
 
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Clock format</span>
+                  <span class="toggle-row-title">Time format</span>
                 </div>
                 <div class="sound-mode-select-wrap">
-                  <select id="pref-time-format" class="m3-native-select">
+                  <select id="pref-time-format" class="m3-native-select" aria-label="Time format">
                     <option value="12h">12-hour (8:30 PM)</option>
                     <option value="24h">24-hour (20:30)</option>
                   </select>
@@ -1362,11 +1362,11 @@
 
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Time step</span>
-                  <span class="toggle-row-sub">Increment for scroll wheel and +/- buttons</span>
+                  <span class="toggle-row-title">Step size</span>
+                  <span class="toggle-row-sub">For the scroll wheel and +/- buttons</span>
                 </div>
                 <div class="sound-mode-select-wrap">
-                  <select id="pref-scroll-step" class="m3-native-select">
+                  <select id="pref-scroll-step" class="m3-native-select" aria-label="Step size">
                     <option value="1">1 min</option>
                     <option value="5" selected>5 min</option>
                     <option value="10">10 min</option>
@@ -1378,10 +1378,10 @@
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
                   <span class="toggle-row-title">Skip breaks</span>
-                  <span class="toggle-row-sub">Roll straight into your next focus session</span>
+                  <span class="toggle-row-sub">Jump straight into the next focus block</span>
                 </div>
                 <label class="m3-switch">
-                  <input type="checkbox" id="pref-skip-breaks-entirely">
+                  <input type="checkbox" id="pref-skip-breaks-entirely" aria-label="Skip breaks">
                   <span class="switch-slider"></span>
                 </label>
               </div>
@@ -1389,10 +1389,10 @@
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
                   <span class="toggle-row-title">Auto-start breaks</span>
-                  <span class="toggle-row-sub">Begin a 5-minute rest automatically when done</span>
+                  <span class="toggle-row-sub">Start a 5-min breather automatically</span>
                 </div>
                 <label class="m3-switch">
-                  <input type="checkbox" id="pref-autostart-breaks">
+                  <input type="checkbox" id="pref-autostart-breaks" aria-label="Auto-start breaks">
                   <span class="switch-slider"></span>
                 </label>
               </div>
@@ -1403,17 +1403,17 @@
           <div class="settings-pane" data-settings-pane="sound" role="tabpanel" hidden>
             <div class="settings-pane-head">
               <h4>Sound</h4>
-              <p>Keep focus quiet or layer gentle cues and background audio.</p>
+              <p>Keep it quiet, or layer in soft rain and clicks.</p>
             </div>
 
             <div class="settings-group">
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Audio</span>
-                  <span class="toggle-row-sub">Master switch for all app sounds</span>
+                  <span class="toggle-row-title">Sound</span>
+                  <span class="toggle-row-sub">Master switch for everything</span>
                 </div>
                 <label class="m3-switch">
-                  <input type="checkbox" id="pref-master-sound" checked>
+                  <input type="checkbox" id="pref-master-sound" aria-label="Sound" checked>
                   <span class="switch-slider"></span>
                 </label>
               </div>
@@ -1421,7 +1421,7 @@
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
                   <span class="toggle-row-title">Volume</span>
-                  <span class="toggle-row-desc" id="pref-volume-val">Volume: 80%</span>
+                  <span class="toggle-row-desc" id="pref-volume-val">80%</span>
                 </div>
                 <div class="slider-wrapper">
                   <input type="range" id="pref-master-volume" min="0" max="100" value="80" class="m3-range-slider" aria-label="Volume">
@@ -1430,44 +1430,44 @@
 
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Background sound</span>
+                  <span class="toggle-row-title">Ambience</span>
                 </div>
                 <div class="sound-mode-select-wrap">
-                  <select id="pref-soundscape-mode" class="m3-native-select">
+                  <select id="pref-soundscape-mode" class="m3-native-select" aria-label="Ambience">
                     <option value="off" selected>Off</option>
                     <option value="rain">Soft rain</option>
-                    <option value="gamma">40Hz focus hum</option>
+                    <option value="gamma">40Hz hum</option>
                   </select>
                 </div>
               </div>
 
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Button clicks</span>
+                  <span class="toggle-row-title">Clicks</span>
                 </div>
                 <label class="m3-switch">
-                  <input type="checkbox" id="pref-ratchet-sound" checked>
+                  <input type="checkbox" id="pref-ratchet-sound" aria-label="Clicks" checked>
                   <span class="switch-slider"></span>
                 </label>
               </div>
 
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Completion chime</span>
+                  <span class="toggle-row-title">End chime</span>
                 </div>
                 <label class="m3-switch">
-                  <input type="checkbox" id="pref-chime-sound" checked>
+                  <input type="checkbox" id="pref-chime-sound" aria-label="End chime" checked>
                   <span class="switch-slider"></span>
                 </label>
               </div>
 
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
-                  <span class="toggle-row-title">Clock ticking</span>
-                  <span class="toggle-row-sub">Subtle second tick while timer runs</span>
+                  <span class="toggle-row-title">Clock tick</span>
+                  <span class="toggle-row-sub">Soft tick every second while focusing</span>
                 </div>
                 <label class="m3-switch">
-                  <input type="checkbox" id="pref-mechanical-ticking">
+                  <input type="checkbox" id="pref-mechanical-ticking" aria-label="Clock tick">
                   <span class="switch-slider"></span>
                 </label>
               </div>
@@ -1478,7 +1478,7 @@
           <div class="settings-pane" data-settings-pane="categories" role="tabpanel" hidden>
             <div class="settings-pane-head">
               <h4>Categories</h4>
-              <p>Create labels for your classes, projects, or routines.</p>
+              <p>Labels for classes, side projects, or daily stuff.</p>
             </div>
 
             <div class="customizer-categories-container settings-cats-box">
@@ -1486,7 +1486,7 @@
                 <!-- Dynamically populated -->
               </div>
               <div class="customizer-add-cat-row">
-                <input type="text" id="customizer-cat-name-input" class="m3-text-input flex-1" placeholder="New category (e.g. Design, Reading)" maxlength="24">
+                <input type="text" id="customizer-cat-name-input" class="m3-text-input flex-1" placeholder="e.g. Design, Reading" maxlength="24" aria-label="New category name">
                 <button type="button" id="customizer-cat-add-btn" class="m3-btn-tonal-sm">
                   <span class="material-symbols-rounded">add</span>
                   <span>Add</span>
@@ -1499,14 +1499,14 @@
           <div class="settings-pane" data-settings-pane="advanced" role="tabpanel" hidden>
             <div class="settings-pane-head">
               <h4>Advanced</h4>
-              <p>Diagnostics and workspace reset.</p>
+              <p>Logs and extras.</p>
             </div>
 
             <div class="settings-group">
               <div class="customizer-toggle-row">
                 <div class="toggle-row-text">
                   <span class="toggle-row-title">Event log</span>
-                  <span class="toggle-row-sub">Inspect live sync and local stream events</span>
+                  <span class="toggle-row-sub">Peek at recent local and sync events</span>
                 </div>
                 <button type="button" id="open-stream-from-settings-btn" class="m3-btn-tonal-sm">
                   <span class="material-symbols-rounded">stream</span>
@@ -1514,6 +1514,7 @@
                 </button>
               </div>
             </div>
+            <p class="settings-credit">Built by Kushal :) (@kushalarvindo)</p>
           </div>
 
         </div>
@@ -1544,8 +1545,8 @@
           </svg>
         </div>
         <div class="dialog-header-text">
-          <h3 id="account-modal-heading" class="dialog-heading">Google Account &amp; Sync</h3>
-          <span class="dialog-subheading">Sync your tasks across devices</span>
+          <h3 id="account-modal-heading" class="dialog-heading">Account &amp; backup</h3>
+          <span class="dialog-subheading">Back up and sync across devices</span>
         </div>
         <button type="button" id="close-account-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -1572,7 +1573,7 @@
               </svg>
               <span>Continue with Google</span>
             </button>
-            <span class="auth-security-subtext">Signed in securely via Google Identity &amp; Cloud Firestore</span>
+            <span class="auth-security-subtext">Uses Google Sign-In and your private Firestore space.</span>
           </div>
 
           <!-- Symmetrical 2-Column Backup Vault -->
@@ -1589,9 +1590,9 @@
               <span class="material-symbols-rounded">table_chart</span>
               <span>Export CSV</span>
             </button>
-            <button type="button" id="account-import-data-btn" class="vault-compact-btn" title="Restore tasks from file">
+            <button type="button" id="account-import-data-btn" class="vault-compact-btn" title="Restore tasks from JSON file">
               <span class="material-symbols-rounded">upload</span>
-              <span>Restore File</span>
+              <span>Import JSON</span>
             </button>
             <input type="file" id="account-import-file-input" accept=".json,application/json" class="hidden">
           </div>
@@ -1605,7 +1606,7 @@
               <div class="account-avatar-circle" id="account-avatar-circle">
                 <span class="material-symbols-rounded">person</span>
               </div>
-              <img id="account-avatar-img" class="account-avatar-img hidden" src="" alt="Google Profile" />
+              <img id="account-avatar-img" class="account-avatar-img hidden" alt="Google Profile" />
             </div>
             <div class="account-info-details">
               <div class="account-name-row">
@@ -1671,9 +1672,9 @@
               <span class="material-symbols-rounded">table_chart</span>
               <span>Export CSV</span>
             </button>
-            <button type="button" id="account-import-data-btn-auth" class="vault-compact-btn" title="Restore tasks from file">
+            <button type="button" id="account-import-data-btn-auth" class="vault-compact-btn" title="Restore tasks from JSON file">
               <span class="material-symbols-rounded">upload</span>
-              <span>Restore File</span>
+              <span>Import JSON</span>
             </button>
           </div>
         </div>
@@ -1712,15 +1713,15 @@
         <div class="ai-tabs-bar" role="tablist" aria-label="Parser sections">
           <button type="button" class="ai-tab-btn active" data-tab="paste" role="tab" aria-selected="true">
             <span class="material-symbols-rounded tab-icon">edit_note</span>
-            <span>Paste &amp; Parse</span>
+            <span>Paste</span>
           </button>
           <button type="button" class="ai-tab-btn" data-tab="file" role="tab" aria-selected="false">
             <span class="material-symbols-rounded tab-icon">upload_file</span>
-            <span>Drive &amp; Files</span>
+            <span>Files</span>
           </button>
           <button type="button" class="ai-tab-btn" data-tab="prompts" role="tab" aria-selected="false">
             <span class="material-symbols-rounded tab-icon">smart_toy</span>
-            <span>Directives &amp; Specs</span>
+            <span>Prompts</span>
           </button>
         </div>
       </div>
@@ -1730,25 +1731,25 @@
         <div id="ai-tab-paste" class="ai-tab-panel active">
           <div class="ai-input-card">
             <div class="ai-format-helpers">
-              <span class="format-helpers-label">Supported:</span>
+              <span class="format-helpers-label">Works with</span>
               <span class="format-chip">Checklists <code>- [ ]</code></span>
               <span class="format-chip">Numbered <code>1.</code></span>
               <span class="format-chip">Tags <code>#tag</code></span>
-              <span class="format-chip">Durations <code>45m</code></span>
+              <span class="format-chip">Times <code>45m</code></span>
               <span class="format-chip">JSON</span>
             </div>
 
-            <textarea id="ai-raw-input" class="m3-text-area ai-textarea" rows="4" placeholder="Paste notes, syllabus items, or AI responses here:
+            <textarea id="ai-raw-input" class="m3-text-area ai-textarea" rows="4" placeholder="Paste notes, a syllabus, or an AI reply:
 
 1. Study Distributed Systems ch. 4 - 45m, #academic, high
-2. Review pull requests for frontend sprint - 30m, #work
-3. Grocery run and meal prep - 20m, #personal"></textarea>
+2. Review frontend PRs - 30m, #work
+3. Grocery run - 20m, #personal"></textarea>
 
             <div class="ai-input-actions-bar">
               <div class="input-actions-start">
                 <button type="button" id="ai-paste-clipboard-btn" class="quick-pill-btn" title="Paste directly from clipboard">
                   <span class="material-symbols-rounded pill-icon">content_paste</span>
-                  <span>Paste Clipboard</span>
+                  <span>Paste</span>
                 </button>
                 <button type="button" id="ai-clear-input-btn" class="quick-pill-btn" title="Clear text area">
                   <span class="material-symbols-rounded pill-icon">clear_all</span>
@@ -1759,7 +1760,7 @@
                 <span class="ai-input-shortcut-hint">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
                 <button type="button" id="ai-parse-btn" class="m3-filled-button ai-submit-parse-btn">
                   <span class="material-symbols-rounded">psychology</span>
-                  <span>Analyze &amp; Parse</span>
+                  <span>Turn into tasks</span>
                 </button>
               </div>
             </div>
@@ -1770,9 +1771,9 @@
             <div class="ai-preview-header">
               <div class="ai-preview-badge-group">
                 <span class="ai-preview-count font-tabular" id="ai-preview-count">0 Tasks Detected</span>
-                <span class="ai-preview-hint">Review parsed fields before board ingestion</span>
+                <span class="ai-preview-hint">Give these a quick look before adding.</span>
               </div>
-              <button type="button" id="ai-discard-preview-btn" class="quick-pill-btn" title="Discard parsed preview">
+              <button type="button" id="ai-discard-preview-btn" class="quick-pill-btn" title="Discard preview">
                 <span class="material-symbols-rounded pill-icon">close</span>
                 <span>Discard</span>
               </button>
@@ -1782,7 +1783,7 @@
 
             <button type="button" id="ai-confirm-import-btn" class="m3-filled-button ai-import-confirm-btn">
               <span class="material-symbols-rounded">playlist_add_check</span>
-              <span>Add All Tasks to Dodado</span>
+              <span>Add tasks</span>
             </button>
           </div>
         </div>
@@ -1794,13 +1795,13 @@
               <span class="material-symbols-rounded">add_to_drive</span>
             </div>
             <div class="file-drop-info">
-              <h4 class="file-drop-title">Import from Google Drive or Local Disk</h4>
-              <p class="file-drop-desc">Load a <code>dodado_tasks.json</code> file generated by Gemini or your custom workflow.</p>
+              <h4 class="file-drop-title">Import a file</h4>
+              <p class="file-drop-desc">Load a <code>dodado_tasks.json</code>, text, or Markdown file from your device.</p>
             </div>
             <div class="file-drop-actions">
               <button type="button" id="ai-import-drive-file-btn" class="m3-filled-button">
                 <span class="material-symbols-rounded">folder_open</span>
-                <span>Select JSON / Markdown File</span>
+                <span>Pick a file</span>
               </button>
               <input type="file" id="ai-drive-file-input" accept=".json,.txt,.md" class="hidden">
             </div>
@@ -1817,18 +1818,18 @@
                   <span class="material-symbols-rounded">link</span>
                 </div>
                 <div class="directive-card-titles">
-                  <h4 class="directive-title">1-Click Web Intent</h4>
-                  <p class="directive-sub">Direct Gemini or ChatGPT to output clickable task import links.</p>
+                  <h4 class="directive-title">Quick-add link</h4>
+                  <p class="directive-sub">Ask Gemini or ChatGPT to reply with clickable task links.</p>
                 </div>
               </div>
               <div class="directive-actions">
                 <button type="button" id="ai-copy-intent-prompt-btn" class="quick-pill-btn">
                   <span class="material-symbols-rounded pill-icon">smart_toy</span>
-                  <span>Copy Agent Directive</span>
+                  <span>Copy prompt</span>
                 </button>
                 <button type="button" id="ai-test-intent-btn" class="quick-pill-btn">
                   <span class="material-symbols-rounded pill-icon">play_arrow</span>
-                  <span>Test Sample Link</span>
+                  <span>Try sample</span>
                 </button>
               </div>
             </div>
@@ -1840,14 +1841,14 @@
                   <span class="material-symbols-rounded">terminal</span>
                 </div>
                 <div class="directive-card-titles">
-                  <h4 class="directive-title">Gemini Drive JSON Prompt</h4>
-                  <p class="directive-sub">Prompt for asking Gemini to structure your schedule in Drive.</p>
+                  <h4 class="directive-title">JSON export prompt</h4>
+                  <p class="directive-sub">Copy-paste prompt to get a clean JSON file you can import here.</p>
                 </div>
               </div>
               <div class="directive-actions">
                 <button type="button" id="ai-copy-drive-prompt-btn" class="quick-pill-btn">
                   <span class="material-symbols-rounded pill-icon">content_copy</span>
-                  <span>Copy Drive Prompt</span>
+                  <span>Copy prompt</span>
                 </button>
               </div>
             </div>
@@ -1900,8 +1901,8 @@
           </svg>
         </div>
         <div class="dialog-header-text">
-          <h3 id="auth-modal-heading" class="dialog-heading">Google Account Sign In</h3>
-          <span class="dialog-subheading">Google Identity Services &bull; OAuth 2.0</span>
+          <h3 id="auth-modal-heading" class="dialog-heading">Sign in with Google</h3>
+          <span class="dialog-subheading">Sync tasks across your devices</span>
         </div>
         <button type="button" id="close-auth-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -1910,19 +1911,19 @@
 
       <div class="dialog-scrollable-body auth-dialog-body">
         <div class="account-welcome-box">
-          <span class="account-status-pill guest-pill">Authenticated via Google</span>
-          <h4 class="account-welcome-title">Zero Data Leakage</h4>
-          <p class="account-welcome-sub">Sign in with your Google Account to safely store and synchronize your tasks in your personal Google Drive.</p>
+          <span class="account-status-pill guest-pill">Optional</span>
+          <h4 class="account-welcome-title">Your tasks stay yours</h4>
+          <p class="account-welcome-sub">Sign in with Google to back up and sync your tasks across devices. Guest mode keeps everything on this device.</p>
         </div>
 
         <div class="auth-security-badges">
           <div class="sec-badge-item">
             <span class="material-symbols-rounded">verified_user</span>
-            <span>Zero Breach &bull; Authenticated by Google Identity Services</span>
+            <span>Signed in through Google Sign-In</span>
           </div>
           <div class="sec-badge-item">
             <span class="material-symbols-rounded">cloud_done</span>
-            <span>Private Google Drive storage (dodado_tasks.json)</span>
+            <span>Stored privately under your account</span>
           </div>
         </div>
       </div>
@@ -1943,25 +1944,28 @@
   </div>
 
   <!-- Guest Data Merge Confirmation Modal -->
-  <div id="merge-account-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true">
+  <div id="merge-account-modal" class="m3-modal-scrim hidden" role="dialog" aria-modal="true" aria-labelledby="merge-modal-heading">
     <div class="m3-dialog-card confirm-dialog">
       <div class="dialog-header">
         <div class="dialog-icon-badge" style="background: rgba(var(--primary-rgb), 0.15); color: var(--md-sys-color-primary);">
           <span class="material-symbols-rounded">merge_type</span>
         </div>
         <div class="dialog-header-text">
-          <h3 class="dialog-heading">Backup Guest Progress</h3>
-          <span class="dialog-subheading">Keep your existing work safe</span>
+          <h3 id="merge-modal-heading" class="dialog-heading">Bring your tasks over?</h3>
+          <span class="dialog-subheading">You have tasks saved on this device</span>
         </div>
+        <button type="button" id="close-merge-modal-btn" class="m3-icon-button-sm" aria-label="Close dialog">
+          <span class="material-symbols-rounded">close</span>
+        </button>
       </div>
       <div class="confirm-dialog-body">
-        <p id="merge-modal-msg">We found tasks and focus stats from your guest session. Would you like to merge and back them up to your Google account?</p>
+        <p id="merge-modal-msg">We spotted local tasks and focus stats from this device. Want to merge them with your Google account?</p>
       </div>
       <div class="dialog-actions-footer">
-        <button type="button" id="merge-keep-cloud-btn" class="m3-text-button">Start Fresh with Account</button>
+        <button type="button" id="merge-keep-cloud-btn" class="m3-text-button">Use cloud only</button>
         <button type="button" id="merge-confirm-btn" class="m3-filled-button">
           <span class="material-symbols-rounded">cloud_upload</span>
-          <span>Merge &amp; Back Up</span>
+          <span>Merge tasks</span>
         </button>
       </div>
     </div>
@@ -1978,13 +1982,13 @@
         </div>
         <div class="dialog-header-text">
           <div class="stream-title-row">
-            <h3 id="stream-modal-heading" class="dialog-heading">Real-Time Event Stream</h3>
+            <h3 id="stream-modal-heading" class="dialog-heading">Event log</h3>
             <span class="stream-conn-pill" id="stream-conn-status-pill">
               <span class="stream-dot"></span>
-              <span id="stream-conn-status-text">Connecting...</span>
+              <span id="stream-conn-status-text">Offline (local)</span>
             </span>
           </div>
-          <span class="dialog-subheading">RFC 6455 WebSocket Telemetry Feed with Optimistic Deletion</span>
+          <span class="dialog-subheading">Recent local and sync events</span>
         </div>
         <button type="button" id="close-stream-modal-btn" class="m3-icon-button-sm" aria-label="Close modal">
           <span class="material-symbols-rounded">close</span>
@@ -2011,7 +2015,7 @@
           <span class="metric-caption">Ring Buffer</span>
           <div class="metric-num-wrap">
             <span class="metric-num font-tabular" id="stream-telemetry-buf">0</span>
-            <span class="metric-unit">/ 500</span>
+            <span class="metric-unit">/ 100</span>
           </div>
         </div>
         <div class="stream-metric-cell">
@@ -2026,27 +2030,27 @@
       <!-- Stream Control Toolbar -->
       <div class="stream-toolbar-row">
         <div class="stream-tool-buttons">
-          <button type="button" id="stream-seed-burst-btn" class="quick-pill-btn" title="Seed 10 deterministic demo events (seed=42)">
+          <button type="button" id="stream-seed-burst-btn" class="quick-pill-btn" title="Add 10 sample events">
             <span class="material-symbols-rounded pill-icon">bolt</span>
-            <span>Seed Demo Burst</span>
+            <span>Add 10 sample events</span>
           </button>
-          <button type="button" id="stream-toggle-demo-btn" class="quick-pill-btn" title="Toggle automatic continuous demo streaming">
+          <button type="button" id="stream-toggle-demo-btn" class="quick-pill-btn" title="Auto-add sample events">
             <span class="material-symbols-rounded pill-icon">play_circle</span>
-            <span id="stream-toggle-demo-text">Auto Stream</span>
+            <span id="stream-toggle-demo-text">Auto-add</span>
           </button>
-          <button type="button" id="stream-clear-buffer-btn" class="quick-pill-btn" title="Clear stream buffer and tombstones">
+          <button type="button" id="stream-clear-buffer-btn" class="quick-pill-btn" title="Clear event log">
             <span class="material-symbols-rounded pill-icon">delete_sweep</span>
-            <span>Clear Buffer</span>
+            <span>Clear</span>
           </button>
         </div>
-        <div class="stream-protocol-chip font-tabular">ws://127.0.0.1:8765</div>
+        <div class="stream-protocol-chip font-tabular" id="stream-protocol-chip">Local buffer (offline)</div>
       </div>
 
       <!-- Stream Table Viewport (5 States: Empty, Skeleton 0-CLS, Optimistic, Degraded, Error) -->
       <div id="stream-table-mount" class="stream-table-mount"></div>
 
       <div class="dialog-actions-footer">
-        <span class="stream-footer-hint">Row deletions execute with optimistic spring transitions and rollback reconciliation.</span>
+        <span class="stream-footer-hint">Rows disappear right away and roll back if a sync server rejects the delete.</span>
         <button type="button" id="close-stream-done-btn" class="m3-filled-button">
           <span class="material-symbols-rounded">check</span>
           <span>Done</span>

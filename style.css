@@ -3062,6 +3062,7 @@ input[type="checkbox"]:checked::after,
 .m3-swiper-thumb {
   position: absolute;
   left: 4px;
+  touch-action: none;
   width: 48px;
   height: 48px;
   background: var(--md-sys-color-primary);
@@ -10461,13 +10462,13 @@ body[data-pitch-black="true"] .form-dialog .m3-dialog-form .dialog-actions-foote
 /* Uniform 4-Column Matte Soundscape & Tick Row (Equal Width & Height) */
 .soundscape-chips-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   align-items: stretch;
 }
 
 .soundscape-chips-row .soundscape-chip,
-.soundscape-chips-row .tick-toggle-btn {
+.sound-controls-row .tick-toggle-btn {
   width: 100%;
   min-width: 0;
   height: 46px;
@@ -10484,15 +10485,21 @@ body[data-pitch-black="true"] .form-dialog .m3-dialog-form .dialog-actions-foote
   gap: 2px;
 }
 
+.sound-controls-row .tick-toggle-btn {
+  width: auto;
+  min-width: 60px;
+  flex-shrink: 0;
+}
+
 .soundscape-chips-row .soundscape-chip:hover,
-.soundscape-chips-row .tick-toggle-btn:hover {
+.sound-controls-row .tick-toggle-btn:hover {
   background: #1b1f2e;
   border-color: rgba(255, 255, 255, 0.16);
   color: #f2f4fa;
 }
 
 .soundscape-chips-row .soundscape-chip.active,
-.soundscape-chips-row .tick-toggle-btn.active {
+.sound-controls-row .tick-toggle-btn.active {
   background: #202433;
   border-color: rgba(255, 255, 255, 0.22);
   color: #f2f4fa;
@@ -11122,6 +11129,7 @@ body.zen-mode-active .sound-quick-popover {
 }
 
 .toast-action-btn {
+  pointer-events: auto;
   margin-left: 8px;
   height: 26px;
   padding: 0 11px;
@@ -11173,4 +11181,228 @@ body[data-pitch-black="true"] .soundscape-chip.active,
 body[data-pitch-black="true"] .tick-toggle-btn.active,
 body[data-pitch-black="true"] .preset-chip.active {
   box-shadow: none !important;
+}
+
+/* ==========================================================================
+   V7.4 UI GLITCH FIXES (Zen Mobile Reset • Theme-Bound Modals • Narrow Wrap)
+   ========================================================================== */
+
+/* Keep Chrono dial visible on mobile/tablet (<= 1140px) when Zen Mode activates */
+body.zen-mode-active .m3-clock-sidebar {
+  transform: none;
+  visibility: visible;
+  height: auto;
+  max-width: 440px;
+  width: 100%;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  overflow: visible;
+  z-index: auto;
+}
+
+/* Bind all modal shells & footers to active theme surface tokens */
+.m3-dialog-card,
+.m3-dialog-card.form-dialog,
+.stream-dialog {
+  background: var(--surface-low);
+}
+
+.m3-dialog-card .dialog-actions-footer,
+.m3-dialog-card .dialog-actions {
+  background: var(--surface-canvas);
+}
+
+/* Prevent stream table fixed columns from crushing on narrow viewports */
+.stream-table {
+  min-width: 700px;
+}
+
+/* Keep account sync action buttons from overflowing on narrow screens */
+.sync-buttons-row {
+  flex-wrap: wrap;
+}
+
+/* Keep modal action rows, AI tabs, and stream telemetry clean down to 320px */
+@media (max-width: 680px) {
+  .sound-quick-popover {
+    top: 122px;
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .m3-dialog-card .dialog-header {
+    padding: 14px 16px;
+  }
+  .m3-dialog-card .dialog-actions-footer,
+  .m3-dialog-card .dialog-actions {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  .stream-dialog .stream-telemetry-banner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 16px;
+  }
+  .stream-dialog .stream-toolbar-row {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+  .stream-dialog .stream-table-mount {
+    padding: 0 16px 14px;
+  }
+  .stream-footer-hint {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+  .ai-dialog .ai-tabs-container {
+    padding: 10px 16px 0;
+  }
+  .ai-dialog .ai-tabs-bar {
+    flex-wrap: wrap;
+    border-radius: 16px;
+  }
+  .ai-dialog .ai-tab-btn {
+    flex: 1 1 auto;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.75rem;
+  }
+  .ai-dialog .ai-dialog-body {
+    padding: 14px 16px 18px;
+  }
+  .ai-parsed-chip {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  #task-modal #task-deadline-input {
+    min-width: 0;
+  }
+  .m3-top-app-bar .m3-segment-btn {
+    padding: 0 10px;
+  }
+}
+
+/* Optical center for 25:00 digital readout (badge floats without nudging digits left) */
+.digital-time-display-wrap {
+  position: relative;
+}
+.digital-time-display-wrap .edit-time-badge {
+  position: absolute;
+  right: -18px;
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+}
+.digital-time-display-wrap:hover .edit-time-badge {
+  transform: translateY(-50%) translateX(0);
+}
+
+/* Hide mobile drawer Close button when Zen Mode centers the clock inline */
+body.zen-mode-active .clock-drawer-close {
+  display: none !important;
+}
+
+/* Keep Timer pane rows fitting cleanly without scroll at desktop heights */
+.settings-needle-grid .needle-style-card {
+  padding: 0.6rem 0.65rem;
+}
+.settings-needle-grid .needle-preview-box {
+  height: 36px;
+}
+.settings-group .customizer-toggle-row {
+  min-height: 46px;
+  padding: 9px 14px;
+}
+
+/* Flex-align accent checkmark cleanly on right edge */
+.settings-theme-grid .theme-card .theme-check {
+  position: static;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Keep AI submit pill single-line & show full parsed task titles on narrow screens */
+.ai-submit-parse-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 520px) {
+  .ai-input-actions-bar .ai-input-shortcut-hint {
+    display: none;
+  }
+  .ai-parsed-chip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+  .ai-chip-title {
+    white-space: normal;
+  }
+  .ai-chip-meta {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .ai-chip-remove-btn {
+    margin-left: auto;
+  }
+}
+
+/* Keep Zen Mode clock clear of Exit pill on mobile/tablet */
+@media (max-width: 1140px) {
+  body.zen-mode-active .m3-app-shell {
+    padding-top: 4.75rem;
+  }
+}
+
+/* Semantic offline/syncing colors on Account health pill (never green when offline!) */
+.sync-health-tag.offline {
+  background: rgba(255, 183, 124, 0.12);
+  color: #ffb77c;
+  border-color: rgba(255, 183, 124, 0.3);
+}
+.sync-health-tag.offline .sync-pulse-dot {
+  background: #ffb77c;
+  box-shadow: none;
+  animation: none;
+}
+.sync-health-tag.syncing {
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--md-sys-color-primary);
+  border-color: rgba(var(--primary-rgb), 0.3);
+}
+.sync-health-tag.syncing .sync-pulse-dot {
+  background: var(--md-sys-color-primary);
+  box-shadow: none;
+}
+
+/* Symmetrical 50/50 Sync Now | Restore Cloud row in Account modal */
+.sync-buttons-row .m3-tonal-button {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 120px;
+}
+.sync-buttons-row .m3-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+/* Keep keyboard shortcut key combos on one crisp line */
+.shortcut-item {
+  gap: 0.75rem;
+}
+.shortcut-keys {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.shortcut-desc {
+  text-align: right;
+}
+
+.settings-credit {
+  margin: 14px 4px 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }
