@@ -2374,6 +2374,9 @@
 
       // Smooth scroll into view on mobile or highlight
       this.dom.clockSidebar?.classList.add('drawer-open');
+      if (document.body?.classList?.contains('zen-mode-active')) {
+        this.app.renderZenSpotlight();
+      }
     }
 
     unbindTask() {
@@ -2384,6 +2387,9 @@
       this.dom.clearBoundTaskBtn?.classList.add('hidden');
       if (this.dom.clockTaskBinding) {
         this.dom.clockTaskBinding.style.borderColor = 'var(--md-sys-color-outline-variant)';
+      }
+      if (document.body?.classList?.contains('zen-mode-active')) {
+        this.app.renderZenSpotlight();
       }
     }
 
@@ -6527,10 +6533,9 @@
       const layout = document.querySelector('.m3-main-layout');
       const task = this.store.boundTask;
 
-      this.dom.zenTaskSpotlight.classList.remove('hidden');
-
       if (!task) {
         layout?.classList.remove('has-spotlight');
+        this.dom.zenTaskSpotlight.classList.add('hidden');
         this.dom.zenSpotlightTitle.textContent = 'General focus';
         this.dom.zenSpotlightDesc.textContent = 'Pick a task in the timer to see its notes, checklist, links, and files here.';
         this.dom.zenSpotlightMeta.innerHTML = '';
@@ -6541,6 +6546,8 @@
         this.dom.zenSpotlightFooter?.classList.add('hidden');
         return;
       }
+
+      this.dom.zenTaskSpotlight.classList.remove('hidden');
 
       layout?.classList.add('has-spotlight');
       this.dom.zenSpotlightTitle.textContent = task.title;
